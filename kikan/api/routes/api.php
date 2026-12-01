@@ -38,6 +38,9 @@ Route::prefix('common')->middleware(EnsureLoggedIn::class)->group(function () {
 // MS マスタメンテ（ログインが必要）
 // 2026-12-01 古屋さん依頼「見本画面（マスタメンテ1画面）」
 Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
+    // No.75 システム管理メニュー（2026-12-01 古屋さん決定「#/kanri で作る」）
+    Route::get('/no075/conninfo', [\App\Http\Controllers\Master\No075KanriMenuController::class, 'conninfo']);
+
     // No.78 コードマスタ メンテナンス
     Route::get('/no078/cdsyu', [\App\Http\Controllers\Master\No078CodeMstController::class, 'cdsyu']);
     Route::get('/no078/codes', [\App\Http\Controllers\Master\No078CodeMstController::class, 'codes']);

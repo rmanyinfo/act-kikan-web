@@ -8,6 +8,7 @@ import MenuForm from './components/MenuForm'
 import MessageDialog from './components/MessageDialog'
 import SampleCodeList from './pages/Common/SampleCodeList'
 import No078CodeMst from './pages/Master/No078CodeMst'
+import No075KanriMenu from './pages/Master/No075KanriMenu'
 
 /** アドレスの # の部分（共通部品のサンプル画面を開くのに使う。2026-12-01 古屋さん依頼「共通部品②」） */
 function useHash(): [string, (h: string) => void] {
@@ -47,7 +48,11 @@ export default function App() {
         <SampleCodeList user={user} onClose={() => setHash('')} />
       ) : hash === '#/master/no078' ? (
         // 見本画面：No.78 コードマスタ メンテナンス（現行はマスタメンテの別メニューから開く。2026-12-01 古屋さん依頼「見本画面」）
-        <No078CodeMst user={user} onClose={() => setHash('')} />
+        // 「閉じる」でシステム管理メニュー（#/kanri）に戻る（2026-12-01 古屋さん決定）
+        <No078CodeMst user={user} onClose={() => setHash('#/kanri')} />
+      ) : hash === '#/kanri' ? (
+        // No.75 システム管理メニュー（統合メニューとは別の画面。2026-12-01 古屋さん決定）
+        <No075KanriMenu user={user} onNavigate={setHash} onClose={() => setHash('')} />
       ) : (
         <MenuForm user={user} onLogout={() => setUser(null)} />
       )}

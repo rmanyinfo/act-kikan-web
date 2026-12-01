@@ -268,6 +268,16 @@ body {
   background: #f0f0f0;
 }
 
+/* No.75 システム管理メニュー（2026-12-01 古屋さん決定「#/kanri で作る」） */
+.kanri-menu-group {
+  border-color: #e8d0d0;
+}
+
+.kanri-menu-group > legend {
+  background: #bc8f8f;
+  color: #000;
+}
+
 /* メッセージ（現行の MessageBox） */
 .msg-body {
   white-space: pre-wrap;
