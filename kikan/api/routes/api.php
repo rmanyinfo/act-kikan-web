@@ -34,3 +34,14 @@ Route::prefix('common')->middleware(EnsureLoggedIn::class)->group(function () {
     // 2026-12-01 古屋さん依頼「共通部品②」
     Route::post('/sample/codes/output', [\App\Http\Controllers\Common\ReportSampleController::class, 'output']);
 });
+
+// MS マスタメンテ（ログインが必要）
+// 2026-12-01 古屋さん依頼「見本画面（マスタメンテ1画面）」
+Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
+    // No.78 コードマスタ メンテナンス
+    Route::get('/no078/cdsyu', [\App\Http\Controllers\Master\No078CodeMstController::class, 'cdsyu']);
+    Route::get('/no078/codes', [\App\Http\Controllers\Master\No078CodeMstController::class, 'codes']);
+    Route::post('/no078/codes', [\App\Http\Controllers\Master\No078CodeMstController::class, 'store']);
+    Route::put('/no078/codes', [\App\Http\Controllers\Master\No078CodeMstController::class, 'update']);
+    Route::delete('/no078/codes', [\App\Http\Controllers\Master\No078CodeMstController::class, 'destroy']);
+});

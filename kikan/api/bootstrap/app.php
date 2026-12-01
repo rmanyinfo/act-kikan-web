@@ -33,4 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (\App\Exceptions\DbException $e) {
             return response()->json(['messages' => [$e->toMessage()], 'focus' => null], 500);
         });
+        // 書き込みを止めている環境で、登録・更新・削除が呼ばれたとき
+        // 2026-12-01 古屋さん依頼「見本画面（マスタメンテ1画面）」
+        $exceptions->render(function (\App\Repositories\Common\WriteDisabledException $e) {
+            return response()->json(['messages' => [['title' => '書き込み停止中', 'message' => $e->getMessage()]], 'focus' => null], 403);
+        });
     })->create();

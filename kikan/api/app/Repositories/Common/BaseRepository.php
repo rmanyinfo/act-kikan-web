@@ -70,6 +70,25 @@ abstract class BaseRepository
     }
 
     /**
+     * 追加・更新・削除を実行する（件数を返す）
+     *
+     * 書き込みは .env の KIKAN_ALLOW_WRITE=true のときだけ動く（既定は止めている）。
+     * 本物の DB で動かしている間に、うっかり書き込まないため。
+     * 2026-12-01 古屋さん依頼「見本画面（マスタメンテ1画面）」：本物DBは読み取りのみ
+     *
+     * @param string               $kind DbException::INSERT / UPDATE / DELETE（失敗したときの文言の区分）
+     * @param array<string, mixed> $params
+     */
+    protected function execute(string $kind, string $sql, array $params = []): int
+    {
+        if (! config('kikan.allow_write')) {
+            throw new WriteDisabledException();
+        }
+
+        return $this->run($kind, fn () => DB::affectingStatement($sql, $params));
+    }
+
+    /**
      * DB の処理を実行し、失敗したら現行と同じ区分の DbException に変える
      *
      * @template T
