@@ -8,7 +8,7 @@
 // 現行と違うところ（docs/画面/No075_システム管理メニュー.md）：
 //   ・現行はログインなしで起動していた。Web版は統合メニューと同じログイン（セッション）が必要
 //   ・各ボタンは exe を起動していた。Web版は作った画面へ移る（いまは No.78 だけ。ほかは「準備中」）
-//   ・「対象DB：」のダブルクリック（接続先設定 connInfo.exe、No.89）は「準備中」
+//   ・「対象DB：」のダブルクリック（接続先設定 connInfo.exe、No.89）は「移行対象外」（2026-12-01 古屋さん決定）
 //   ・「閉じる」で統合メニューに戻る（ブラウザの画面は閉じられないため）
 //   ・画面が小さいときは、配置を変えずに全体を縮小する（統合メニューと同じ）
 // 2026-12-01 古屋さん決定「No.75 システム管理メニューを別画面（#/kanri）で作る」
@@ -151,7 +151,10 @@ export default function No075KanriMenu({ user, onNavigate, onClose }: Props) {
           <div
             className="abs"
             style={{ ...abs(1288, 16, 184, 32), color: ORANGERED, fontWeight: 'bold', fontSize: 21, cursor: 'default' }}
-            onDoubleClick={() => notYet('接続先設定', 89)}
+            // 2026-12-01 古屋さん決定「No.89 接続先設定は Web版では移行対象外（.env で代替）」
+            onDoubleClick={() =>
+              setMessages([{ title: FORM_TEXT, message: '「接続先設定」は移行対象外です。\n（プログラム一覧 No.89。接続先は API の .env で設定します）' }])
+            }
             title="ダブルクリックで接続先設定（現行 connInfo.exe）"
           >
             {dbName}
