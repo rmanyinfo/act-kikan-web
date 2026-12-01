@@ -6,11 +6,24 @@ import { ApiError, fetchMe, type LoginUser, type Message } from './api'
 import LoginForm from './components/LoginForm'
 import MenuForm from './components/MenuForm'
 import MessageDialog from './components/MessageDialog'
+import SampleCodeList from './pages/Common/SampleCodeList'
+
+/** アドレスの # の部分（共通部品のサンプル画面を開くのに使う。2026-12-01 古屋さん依頼「共通部品②」） */
+function useHash(): [string, (h: string) => void] {
+  const [hash, setHash] = useState(window.location.hash)
+  useEffect(() => {
+    const on = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  return [hash, (h: string) => { window.location.hash = h }]
+}
 
 export default function App() {
   // undefined = 確認中、null = ログインしていない
   const [user, setUser] = useState<LoginUser | null | undefined>(undefined)
   const [messages, setMessages] = useState<Message[]>([])
+  const [hash, setHash] = useHash()
 
   useEffect(() => {
     fetchMe()
@@ -27,7 +40,13 @@ export default function App() {
 
   return (
     <>
-      {user ? <MenuForm user={user} onLogout={() => setUser(null)} /> : <LoginForm onLogin={setUser} />}
+      {!user ? (
+        <LoginForm onLogin={setUser} />
+      ) : hash === '#/sample/codes' ? (
+        <SampleCodeList user={user} onClose={() => setHash('')} />
+      ) : (
+        <MenuForm user={user} onLogout={() => setUser(null)} />
+      )}
       <MessageDialog messages={messages} onClose={setMessages} />
     </>
   )

@@ -1,0 +1,382 @@
+// 一覧の共通部品（現行 Act.BaseForm.Kanri の FormKanri＝管理帳票用フォームの一覧部分）
+//
+// 現行の動きと文言に合わせたもの：
+//   ・起動時は0件（WHERE 0 = 1）。「全表示」で全件、簡易絞込で絞った件数を出す
+//   ・簡易絞込：対象項目＋値＋「＝ ≒(前方一致) ◎(含む) ≧ ≦」。値の欄で Enter で絞り込む
+//       対象項目が空なら「対象項目を選択してください」
+//       入れた値は履歴として10件まで残る。Shift+Delete で「リストを削除しますか？」→ 履歴から消す
+//   ・列見出しのクリックで並べ替え（昇順 → 降順 → 解除）
+//   ・「並替」：最優先・２番目・３番目に優先されるキー（昇順／降順）、実行／解除
+//   ・列幅は変えられ、次に開いたときも同じ幅（現行は ini ファイル、Web版はブラウザに保存）
+//   ・行番号を出す（DataGridViewAutoNum）、「行：」に件数
+//   ・行を選んで Enter／ダブルクリックで詳細（呼ぶ側の onOpen）
+// 現行の「絞込」（5条件のダイアログ）・「列固定」・列の並び替えは、共通部品の次の段階で足す（docs/共通部品_計画.md）。
+// 2026-12-01 古屋さん依頼「共通部品②」
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Button, Modal } from 'react-bootstrap'
+
+export interface KanriColumn {
+  /** 行データのキー */
+  key: string
+  /** 見出し（現行の列名。帳票テンプレートの「**列名」とも同じにする） */
+  caption: string
+  width?: number
+  /** 数値は右寄せ（現行：Int/Float/Decimal/Double の列は右寄せ） */
+  align?: 'left' | 'right'
+}
+
+export type KanriRow = Record<string, unknown>
+
+type Op = 'eq' | 'zenpo' | 'fukumu' | 'ijo' | 'ika'
+interface SortKey {
+  key: string
+  desc: boolean
+}
+
+interface Props {
+  columns: KanriColumn[]
+  rows: KanriRow[]
+  rowKey: (row: KanriRow) => string
+  /** 列幅・履歴などをブラウザに保存するときの名前（現行の ini ファイル名＝プログラムID にあたる） */
+  storageKey: string
+  /** 行を選んで Enter／ダブルクリックしたとき */
+  onOpen?: (row: KanriRow) => void
+  /** 画面に出ている行（絞込・並替の後）が変わったとき。帳票出力に使う */
+  onViewChange?: (rows: KanriRow[]) => void
+  /** 現行どおり、最初は0件で始めるか（既定：true） */
+  startEmpty?: boolean
+  /** 一覧の上に並べるボタンなど（印刷・Excel書出 など） */
+  toolbar?: ReactNode
+  /** メッセージを出す（現行の MsgBox） */
+  onMessage: (title: string, message: string) => void
+  height?: number
+}
+
+const OPS: { op: Op; label: string }[] = [
+  { op: 'eq', label: '＝' },
+  { op: 'zenpo', label: '≒' },
+  { op: 'fukumu', label: '◎' },
+  { op: 'ijo', label: '≧' },
+  { op: 'ika', label: '≦' },
+]
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const s = localStorage.getItem(key)
+    return s ? (JSON.parse(s) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function save(key: string, value: unknown) {
+  localStorage.setItem(key, JSON.stringify(value))
+}
+
+function compare(a: unknown, b: unknown): number {
+  if (a === b) return 0
+  if (a === null || a === undefined || a === '') return -1
+  if (b === null || b === undefined || b === '') return 1
+  if (typeof a === 'number' && typeof b === 'number') return a - b
+  return String(a).localeCompare(String(b), 'ja')
+}
+
+/** 簡易絞込の判定（現行は SQL の WHERE。同じ意味になるよう画面で判定する） */
+function match(v: unknown, op: Op, text: string): boolean {
+  const s = v === null || v === undefined ? '' : String(v)
+  switch (op) {
+    case 'eq':
+      return s === text
+    case 'zenpo':
+      return s.startsWith(text)
+    case 'fukumu':
+      return s.includes(text)
+    case 'ijo':
+      return typeof v === 'number' && !Number.isNaN(Number(text)) ? v >= Number(text) : s >= text
+    case 'ika':
+      return typeof v === 'number' && !Number.isNaN(Number(text)) ? v <= Number(text) : s <= text
+  }
+}
+
+export default function KanriList({
+  columns,
+  rows,
+  rowKey,
+  storageKey,
+  onOpen,
+  onViewChange,
+  startEmpty = true,
+  toolbar,
+  onMessage,
+  height = 480,
+}: Props) {
+  const sk = (name: string) => `kanri:${storageKey}:${name}`
+
+  const [showAll, setShowAll] = useState(!startEmpty)
+  const [filter, setFilter] = useState<{ key: string; op: Op; text: string } | null>(null)
+  const [field, setField] = useState<string>(() => load(sk('field'), ''))
+  const [op, setOp] = useState<Op>('eq')
+  const [value, setValue] = useState('')
+  const [history, setHistory] = useState<string[]>(() => load(sk('history'), []))
+  const [sort, setSort] = useState<SortKey[]>([])
+  const [widths, setWidths] = useState<Record<string, number>>(() => load(sk('widths'), {}))
+  const [selected, setSelected] = useState<string | null>(null)
+  const [showSortDlg, setShowSortDlg] = useState(false)
+  const gridRef = useRef<HTMLDivElement>(null)
+
+  const view = useMemo(() => {
+    let r = showAll || filter ? rows : []
+    if (filter) r = r.filter((row) => match(row[filter.key], filter.op, filter.text))
+    if (sort.length) {
+      r = [...r].sort((a, b) => {
+        for (const s of sort) {
+          const c = compare(a[s.key], b[s.key])
+          if (c !== 0) return s.desc ? -c : c
+        }
+        return 0
+      })
+    }
+    return r
+  }, [rows, showAll, filter, sort])
+
+  useEffect(() => {
+    onViewChange?.(view)
+  }, [view, onViewChange])
+
+  useEffect(() => save(sk('widths'), widths), [widths]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 簡易絞込（値の欄で Enter）
+  const onValueKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      e.stopPropagation()
+      if (!field) {
+        onMessage('', '対象項目を選択してください')
+        return
+      }
+      if (!value) return
+      setFilter({ key: field, op, text: value })
+      setShowAll(false)
+      save(sk('field'), field)
+      // 履歴：同じ値は先頭へ移し、10件まで
+      const next = [value, ...history.filter((h) => h !== value)].slice(0, 10)
+      setHistory(next)
+      save(sk('history'), next)
+    }
+    if (e.key === 'Delete' && e.shiftKey && history.includes(value)) {
+      e.preventDefault()
+      if (window.confirm('リストを削除しますか？')) {
+        const next = history.filter((h) => h !== value)
+        setHistory(next)
+        save(sk('history'), next)
+        setValue('')
+      }
+    }
+  }
+
+  // 列見出しクリック：昇順 → 降順 → 解除（現行の DataGridView と同じ順）
+  const onHeaderClick = (key: string) => {
+    const cur = sort.length === 1 && sort[0].key === key ? sort[0] : null
+    if (!cur) setSort([{ key, desc: false }])
+    else if (!cur.desc) setSort([{ key, desc: true }])
+    else setSort([])
+  }
+
+  // 列幅の変更（見出しの右端をドラッグ）
+  const startResize = (key: string, startX: number, startW: number) => {
+    const move = (ev: MouseEvent) => setWidths((w) => ({ ...w, [key]: Math.max(30, startW + ev.clientX - startX) }))
+    const up = () => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+    }
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+  }
+
+  // 行の選択（↑↓）と Enter で詳細
+  const onGridKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (view.length === 0) return
+    const i = selected === null ? -1 : view.findIndex((r) => rowKey(r) === selected)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const n = e.key === 'ArrowDown' ? Math.min(view.length - 1, i + 1) : Math.max(0, i - 1)
+      setSelected(rowKey(view[n]))
+      gridRef.current?.querySelector(`[data-row="${n}"]`)?.scrollIntoView({ block: 'nearest' })
+    } else if (e.key === 'Enter' && i >= 0 && onOpen) {
+      e.preventDefault()
+      e.stopPropagation()
+      onOpen(view[i])
+    }
+  }
+
+  const sortMark = (key: string) => {
+    const s = sort.find((x) => x.key === key)
+    return s ? (s.desc ? ' ▼' : ' ▲') : ''
+  }
+
+  return (
+    <div className="kanri-list">
+      <div className="kanri-toolbar">
+        <Button size="sm" variant="light" className="border" onClick={() => { setShowAll(true); setFilter(null) }}>
+          全表示
+        </Button>
+        <Button size="sm" variant="light" className="border" onClick={() => setShowSortDlg(true)}>
+          並替
+        </Button>
+        <select className="win-input" value={field} onChange={(e) => setField(e.target.value)} style={{ height: 24 }} aria-label="対象項目">
+          <option value=""></option>
+          {columns.map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.caption}
+            </option>
+          ))}
+        </select>
+        {OPS.map((o) => (
+          <label key={o.op} className="win-radio">
+            <input type="radio" name={`${storageKey}-op`} checked={op === o.op} onChange={() => setOp(o.op)} />
+            {o.label}
+          </label>
+        ))}
+        <input
+          className="win-input"
+          style={{ width: 160, height: 24 }}
+          value={value}
+          list={`${storageKey}-history`}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={onValueKey}
+          data-enter="self"
+          aria-label="絞込の値"
+        />
+        <datalist id={`${storageKey}-history`}>
+          {history.map((h) => (
+            <option key={h} value={h} />
+          ))}
+        </datalist>
+        <span className="ms-2">行：{view.length}</span>
+        <span className="flex-grow-1" />
+        {toolbar}
+      </div>
+
+      <div className="kanri-grid" ref={gridRef} tabIndex={0} onKeyDown={onGridKey} style={{ maxHeight: height }} data-enter="self">
+        <table>
+          <thead>
+            <tr>
+              <th className="kanri-rownum" />
+              {columns.map((c) => {
+                const w = widths[c.key] ?? c.width ?? 100
+                return (
+                  <th key={c.key} style={{ width: w, minWidth: w, maxWidth: w }} onClick={() => onHeaderClick(c.key)}>
+                    {c.caption}
+                    {sortMark(c.key)}
+                    <span
+                      className="kanri-resize"
+                      onClick={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        startResize(c.key, e.clientX, w)
+                      }}
+                    />
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {view.map((r, i) => {
+              const k = rowKey(r)
+              return (
+                <tr
+                  key={k}
+                  data-row={i}
+                  className={selected === k ? 'selected' : undefined}
+                  onClick={() => setSelected(k)}
+                  onDoubleClick={() => onOpen?.(r)}
+                >
+                  <td className="kanri-rownum">{i + 1}</td>
+                  {columns.map((c) => (
+                    <td key={c.key} style={{ textAlign: c.align ?? (typeof r[c.key] === 'number' ? 'right' : 'left') }}>
+                      {r[c.key] === null || r[c.key] === undefined ? '' : String(r[c.key])}
+                    </td>
+                  ))}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <SortDialog
+        show={showSortDlg}
+        columns={columns}
+        current={sort}
+        onClose={(next) => {
+          setShowSortDlg(false)
+          if (next) setSort(next)
+        }}
+      />
+    </div>
+  )
+}
+
+/** 並替（現行 FormNarabekae） */
+function SortDialog({
+  show,
+  columns,
+  current,
+  onClose,
+}: {
+  show: boolean
+  columns: KanriColumn[]
+  current: SortKey[]
+  onClose: (next: SortKey[] | null) => void
+}) {
+  const [keys, setKeys] = useState<SortKey[]>([])
+  useEffect(() => {
+    if (show) setKeys([0, 1, 2].map((i) => current[i] ?? { key: '', desc: false }))
+  }, [show, current])
+
+  const titles = ['最優先されるキー', '２番目に優先されるキー', '３番目に優先されるキー']
+  return (
+    <Modal show={show} onHide={() => onClose(null)} centered size="sm">
+      <Modal.Header closeButton className="py-2">
+        <Modal.Title as="h6" className="mb-0">
+          並替
+        </Modal.Title>
+      </Modal.Header>
+      <Modal.Body>
+        {keys.map((k, i) => (
+          <fieldset key={i} className="border rounded px-2 pb-2 mb-2">
+            <legend className="float-none w-auto px-1 fs-6 mb-0">{titles[i]}</legend>
+            <select
+              className="form-select form-select-sm mb-1"
+              value={k.key}
+              onChange={(e) => setKeys(keys.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))}
+            >
+              <option value=""></option>
+              {columns.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.caption}
+                </option>
+              ))}
+            </select>
+            <label className="me-3">
+              <input type="radio" checked={!k.desc} onChange={() => setKeys(keys.map((x, j) => (j === i ? { ...x, desc: false } : x)))} /> 昇順
+            </label>
+            <label>
+              <input type="radio" checked={k.desc} onChange={() => setKeys(keys.map((x, j) => (j === i ? { ...x, desc: true } : x)))} /> 降順
+            </label>
+          </fieldset>
+        ))}
+      </Modal.Body>
+      <Modal.Footer className="py-1">
+        <Button size="sm" variant="light" className="border" onClick={() => onClose(keys.filter((k) => k.key !== ''))}>
+          実行
+        </Button>
+        <Button size="sm" variant="light" className="border" onClick={() => onClose([])}>
+          解除
+        </Button>
+      </Modal.Footer>
+    </Modal>
+  )
+}

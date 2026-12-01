@@ -184,6 +184,70 @@ body {
   white-space: nowrap;
 }
 
+/* 一覧の共通部品（現行 FormKanri の一覧。2026-12-01 古屋さん依頼「共通部品②」） */
+.kanri-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.kanri-grid {
+  overflow: auto;
+  border: 1px solid #adadad;
+  background: #fff;
+}
+
+.kanri-grid:focus {
+  outline: 1px dotted #000;
+}
+
+.kanri-grid table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.kanri-grid th,
+.kanri-grid td {
+  border: 1px solid #d0d0d0;
+  padding: 1px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kanri-grid th {
+  position: sticky;
+  top: 0;
+  background: #f0f0f0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.kanri-grid .kanri-rownum {
+  width: 44px;
+  min-width: 44px;
+  background: #f0f0f0;
+  text-align: right;
+  color: #555;
+}
+
+.kanri-grid tr.selected td {
+  background: #0078d7;
+  color: #fff;
+}
+
+.kanri-resize {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  cursor: col-resize;
+}
+
 /* メッセージ（現行の MessageBox） */
 .msg-body {
   white-space: pre-wrap;
