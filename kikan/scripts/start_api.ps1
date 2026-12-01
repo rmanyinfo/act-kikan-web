@@ -69,6 +69,20 @@ if (Select-String -Path $envPath -Pattern '^DB_PASSWORD=\s*$' -Quiet) {
     Write-Host ''
 }
 
+# ── パスワードに # や空白があるのに "..." で囲んでいないと、.env ではそこから先が消える（値は表示しない）
+#    2026-12-01 古屋さん依頼「まだパスワード入れても入れない？」の原因がこれだったため、毎回確かめる
+$pwLine = Get-Content $envPath | Where-Object { $_ -match '^DB_PASSWORD=' } | Select-Object -First 1
+if ($pwLine) {
+    $pwVal = $pwLine.Substring('DB_PASSWORD='.Length)
+    if ($pwVal -and $pwVal -notmatch '^".*"$' -and $pwVal -notmatch "^'.*'$" -and $pwVal -match '[#\s]') {
+        Write-Host ''
+        Write-Host '[注意] api\.env の DB_PASSWORD に # か空白が入っていますが、"..." で囲まれていません' -ForegroundColor Yellow
+        Write-Host '  このままだと # から後ろが消えて、ログインが「データベースへの接続に失敗しました。」になります'
+        Write-Host '  DB_PASSWORD="パスワード" のように、値をダブルクォートで囲んでください'
+        Write-Host ''
+    }
+}
+
 & $PHP artisan config:clear | Out-Null
 
 Write-Host ''

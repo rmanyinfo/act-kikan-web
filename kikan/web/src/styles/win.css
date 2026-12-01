@@ -166,17 +166,26 @@ body {
   border: 1px solid #adadad;
 }
 
+/* ステータスバー（現行 FormHanyo の StatusStrip。2026-12-01 古屋さん依頼「ログイン名は欲しいね」） */
+.win-status {
+  display: flex;
+  align-items: center;
+  background: #f0f0f0;
+  border-top: 1px solid #d7d7d7;
+  font-size: 12px;
+  padding: 0 8px;
+}
+
+.win-status-spring {
+  flex: 1;
+}
+
+.win-status-item {
+  white-space: nowrap;
+}
+
 /* メッセージ（現行の MessageBox） */
 .msg-body {
   white-space: pre-wrap;
   font-size: 13px;
-}
-
-/* ビルドした日時（右下） */
-.build-at {
-  position: fixed;
-  right: 6px;
-  bottom: 4px;
-  font-size: 10px;
-  color: #999;
 }

@@ -15,6 +15,8 @@ interface Props {
 
 /** WinForms のタブ見出しの高さ（タブページの y=22 に合わせる） */
 const TAB_HEADER_H = 22
+/** ステータスバーの高さ（現行の共通フォーム FormHanyo の StatusStrip と同じ 22px） */
+const STATUS_BAR_H = 22
 const MENU_TITLE = '統合メニュー'
 
 function todayIso(): string {
@@ -64,7 +66,11 @@ export default function MenuForm({ user, onLogout }: Props) {
   // 画面の大きさに合わせて縮小する（拡大はしない）
   useLayoutEffect(() => {
     const fit = () => {
-      const s = Math.min(1, (window.innerWidth - 16) / MENU_FORM_SIZE.w, (window.innerHeight - 16) / MENU_FORM_SIZE.h)
+      const s = Math.min(
+        1,
+        (window.innerWidth - 16) / MENU_FORM_SIZE.w,
+        (window.innerHeight - 16) / (MENU_FORM_SIZE.h + STATUS_BAR_H),
+      )
       setScale(Math.max(0.5, s))
     }
     fit()
@@ -216,17 +222,36 @@ export default function MenuForm({ user, onLogout }: Props) {
     <div className="menu-page">
       <div
         className="win-form"
-        style={{ width: MENU_FORM_SIZE.w * scale, height: MENU_FORM_SIZE.h * scale }}
+        style={{ width: MENU_FORM_SIZE.w * scale, height: (MENU_FORM_SIZE.h + STATUS_BAR_H) * scale }}
         data-login-id={user.loginId}
       >
         <div
           className="win-client"
-          style={{ width: MENU_FORM_SIZE.w, height: MENU_FORM_SIZE.h, transform: `scale(${scale})`, transformOrigin: 'left top' }}
+          style={{
+            width: MENU_FORM_SIZE.w,
+            height: MENU_FORM_SIZE.h + STATUS_BAR_H,
+            transform: `scale(${scale})`,
+            transformOrigin: 'left top',
+          }}
         >
           {MENU_LAYOUT.map(render)}
+          {/*
+            ステータスバー（左：作成日時、右：ログイン名）
+            現行の FormMenu.vb の frmMenu_Load でコメントアウトされていた
+              tslLoginName.Text = LoginName / tslMessage.Text = "作成日時：…"
+            を、共通フォーム FormHanyo の StatusStrip と同じ並びで出す。
+            メニューの部品と重ならないよう、フォームの下に 22px 足して置く。
+            2026-12-01 古屋さん依頼「ログイン名は欲しいね」
+          */}
+          <div className="abs win-status" style={{ left: 0, top: MENU_FORM_SIZE.h, width: MENU_FORM_SIZE.w, height: STATUS_BAR_H }}>
+            <span className="win-status-item">作成日時：{__BUILD_AT__}</span>
+            <span className="win-status-spring" />
+            <span className="win-status-item" data-testid="login-name">
+              {user.loginName}
+            </span>
+          </div>
         </div>
       </div>
-      <div className="build-at">{__BUILD_AT__}</div>
       <MessageDialog messages={messages} onClose={setMessages} />
     </div>
   )
