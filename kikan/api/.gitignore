@@ -7,5 +7,9 @@
 /bootstrap/cache/*
 !.gitignore
 .env
+# .env のバックアップ（.env.bak_20261201 など）もパスワードが入るので Git に入れない
+# 2026-12-01 古屋さん依頼「確認用DBで No.78 の書き込み確認」
+.env.*
+!.env.example
 composer.phar
 .phpunit.result.cache
