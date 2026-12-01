@@ -1,0 +1,83 @@
+// API（Laravel）との通信
+// ログイン状態は Laravel のセッション（Cookie）で持つ。
+// POST のときは、Laravel が配る XSRF-TOKEN の Cookie を X-XSRF-TOKEN ヘッダーで送り返す（CSRF 対策）。
+// 2026-12-01 古屋さん依頼『先にWeb版の土台（React＋Laravel、ログイン・メニュー）を作ってください』
+
+/** 現行の MessageBox 1つ分（タイトルと文言） */
+export interface Message {
+  title: string
+  message: string
+}
+
+export interface LoginUser {
+  loginId: string
+  loginName: string
+}
+
+/** API がエラーで返したメッセージ（現行どおり、順番に出す） */
+export class ApiError extends Error {
+  readonly messages: Message[]
+  readonly focus: string | null
+
+  constructor(messages: Message[], focus: string | null = null) {
+    super(messages.map((m) => m.message).join('\n'))
+    this.messages = messages
+    this.focus = focus
+  }
+}
+
+function xsrfToken(): string {
+  const hit = document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))
+  return hit ? decodeURIComponent(hit.substring('XSRF-TOKEN='.length)) : ''
+}
+
+async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        ...(method === 'POST' ? { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrfToken() } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    // API 自体が動いていないとき
+    throw new ApiError([{ title: '接続エラー', message: 'サーバーに接続できません。APIが起動しているか確認してください。' }])
+  }
+
+  const data = (await res.json().catch(() => null)) as
+    | (T & { messages?: Message[]; focus?: string | null })
+    | null
+
+  if (!res.ok) {
+    if (data?.messages?.length) {
+      throw new ApiError(data.messages, data.focus ?? null)
+    }
+    if (res.status === 419) {
+      throw new ApiError([{ title: '統合メニュー', message: '画面の有効期限が切れました。もう一度操作してください。' }])
+    }
+    throw new ApiError([{ title: 'エラー', message: `サーバーでエラーが発生しました（${res.status}）。` }])
+  }
+  return data as T
+}
+
+type MeResponse = { loggedIn: false } | ({ loggedIn: true } & LoginUser)
+
+/** ログイン中の人（いなければ null）。起動時に呼び、CSRF 用の Cookie も受け取る */
+export async function fetchMe(): Promise<LoginUser | null> {
+  const r = await request<MeResponse>('GET', '/auth/me')
+  return r.loggedIn ? { loginId: r.loginId, loginName: r.loginName } : null
+}
+
+export async function login(loginId: string, password: string): Promise<LoginUser> {
+  const r = await request<{ loggedIn: true } & LoginUser>('POST', '/auth/login', { loginId, password })
+  return { loginId: r.loginId, loginName: r.loginName }
+}
+
+export async function logout(): Promise<void> {
+  await request('POST', '/auth/logout')
+}

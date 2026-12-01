@@ -1,0 +1,81 @@
+﻿# ============================================================
+#  ① API を起動する（http://127.0.0.1:8000）
+#     ※このウィンドウは開いたままにしてください
+#  2026-12-01 古屋さん依頼『先にWeb版の土台（React＋Laravel、ログイン・メニュー）を作ってください』
+# ============================================================
+$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\config.ps1"
+
+Write-Host ''
+Write-Host '=== ① API の起動 ===' -ForegroundColor Cyan
+Write-Host ''
+
+if (-not $PHP) {
+    Write-Host '[エラー] php.exe が見つかりません' -ForegroundColor Red
+    Write-Host '  scripts\config.ps1 の $PHP_OVERRIDE に、PHP 8.2 以上の php.exe の場所を書いてください'
+    exit 1
+}
+$phpVer = (& $PHP -r "echo PHP_VERSION;").Trim()
+Write-Host "PHP : $PHP (v$phpVer)"
+if ([version]($phpVer -replace '[^0-9\.].*$', '') -lt [version]'8.2.0') {
+    Write-Host "[エラー] PHP $phpVer では Laravel 12 を動かせません（8.2 以上が必要）" -ForegroundColor Red
+    exit 1
+}
+
+# ── PHP拡張の確認（PostgreSQL への接続などに必要）
+$mods = (& $PHP -m) | ForEach-Object { $_.Trim().ToLower() }
+foreach ($m in @('pdo_pgsql', 'mbstring', 'openssl', 'fileinfo')) {
+    if ($mods -notcontains $m) {
+        $ini = (& $PHP --ini | Select-String 'Loaded Configuration File').ToString() -replace '.*:\s*', ''
+        Write-Host "[エラー] PHP拡張 '$m' が有効になっていません" -ForegroundColor Red
+        Write-Host "  $ini の ;extension=$m の先頭の ; を消してください（php.ini の変更なので、古屋さんの判断で）"
+        exit 1
+    }
+}
+
+Set-Location $API_DIR
+
+# ── Laravel 本体（vendor）がなければ取得する
+if (-not (Test-Path (Join-Path $API_DIR 'vendor\autoload.php'))) {
+    $phar = Find-ComposerPhar
+    if (-not $phar) {
+        Write-Host '[エラー] composer.phar が見つかりません' -ForegroundColor Red
+        Write-Host '  scripts\config.ps1 の $COMPOSER_PHAR_CANDIDATES に場所を書いてください'
+        exit 1
+    }
+    Write-Host 'Laravel を取得しています（初回のみ・数分かかります）...' -ForegroundColor Yellow
+    & $PHP $phar install --no-interaction --prefer-dist --no-progress
+    if (-not (Test-Path (Join-Path $API_DIR 'vendor\autoload.php'))) {
+        Write-Host '[エラー] Laravel の取得に失敗しました。上のメッセージを確認してください' -ForegroundColor Red
+        exit 1
+    }
+}
+
+# ── .env がなければ .env.example から作る（.env は Git に入れない）
+$envPath = Join-Path $API_DIR '.env'
+if (-not (Test-Path $envPath)) {
+    Copy-Item (Join-Path $API_DIR '.env.example') $envPath
+    Write-Host '.env を作成しました'
+}
+if (-not (Select-String -Path $envPath -Pattern '^APP_KEY=base64' -Quiet)) {
+    & $PHP artisan key:generate --force | Out-Null
+}
+
+# ── DB のパスワードが空なら知らせる（起動はする）
+if (Select-String -Path $envPath -Pattern '^DB_PASSWORD=\s*$' -Quiet) {
+    Write-Host ''
+    Write-Host '[注意] api\.env の DB_PASSWORD が空です' -ForegroundColor Yellow
+    Write-Host '  act_app のパスワードを入れるまで、ログインは「データベースへの接続に失敗しました。」になります'
+    Write-Host ''
+}
+
+& $PHP artisan config:clear | Out-Null
+
+Write-Host ''
+Write-Host '=== API を起動します ===' -ForegroundColor Green
+Write-Host '  疎通確認 : http://127.0.0.1:8000/api/health'
+Write-Host '  終了する : このウィンドウで Ctrl+C'
+Write-Host '  ※このウィンドウは開いたままにして、2_画面を起動.bat を実行してください'
+Write-Host ''
+
+& $PHP artisan serve --host=127.0.0.1 --port=8000

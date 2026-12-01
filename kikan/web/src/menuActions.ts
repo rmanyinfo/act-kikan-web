@@ -1,0 +1,89 @@
+// 統合メニューの各ボタンを押したときの動き
+// no は「20261126プログラム一覧.xlsx」の No.。
+//   ready    … Web版で動くもの
+//   notyet   … これから作る画面（押すと「準備中」）
+//   excluded … プログラム一覧でグレー（移行しないもの）。ボタンは現行と同じように出し、押すと「移行対象外」
+// 画面ができたら、ここの kind を ready にして、MenuForm.tsx の openScreen に処理を足す。
+// 2026-12-01 古屋さん依頼『先にWeb版の土台（React＋Laravel、ログイン・メニュー）を作ってください』
+
+export type MenuActionKind = 'ready' | 'notyet' | 'excluded'
+
+export interface MenuAction {
+  /** プログラム一覧の No. */
+  no: number
+  /** 画面名（プログラム一覧の名称） */
+  title: string
+  kind: MenuActionKind
+}
+
+export const MENU_ACTIONS: Record<string, MenuAction> = {
+  // ── 予約タブ ＜予約処理＞
+  btnYoyakuDaicyo: { no: 5, title: '予約台帳', kind: 'notyet' },
+  btnMemoSyokai: { no: 7, title: '台帳メモ照会', kind: 'notyet' },
+  btnShisetuYoyaku: { no: 8, title: '施設予約', kind: 'notyet' },
+  btnYoyakuSyokai: { no: 12, title: '予約照会', kind: 'notyet' },
+  btnYoyakuHenkoRireki: { no: 13, title: '予約変更履歴', kind: 'notyet' },
+  btnKokyakuTouroku: { no: 14, title: '顧客登録', kind: 'notyet' },
+  btnKokyakuSyokai: { no: 15, title: '顧客照会', kind: 'notyet' },
+  btnMitumoriSakusei: { no: 16, title: '見積登録', kind: 'notyet' },
+  btnMitumoriSyokai: { no: 18, title: '見積照会', kind: 'notyet' },
+  btnCancelMatiNyuryoku: { no: 19, title: 'キャンセル待ち入力', kind: 'notyet' },
+  btnCancelMatiSyokai: { no: 20, title: 'キャンセル待ち照会', kind: 'notyet' },
+  // ── 予約タブ ＜WEB予約＞
+  btnCyokuZen: { no: 21, title: '直前割引予約管理', kind: 'notyet' },
+  btnWebKanri: { no: 22, title: 'Web管理ログイン', kind: 'excluded' },
+  // ── 予約タブ ＜請求・入金処理＞
+  btnRyokinJoho: { no: 23, title: '請求情報', kind: 'notyet' },
+  btnSonotaKakutei: { no: 24, title: 'その他使用料', kind: 'notyet' },
+  btnSeikyuKensaku: { no: 25, title: '請求データ検索', kind: 'notyet' },
+  btnSeikyuTaishoKensaku: { no: 26, title: '請求対象検索', kind: 'notyet' },
+  btnNyukinIchiran: { no: 27, title: '入金一覧表', kind: 'notyet' },
+  btnMiNyukinIchiran: { no: 28, title: '未入金一覧表', kind: 'notyet' },
+  // ── 予約タブ ＜入金・収入確定処理＞
+  btnNyukinKakutei: { no: 29, title: '入金確定', kind: 'notyet' },
+  btnShunyuKakutei: { no: 30, title: '収入確定', kind: 'notyet' },
+  // ── 予約タブ ＜一覧表・データ出力＞
+  btnIventIchiran: { no: 31, title: 'イベント一覧表', kind: 'notyet' },
+  btnYoyakuJokyoIchiran: { no: 32, title: '予約状況一覧表', kind: 'notyet' },
+  btnShisetuYoyakuJoho: { no: 33, title: '施設予約情報', kind: 'notyet' },
+  btnAzoneReidan: { no: 34, title: 'Aゾーン冷暖房指示書', kind: 'notyet' },
+  btnYoyakuAtenaJoho: { no: 35, title: '予約宛名情報', kind: 'notyet' },
+  // 現行もメーラーを起動するだけ（mailto:）なので、Web版でもそのまま動かす
+  btnMail: { no: 36, title: 'メール送信', kind: 'ready' },
+  // ── サポートタブ
+  btnSupHacchu: { no: 37, title: 'サポートサービス発注', kind: 'notyet' },
+  btnSupKensaku: { no: 39, title: 'サポートサービス検索', kind: 'notyet' },
+  btnSupSyunyu: { no: 40, title: 'サポートサービス収入確定・支払', kind: 'notyet' },
+  btnSupDay: { no: 41, title: '日別サービス提供一覧', kind: 'notyet' },
+  btnSupMon: { no: 42, title: '提携企業別月間集計', kind: 'notyet' },
+  btnSupSum: { no: 43, title: 'サポートサービス実績集計', kind: 'notyet' },
+  btnSSNSum: { no: 44, title: '年度別実績一覧', kind: 'notyet' },
+  // ── 集計・チェック関係タブ
+  btnNyukinzumigakumisyoriIchiran: { no: 45, title: '入金済額未処理一覧', kind: 'notyet' },
+  btnKanpuIchiran: { no: 46, title: '還付一覧表', kind: 'notyet' },
+  btnMiKanpuIchiran: { no: 47, title: '未還付一覧表', kind: 'notyet' },
+  btnNyuKakNikkei: { no: 48, title: '入金日計表チェック', kind: 'notyet' },
+  btnShuKakNikkei: { no: 49, title: '収入日計表チェック', kind: 'notyet' },
+  btnZandakaCheck: { no: 50, title: '残高チェック表', kind: 'notyet' },
+  btnNyukinKakuteiJoho: { no: 51, title: '入金確定情報', kind: 'notyet' },
+  btnSyunyuKakuteiJoho: { no: 52, title: '収入確定情報', kind: 'notyet' },
+  btnSiyoryoShukei: { no: 53, title: '施設使用料集計表', kind: 'notyet' },
+  btnKadorituSyukeiJoho: { no: 54, title: '施設別稼働率集計情報', kind: 'notyet' },
+  btnShisetuKadoritu: { no: 55, title: '部屋別稼働率集計情報', kind: 'notyet' },
+  btnGenmenSochiIchiran: { no: 56, title: '減免措置一覧表', kind: 'notyet' },
+  btnBihinbetuShiyoZisseki: { no: 57, title: '備品別使用実績一覧表', kind: 'notyet' },
+  btnRyokinHosyo: { no: 58, title: '補償金請求明細', kind: 'notyet' },
+  btnIventLayoutShiji: { no: 59, title: 'レイアウト指示書', kind: 'notyet' },
+  btnGekkanRiyoYoyaku: { no: 60, title: '月間利用予定表', kind: 'notyet' },
+  btnIventMoyoshiYotei: { no: 61, title: '催物予定表（技術用）', kind: 'notyet' },
+  btnDataMake: { no: 62, title: 'データ抽出（CSV出力）', kind: 'notyet' },
+}
+
+/** 台帳ダイレクト表示（日付を選ぶと予約台帳を開く）の区分。現行の rbt1〜5 → 引数 "1"〜"5" */
+export const DAICYO_RADIO_KBN: Record<string, string> = {
+  rbt1: '1',
+  rbt2: '2',
+  rbt3: '3',
+  rbt4: '4',
+  rbt5: '5',
+}

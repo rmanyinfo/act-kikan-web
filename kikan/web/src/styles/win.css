@@ -1,0 +1,182 @@
+/*
+ * 現行の Windows 画面（WinForms）の見た目に寄せるためのスタイル
+ * 位置は各部品に style で直接（現行の Designer のピクセル値）指定する。
+ * 2026-12-01 古屋さん依頼『先にWeb版の土台（React＋Laravel、ログイン・メニュー）を作ってください』
+ */
+
+body {
+  background: #e9ecef;
+  font-family: 'MS UI Gothic', 'Meiryo UI', 'Yu Gothic UI', sans-serif;
+  font-size: 12px;
+}
+
+.abs {
+  position: absolute;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* ── ウィンドウ風の枠 */
+.win-dialog,
+.win-form {
+  background: #f0f0f0;
+  border: 1px solid #888;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.win-title {
+  background: #fff;
+  border-bottom: 1px solid #ccc;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.win-client {
+  position: relative;
+  background: #f0f0f0;
+}
+
+.win-label {
+  display: flex;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.win-input {
+  border: 1px solid #7a7a7a;
+  background: #fff;
+  padding: 0 2px;
+  font-size: 12px;
+}
+
+.win-button {
+  background: #e1e1e1;
+  border: 1px solid #adadad;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.win-button:hover {
+  background: #e5f1fb;
+  border-color: #0078d7;
+}
+
+.win-button:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+.win-button:disabled {
+  color: #888;
+  cursor: default;
+}
+
+/* ── ログイン画面 */
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-logo {
+  position: absolute;
+  background-image: url('/login-logo.png');
+  background-repeat: no-repeat;
+  background-position: left top;
+}
+
+/* ── 統合メニュー */
+.menu-page {
+  min-height: 100vh;
+  padding: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.win-form {
+  overflow: hidden;
+}
+
+.win-group {
+  border: 1px solid #d5dfe5;
+  border-radius: 2px;
+  padding: 0;
+}
+
+.win-group > legend {
+  float: none;
+  width: auto;
+  font-size: inherit;
+  margin: 0 0 0 6px;
+  padding: 0 2px;
+  line-height: 1;
+  position: absolute;
+  top: -0.6em;
+  background: inherit;
+}
+
+.win-radio {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.win-tabs {
+  background: transparent;
+}
+
+.win-tab-headers {
+  display: flex;
+  align-items: flex-end;
+  position: absolute;
+  left: 2px;
+  top: 0;
+}
+
+.win-tab-header {
+  height: 20px;
+  border: 1px solid #adadad;
+  border-bottom: none;
+  background: #f0f0f0;
+  padding: 0 8px;
+  font-size: 12px;
+  margin-right: -1px;
+  cursor: pointer;
+}
+
+.win-tab-header.active {
+  height: 22px;
+  background: #fff;
+  position: relative;
+  z-index: 1;
+}
+
+.win-tab-page {
+  border: 1px solid #adadad;
+}
+
+/* メッセージ（現行の MessageBox） */
+.msg-body {
+  white-space: pre-wrap;
+  font-size: 13px;
+}
+
+/* ビルドした日時（右下） */
+.build-at {
+  position: fixed;
+  right: 6px;
+  bottom: 4px;
+  font-size: 10px;
+  color: #999;
+}
