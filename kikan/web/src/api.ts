@@ -65,6 +65,14 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
   return data as T
 }
 
+/**
+ * 共通の GET（画面ごとの API から使う。エラーは ApiError で、現行と同じメッセージが入る）
+ * 2026-12-01 古屋さん依頼（共通部品①）
+ */
+export function apiGet<T>(path: string): Promise<T> {
+  return request<T>('GET', path)
+}
+
 type MeResponse = { loggedIn: false } | ({ loggedIn: true } & LoginUser)
 
 /** ログイン中の人（いなければ null）。起動時に呼び、CSRF 用の Cookie も受け取る */
