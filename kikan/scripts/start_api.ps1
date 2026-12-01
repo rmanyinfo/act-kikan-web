@@ -44,7 +44,10 @@ if (-not (Test-Path (Join-Path $API_DIR 'vendor\autoload.php'))) {
         exit 1
     }
     Write-Host 'Laravel を取得しています（初回のみ・数分かかります）...' -ForegroundColor Yellow
-    & $PHP $phar install --no-interaction --prefer-dist --no-progress
+    # PhpSpreadsheet は gd 拡張を求めるが、XAMPP の php.ini では無効（php.ini は変えない方針）。
+    # 帳票の差し込みには gd を使わないので、この1つだけ確認を外して取得する。
+    # 2026-12-01 古屋さん依頼「共通部品②」
+    & $PHP $phar install --no-interaction --prefer-dist --no-progress --ignore-platform-req=ext-gd
     if (-not (Test-Path (Join-Path $API_DIR 'vendor\autoload.php'))) {
         Write-Host '[エラー] Laravel の取得に失敗しました。上のメッセージを確認してください' -ForegroundColor Red
         exit 1

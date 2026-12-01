@@ -29,4 +29,8 @@ Route::prefix('common')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/codes/{cdsyu}', [MasterController::class, 'codes'])->where('cdsyu', '[A-Za-z0-9_]{1,6}');
     Route::get('/shisetu', [MasterController::class, 'shisetu']);
     Route::get('/heya', [MasterController::class, 'heya']);
+
+    // 共通部品②の動作確認用サンプル（コード一覧の帳票出力）
+    // 2026-12-01 古屋さん依頼「共通部品②」
+    Route::post('/sample/codes/output', [\App\Http\Controllers\Common\ReportSampleController::class, 'output']);
 });

@@ -1,0 +1,288 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Common;
+
+use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Writer\Html;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * 帳票出力の共通部品（現行 Act.Common.Report.OutPutShori の再現）
+ *
+ * 現行のテンプレート（xls / xlsx）の決まりをそのまま使う：
+ *   ・「設定」シート
+ *       **最大行数 の1つ下のセル … 1ページ（1エリア）に入れる明細の行数
+ *       **段数     の1つ下のセル … 明細1件が使う行数（次の明細は何行下に書くか）
+ *       **CommandText / **Sort    … 一覧画面（FormKanri）で使う SQL と並び順（このクラスでは使わない）
+ *   ・帳票シート（テンプレートのファイル名と同じ名前のシート）
+ *       **[列名]   … 見出し。ページ（エリア）の最初の行の値を書く
+ *       **列名     … 明細。1件目はこのセル、2件目以降は「段数」ずつ下へ
+ *       **[発行日] / **[ページ] / **発行日 / **ページ … 発行日時とページ番号
+ *       **area_1, **area_2 … 同じシートの中の2つ目以降のエリア（列名の後ろに _1, _2 を付けたセルを使う）
+ *   ・値の入っていない「**」のセルは空にする（VBReport と同じ）
+ *   ・日付として読めて「/」を含む値は、日付として書く（現行の IsDate かつ "/" を含む判定）
+ *
+ * Web版の出力：
+ *   ・Excel … xlsx でダウンロード（現行も ver2013 = xlsx で保存）
+ *   ・印刷/プレビュー … 差し込んだ結果を HTML にしてブラウザで開き、ブラウザの印刷を使う
+ *   ・CSV … 現行と同じ Shift_JIS、文字列は "" で囲む、日付は yyyyMMdd、NULL は空
+ *   ・PDF … 方式は検討中（docs/共通部品_計画.md）
+ *
+ * 2026-12-01 古屋さん依頼「共通部品②」
+ */
+class ReportService
+{
+    /** 設定シートの名前（現行テンプレート共通） */
+    private const SETTING_SHEET = '設定';
+
+    /**
+     * テンプレートに行を差し込む
+     *
+     * @param string                          $templatePath テンプレートのファイル
+     * @param list<array<string, mixed>>      $rows         差し込む行（キーは列名＝テンプレートの「**列名」）
+     */
+    public function fill(string $templatePath, array $rows): Spreadsheet
+    {
+        if (! is_file($templatePath)) {
+            // 現行：MsgBox(vstrTemplatePath & "が存在しません")
+            throw new RuntimeException(basename($templatePath) . 'が存在しません');
+        }
+
+        $book = IOFactory::load($templatePath);
+        $sheetName = pathinfo($templatePath, PATHINFO_FILENAME);
+
+        // 設定シートから「最大行数」「段数」を読む（現行と同じく、無ければ 0 と 1）
+        $maxMeisai = 0;
+        $dansu = 1;
+        $setting = $book->getSheetByName(self::SETTING_SHEET);
+        if ($setting !== null) {
+            $markers = $this->markers($setting);
+            $maxMeisai = (int) $this->below($setting, $markers['**最大行数'] ?? null, 0);
+            $dansu = max(1, (int) $this->below($setting, $markers['**段数'] ?? null, 1));
+        }
+
+        $base = $book->getSheetByName($sheetName) ?? $this->firstReportSheet($book);
+        $template = clone $base;               // 2ページ目以降の元にする（何も書いていない状態）
+        $markers = $this->markers($base);
+
+        $page = 1;
+        $area = 0;
+        $y = 0;
+        $sheet = $base;
+        $filled = [];                          // そのシートで値を書いたセル（書かなかった ** を消すため）
+        $now = new \DateTimeImmutable('now');
+
+        foreach ($rows as $row) {
+            // 改頁（現行：If y > 0 And (y > maxMeisaiCnt - 1)）
+            if ($y > 0 && $y > $maxMeisai - 1) {
+                $area++;
+                $y = 0;
+            }
+            if ($area > 0 && ! isset($markers['**area_' . $area])) {
+                $this->clearMarkers($sheet, $markers, $filled);
+                $page++;
+                $sheet = clone $template;
+                $sheet->setTitle($this->pageTitle($sheetName, $page));
+                $book->addSheet($sheet);
+                $filled = [];
+                $area = 0;
+            }
+            $suffix = $area === 0 ? '' : '_' . $area;
+
+            // 見出し（ページ・エリアの最初の行だけ）
+            if ($y === 0) {
+                $this->put($sheet, $markers, "**[発行日]{$suffix}", 0, $now, $filled);
+                $this->put($sheet, $markers, "**[ページ]{$suffix}", 0, $page, $filled);
+                foreach ($row as $col => $val) {
+                    $this->put($sheet, $markers, "**[{$col}]{$suffix}", 0, $val, $filled);
+                }
+            }
+
+            // 明細
+            $this->put($sheet, $markers, "**発行日{$suffix}", $y, $now, $filled);
+            $this->put($sheet, $markers, "**ページ{$suffix}", $y, $page, $filled);
+            foreach ($row as $col => $val) {
+                $this->put($sheet, $markers, "**{$col}{$suffix}", $y, $val, $filled);
+            }
+
+            $y += $dansu;
+        }
+        $this->clearMarkers($sheet, $markers, $filled);
+
+        // 設定シートには SQL が書かれているので、出力には含めない（現行 VBReport の出力では帳票シートだけになる想定。要確認）
+        if ($setting !== null) {
+            $book->removeSheetByIndex($book->getIndex($setting));
+        }
+        $book->setActiveSheetIndex(0);
+
+        return $book;
+    }
+
+    /** Excel（xlsx）でダウンロードさせる */
+    public function xlsxResponse(Spreadsheet $book, string $fileName): StreamedResponse
+    {
+        return $this->stream(fn () => (new Xlsx($book))->save('php://output'), $fileName . '.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+
+    /** 印刷・プレビュー用に HTML で返す（ブラウザの印刷で紙に出す） */
+    public function htmlResponse(Spreadsheet $book): StreamedResponse
+    {
+        return response()->stream(function () use ($book) {
+            $w = new Html($book);
+            $w->writeAllSheets();
+            $w->save('php://output');
+        }, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+    }
+
+    /**
+     * CSV（現行 Report の CSV_WithHeader / CSV_NoHeader と同じ書き方）
+     *
+     * @param list<array<string, mixed>> $rows
+     */
+    public function csvResponse(array $rows, string $fileName, bool $withHeader): StreamedResponse
+    {
+        return $this->stream(function () use ($rows, $withHeader) {
+            $out = fopen('php://output', 'wb');
+            if ($withHeader && $rows !== []) {
+                fwrite($out, $this->sjis(implode(',', array_keys($rows[0]))) . "\r\n");
+            }
+            foreach ($rows as $row) {
+                $cells = [];
+                foreach ($row as $v) {
+                    $cells[] = match (true) {
+                        $v === null => '',
+                        $v instanceof \DateTimeInterface => $v->format('Ymd'),
+                        is_int($v), is_float($v) => (string) $v,
+                        // 現行：文字列は "" で囲む（中の " はそのまま。現行も置き換えていない）
+                        default => '"' . $v . '"',
+                    };
+                }
+                fwrite($out, $this->sjis(implode(',', $cells)) . "\r\n");
+            }
+            fclose($out);
+        }, $fileName . '.csv', 'text/csv; charset=Shift_JIS');
+    }
+
+    // ───────────── ここから内部用 ─────────────
+
+    /** @return array<string, array{0: int, 1: int}> マーカー名 => [列番号, 行番号] */
+    private function markers(Worksheet $ws): array
+    {
+        $found = [];
+        foreach ($ws->getRowIterator() as $row) {
+            foreach ($row->getCellIterator() as $cell) {
+                $v = $cell->getValue();
+                if (is_string($v) && str_starts_with($v, '**') && ! isset($found[$v])) {
+                    $found[$v] = [Coordinate::columnIndexFromString($cell->getColumn()), $cell->getRow()];
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /** @param array{0: int, 1: int}|null $pos */
+    private function below(Worksheet $ws, ?array $pos, mixed $default): mixed
+    {
+        if ($pos === null) {
+            return $default;
+        }
+        $v = $ws->getCell([$pos[0], $pos[1] + 1])->getValue();
+
+        return is_numeric($v) ? $v : $default;
+    }
+
+    /**
+     * @param array<string, array{0: int, 1: int}> $markers
+     * @param array<string, true>                  $filled
+     */
+    private function put(Worksheet $ws, array $markers, string $name, int $offsetY, mixed $value, array &$filled): void
+    {
+        if (! isset($markers[$name])) {
+            return;
+        }
+        // 現行：値が空のときは書かない（If row.Item(colName).ToString <> ""）
+        if ($value === null || $value === '') {
+            return;
+        }
+        [$col, $row] = $markers[$name];
+        $cell = $ws->getCell([$col, $row + $offsetY]);
+
+        if ($value instanceof \DateTimeInterface) {
+            $cell->setValue(ExcelDate::PHPToExcel($value));
+        } elseif (is_string($value) && str_contains($value, '/') && ($d = $this->toDate($value)) !== null) {
+            // 現行：IsDate かつ "/" を含むなら日付として書く（セルの書式はテンプレートのまま）
+            $cell->setValue(ExcelDate::PHPToExcel($d));
+        } else {
+            $cell->setValue($value);
+        }
+        $filled[$cell->getCoordinate()] = true;
+    }
+
+    /**
+     * 値を書かなかった「**」のセルを空にする
+     *
+     * @param array<string, array{0: int, 1: int}> $markers
+     * @param array<string, true>                  $filled
+     */
+    private function clearMarkers(Worksheet $ws, array $markers, array $filled): void
+    {
+        foreach ($markers as [$col, $row]) {
+            $coord = Coordinate::stringFromColumnIndex($col) . $row;
+            if (! isset($filled[$coord])) {
+                $v = $ws->getCell($coord)->getValue();
+                if (is_string($v) && str_starts_with($v, '**')) {
+                    $ws->getCell($coord)->setValue(null);
+                }
+            }
+        }
+    }
+
+    private function toDate(string $s): ?\DateTimeImmutable
+    {
+        if (! preg_match('#^\d{4}/\d{1,2}/\d{1,2}( \d{1,2}:\d{2}(:\d{2})?)?$#', trim($s))) {
+            return null;
+        }
+        $d = date_create_immutable(str_replace('/', '-', trim($s)));
+
+        return $d === false ? null : $d;
+    }
+
+    private function firstReportSheet(Spreadsheet $book): Worksheet
+    {
+        foreach ($book->getWorksheetIterator() as $ws) {
+            if ($ws->getTitle() !== self::SETTING_SHEET) {
+                return $ws;
+            }
+        }
+        throw new RuntimeException('テンプレートに帳票のシートがありません');
+    }
+
+    /** 2ページ目以降のシート名（Excel のシート名は31文字まで） */
+    private function pageTitle(string $sheetName, int $page): string
+    {
+        $suffix = "({$page})";
+
+        return Str::substr($sheetName, 0, 31 - mb_strlen($suffix)) . $suffix;
+    }
+
+    private function sjis(string $s): string
+    {
+        return mb_convert_encoding($s, 'SJIS-win', 'UTF-8');
+    }
+
+    private function stream(callable $write, string $downloadName, string $contentType): StreamedResponse
+    {
+        return response()->streamDownload($write, $downloadName, ['Content-Type' => $contentType]);
+    }
+}
