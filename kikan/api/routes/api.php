@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Common\MasterController;
+use App\Http\Middleware\EnsureLoggedIn;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -19,4 +21,12 @@ Route::prefix('auth')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/logout', [AuthController::class, 'logout']);
+});
+
+// 共通部品①：コード・施設・部屋マスタの読込（ログインが必要。読むだけ）
+// 2026-12-01 古屋さん依頼（共通部品①）
+Route::prefix('common')->middleware(EnsureLoggedIn::class)->group(function () {
+    Route::get('/codes/{cdsyu}', [MasterController::class, 'codes'])->where('cdsyu', '[A-Za-z0-9_]{1,6}');
+    Route::get('/shisetu', [MasterController::class, 'shisetu']);
+    Route::get('/heya', [MasterController::class, 'heya']);
 });

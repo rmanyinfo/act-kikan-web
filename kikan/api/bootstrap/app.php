@@ -27,5 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trimStrings(except: ['loginId']);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // DB のエラーは、現行と同じタイトル・文言で返す（中身はログだけ）。
+        // 画面は messages を現行の MessageBox と同じ形で出す。
+        // 2026-12-01 古屋さん依頼（共通部品①：DBアクセスの決まり）
+        $exceptions->render(function (\App\Exceptions\DbException $e) {
+            return response()->json(['messages' => [$e->toMessage()], 'focus' => null], 500);
+        });
     })->create();
