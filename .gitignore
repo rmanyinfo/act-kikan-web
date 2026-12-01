@@ -9,8 +9,16 @@ packages/
 node_modules/
 dist/
 # DB dumps / secrets
+# 本物のDBのバックアップは社内だけで受け渡す（Gitに入れない）。
+# 現行から移すSQL（kikan/api/resources/sql/ など）は入れるので、*.sql 全部ではなく、ダンプの名前だけ除外する。
 *.backup
 *.dump
+*.pgdump
+*_dump.sql
+*dump*.sql
+*.sql.gz
+actdb*.sql
+db_backup/
 Connection.xml
 DbConnection.xml
 .env
