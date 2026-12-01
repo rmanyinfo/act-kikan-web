@@ -68,7 +68,12 @@ export default function SampleCodeList({ user, onClose }: Props) {
       if (mode === 'excel') await downloadFile(OUTPUT_API, { cdsyu, format: 'xlsx', keys }, 'コード一覧.xlsx')
       else if (mode === 'csv') await downloadFile(OUTPUT_API, { cdsyu, format: 'csv', keys, withHeader: false }, 'コード一覧.csv')
       else if (mode === 'print' || mode === 'preview') await openPrintPreview(OUTPUT_API, { cdsyu, format: 'html', keys }, mode === 'print')
-      else if (mode === 'pdf') setMessages([{ title: '', message: 'PDF書出は準備中です（方式を検討中）。' }])
+      else if (mode === 'pdf') {
+        // PDF はブラウザの印刷で「PDFに保存」を選んでもらう（印刷用の画面を開いて、印刷ダイアログを出す）
+        // 2026-12-01 古屋さん決定「PDFは当面ブラウザ印刷、必要ならライブラリ」
+        await openPrintPreview(OUTPUT_API, { cdsyu, format: 'html', keys }, true)
+        setMessages([{ title: 'PDF書出', message: '印刷の画面で、印刷先（送信先）に「PDFに保存」を選んでください。' }])
+      }
     } catch (e) {
       fail(e)
     }
