@@ -248,6 +248,26 @@ body {
   cursor: col-resize;
 }
 
+/* マスタメンテの入力欄（見本：No.78。2026-12-01 古屋さん依頼「見本画面」） */
+.no078-form th {
+  width: 152px;
+  padding: 3px 8px 3px 0;
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+.no078-form td {
+  padding: 3px 0;
+}
+
+.no078-form input {
+  height: 23px;
+}
+
+.win-input[readonly] {
+  background: #f0f0f0;
+}
+
 /* メッセージ（現行の MessageBox） */
 .msg-body {
   white-space: pre-wrap;

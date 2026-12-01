@@ -7,6 +7,7 @@ import LoginForm from './components/LoginForm'
 import MenuForm from './components/MenuForm'
 import MessageDialog from './components/MessageDialog'
 import SampleCodeList from './pages/Common/SampleCodeList'
+import No078CodeMst from './pages/Master/No078CodeMst'
 
 /** アドレスの # の部分（共通部品のサンプル画面を開くのに使う。2026-12-01 古屋さん依頼「共通部品②」） */
 function useHash(): [string, (h: string) => void] {
@@ -44,6 +45,9 @@ export default function App() {
         <LoginForm onLogin={setUser} />
       ) : hash === '#/sample/codes' ? (
         <SampleCodeList user={user} onClose={() => setHash('')} />
+      ) : hash === '#/master/no078' ? (
+        // 見本画面：No.78 コードマスタ メンテナンス（現行はマスタメンテの別メニューから開く。2026-12-01 古屋さん依頼「見本画面」）
+        <No078CodeMst user={user} onClose={() => setHash('')} />
       ) : (
         <MenuForm user={user} onLogout={() => setUser(null)} />
       )}

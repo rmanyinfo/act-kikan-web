@@ -31,7 +31,7 @@ function xsrfToken(): string {
   return hit ? decodeURIComponent(hit.substring('XSRF-TOKEN='.length)) : ''
 }
 
-async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   let res: Response
   try {
     res = await fetch(`/api${path}`, {
@@ -40,7 +40,7 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
       headers: {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
-        ...(method === 'POST' ? { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrfToken() } : {}),
+        ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrfToken() } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
@@ -71,6 +71,14 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
  */
 export function apiGet<T>(path: string): Promise<T> {
   return request<T>('GET', path)
+}
+
+/**
+ * 共通の登録・更新・削除（POST / PUT / DELETE）
+ * 2026-12-01 古屋さん依頼「見本画面（マスタメンテ1画面）」
+ */
+export function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown): Promise<T> {
+  return request<T>(method, path, body)
 }
 
 type MeResponse = { loggedIn: false } | ({ loggedIn: true } & LoginUser)
