@@ -222,6 +222,54 @@ class No023SeikyuJohoRepository extends BaseRepository
         $this->execute(DbException::INSERT, $this->sql(self::D . 'meisai_Insert'), $row);
     }
 
+    // ── 区切り3：入金・取消入金（2026-12-02 古屋さん依頼「No.23 請求情報 区切り3」）
+
+    /** @return array<string, mixed>|null 入金番号の採番（トランザクションの中で FOR UPDATE） */
+    public function saibanNyunoLock(): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'saiban_NyunoLock'));
+    }
+
+    public function saibanNyunoUpdate(int $newno, int $rewymd): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'saiban_NyunoUpdate'), ['newno' => $newno, 'rewymd' => $rewymd]);
+    }
+
+    /** @param array<string, mixed> $row */
+    public function nyukinInsert(array $row): void
+    {
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'nyukin_Insert'), $row);
+    }
+
+    public function kyotuAddNyukin(int $ynendo, int $yrenbn, int $gokkin, int $rewymd): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'kyotu_AddNyukin'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'gokkin' => $gokkin, 'rewymd' => $rewymd]);
+    }
+
+    /** @param array<string, mixed> $p */
+    public function seikyuUpdateNyukin(array $p): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'seikyu_UpdateNyukin'), $p);
+    }
+
+    /** @return array{ae:int,bf:int,cg:int,dh:int} 請求明細の調整額 */
+    public function meisaiChos(int $snendo, int $srenbn, int $seieda): array
+    {
+        $o = [];
+        foreach (['ae' => ['A', 'E'], 'bf' => ['B', 'F'], 'cg' => ['C', 'G'], 'dh' => ['D', 'H']] as $k => [$a, $b]) {
+            $r = $this->selectOne($this->sql(self::D . 'meisai_Chos'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda, 'bisykb1' => $a, 'bisykb2' => $b]);
+            $o[$k] = (int) ($r['siryo'] ?? 0);
+        }
+
+        /** @var array{ae:int,bf:int,cg:int,dh:int} $o */
+        return $o;
+    }
+
+    public function nyukinUpdateTKriyu(int $nnendo, int $nrenbn, int $torkbn, int $jyoyano): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'nyukin_UpdateTKriyu'), ['nnendo' => $nnendo, 'nrenbn' => $nrenbn, 'torkbn' => $torkbn, 'jyoyano' => $jyoyano]);
+    }
+
     // ── 編集中の印（f_dispchk）
 
     public function dispchkOther(int $yoybn, int $cutoff): ?string

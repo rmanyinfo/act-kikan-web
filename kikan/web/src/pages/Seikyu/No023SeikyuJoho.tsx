@@ -145,6 +145,8 @@ interface SearchRes {
 }
 interface DetailRes {
   yoyano: string
+  /** 入金登録のとき、画面を開いたあとに予約共通が変わっていないかを見る（区切り3） */
+  kyotuHash?: string
   rirekiAri: boolean
   yoyaku: Yoyaku | null
   seikyu: Seikyu | null
@@ -561,6 +563,133 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     }
   }
 
+  // ── 区切り3：入金・取消入金（現行 btnNyukinInfoProcess_Click・btnNyukinInfoCancel_Click・btnNyukinInfoRegist_Click・
+  //    btnNyukinInfoCancelRegist_Click・btnNyukinUPD_Click）。2026-12-02 古屋さん依頼「No.23 請求情報 区切り3」
+  const [nyuMode, setNyuMode] = useState<null | 'add' | 'cancel'>(null)
+  const [nf, setNf] = useState({ nyuymd: '', gokkin: '', nyuho: '', nyukoz: '', biko: '', kakutei: false, kakymd: '', torkbn: '', jyoyano: '', nyuzan: 0, nyusyu: '' })
+  const [tk, setTk] = useState({ torkbn: '', jyoyano: '' })
+  useEffect(() => {
+    setTk({ torkbn: nyukinSel && nyukinSel.torkbn !== 0 ? String(nyukinSel.torkbn) : '', jyoyano: nyukinSel?.jyoyano ?? '' })
+  }, [nyukinSel])
+  const todayInput = () => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const kozCd = (name: string) => combos?.nyukoz.find((c) => (c.nihong ?? '') === name)?.cd ?? ''
+
+  /** 入金処理する（もう一度押すと入金をやめる） */
+  const toggleNyukin = () => {
+    const s = detail?.seikyu
+    if (nyuMode === 'add' || !s) {
+      setNyuMode(null)
+      return
+    }
+    const kanpu = s.seikbn === 1
+    let nyuho = '0'
+    let nyukoz = ''
+    // 2017.07.28 市負担は「振込」「市負担」
+    if (s.seisyu === 'C') {
+      nyuho = '1'
+      nyukoz = kozCd('市負担')
+    }
+    // 還付の請求は「振込」・最初の口座・確定処理日を指定
+    if (kanpu) {
+      nyuho = '1'
+      nyukoz = combos?.nyukoz[0]?.cd ?? ''
+    }
+    setNf({ nyuymd: todayInput(), gokkin: String(s.seizan), nyuho, nyukoz, biko: '', kakutei: kanpu, kakymd: todayInput(), torkbn: '', jyoyano: '', nyuzan: 0, nyusyu: '完納' })
+    setNyuMode('add')
+  }
+
+  /** 入金金額を入れ終わったとき（現行 txtNgokkin_Leave）：入金後残高・入金種別。多すぎるときは預り金の確認 */
+  const leaveGokkin = () => {
+    const s = detail?.seikyu
+    if (nyuMode !== 'add' || !s) return
+    const g = Number(nf.gokkin.replace(/,/g, '')) || 0
+    const zan = s.seizan - g
+    if (zan < 0) {
+      setConfirm({
+        title: '入金入力',
+        message: `${(-zan).toLocaleString('ja-JP')}円 を預り金として登録しますか？`,
+        // 預り金は区切り4で作る。それまでは、どちらを押しても入金金額を請求残高に戻す
+        then: () => {
+          setNf((x) => ({ ...x, gokkin: String(s.seizan), nyuzan: 0, nyusyu: '完納' }))
+          notYet('預り金として登録（区切り4）')
+        },
+      })
+      setNf((x) => ({ ...x, gokkin: String(s.seizan), nyuzan: 0, nyusyu: '完納' }))
+      return
+    }
+    setNf((x) => ({ ...x, gokkin: String(g), nyuzan: zan, nyusyu: zan === 0 ? '完納' : '一部入金' }))
+  }
+
+  /** 取消入金する（もう一度押すとやめる） */
+  const toggleCancel = () => {
+    const s = detail?.seikyu
+    if (nyuMode === 'cancel' || !s || !nyukinSel) {
+      setNyuMode(null)
+      return
+    }
+    const price = nyukinSel.gokkin
+    setNf({
+      nyuymd: ymdInput(nyukinSel.nyuymd), gokkin: String(-price), nyuho: String(nyukinSel.nyuho), nyukoz: nyukinSel.nyuho === 0 ? '' : String(nyukinSel.nyukoz),
+      biko: nyukinSel.no, kakutei: false, kakymd: ymdInput(nyukinSel.nyuymd), torkbn: '', jyoyano: '',
+      nyuzan: s.gokeis - s.gokein + price, nyusyu: '取消',
+    })
+    setNyuMode('cancel')
+    setMessages([{ title: '取消入金', message: '内容を確認・修正し取消入金登録を押下して下さい。' }])
+  }
+
+  /** 入金登録・取消入金登録 */
+  const saveNyukin = async () => {
+    const s = detail?.seikyu
+    if (!s || !nyuMode) return
+    const body = {
+      seino: s.seino, kind: nyuMode, gokkin: Number(nf.gokkin.replace(/,/g, '')) || 0, nyuymd: inputYmd(nf.nyuymd),
+      nyuho: nf.nyuho === '' ? null : Number(nf.nyuho), nyukoz: nf.nyukoz === '' ? null : Number(nf.nyukoz),
+      biko: nf.biko, kakutei: nf.kakutei, kakymd: inputYmd(nf.kakymd), torkbn: Number(nf.torkbn || 0), jyoyano: nf.jyoyano,
+      kyotuHash: detail?.kyotuHash ?? '',
+    }
+    try {
+      const ck = await apiSend<{ shifutanConfirm: boolean; confirm: { title: string; message: string } }>('POST', `${API}/nyukin`, { ...body, checkOnly: true })
+      const doSave = async () => {
+        try {
+          const r = await apiSend<{ nno: string; messages: Message[] }>('POST', `${API}/nyukin`, body)
+          setNyuMode(null)
+          await reload(s.seino)
+          if (r.messages.length) setMessages(r.messages)
+        } catch (e) {
+          fail(e)
+        }
+      }
+      const askMain = () => setConfirm({ title: ck.confirm.title, message: ck.confirm.message, then: () => void doSave() })
+      if (ck.shifutanConfirm) {
+        setConfirm({ title: '入金入力', message: '市負担口座振込以外が選択されていますがよろしいですか？', then: () => setTimeout(askMain, 0) })
+      } else {
+        askMain()
+      }
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  /** 取消理由の「更新」（現行 btnNyukinUPD_Click） */
+  const updateTkriyu = () => {
+    if (!nyukinSel || !detail?.seikyu) return
+    const seino = detail.seikyu.seino
+    setConfirm({
+      title: '取消理由更新',
+      message: '入金情報の取消理由を更新します。',
+      then: async () => {
+        try {
+          await apiSend('PUT', `${API}/nyukin-tkriyu`, { nno: nyukinSel.no, torkbn: Number(tk.torkbn || 0), jyoyano: tk.jyoyano })
+          await reload(seino)
+        } catch (e) {
+          fail(e)
+        }
+      },
+    })
+  }
   /** 住所自動入力（現行 btnSseipst_Click：7桁以上のときだけ。見つからなければ何もしない） */
   const autoAddr = async () => {
     if (ef.seipst.length < 7) return
@@ -638,7 +767,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   const gridRows = useMemo(() => (rireki ?? rows).map(toKanri), [rireki, rows])
   const seikyu = detail?.seikyu ?? null
   const editing = editName.trim() !== ''
-  const inputting = editMode || createMode
+  const inputting = editMode || createMode || nyuMode !== null
   /** 作成中は計算した金額、それ以外は選んだ請求の金額 */
   const dv = (c: string, s: number | undefined) => (createMode ? n0(cDisp?.[c]) : n0(s))
   const seisyuSel = (
@@ -706,7 +835,6 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   }
 
   const nyukozName = (cd: number) => combos?.nyukoz.find((c) => Number(c.cd) === cd)?.nihong ?? ''
-  const toriyuName = (cd: number) => (cd === 0 ? '' : (combos?.toriyu.find((c) => Number(c.cd) === cd)?.nihong ?? ''))
 
   /** 表示だけの欄 */
   const V = ({ label, value, w = 110, right = false, lw = 100 }: { label: string; value: string; w?: number; right?: boolean; lw?: number }) => (
@@ -987,7 +1115,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
                     size="sm"
                     variant={createMode ? 'warning' : 'light'}
                     className="border"
-                    disabled={editMode || (!btn.screate && !createMode)}
+                    disabled={editMode || nyuMode !== null || (!btn.screate && !createMode)}
                     onClick={() => void toggleCreate()}
                   >
                     請求書作成
@@ -996,7 +1124,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
                     size="sm"
                     variant={editMode ? 'warning' : 'light'}
                     className="border"
-                    disabled={createMode || (!btn.sedit && !editMode)}
+                    disabled={createMode || nyuMode !== null || (!btn.sedit && !editMode)}
                     onClick={toggleEdit}
                   >
                     請求情報修正
@@ -1022,61 +1150,163 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
             <fieldset className="win-group mb-2" style={{ flex: 1 }}>
               <legend>入金情報</legend>
               <div className="d-flex gap-3">
-                <div>
-                  <V label="入金日 ：" value={ymd(nyukinSel?.nyuymd)} />
-                  <V label="入金種別 ：" value={detail?.nyukin?.nyusyunm ?? ''} />
-                  <V label="入金金額 ：" value={n0(nyukinSel?.gokkin)} right />
-                  <V label="入金後残高 ：" value={n0(nyukinSel?.zandak)} right />
-                  <V label="入金方法 ：" value={nyukinSel ? (NYUHO[nyukinSel.nyuho] ?? '') : ''} />
-                  <V label="口座 ：" value={nyukinSel && nyukinSel.nyuho !== 0 ? nyukozName(nyukinSel.nyukoz) : ''} />
-                </div>
-                <div>
-                  <div className="d-flex align-items-center mb-1">
-                    <span className="text-end pe-1" style={{ width: 100 }}>
-                      入金番号 ：
-                    </span>
-                    <select
-                      className="win-input"
-                      style={{ width: 110, height: 22 }}
-                      value={nyukinSel?.no ?? ''}
-                      disabled={(detail?.nyukin?.count ?? 0) <= 1}
-                      onChange={(e) => void changeNyukin(e.target.value)}
-                      aria-label="入金番号"
-                    >
-                      {(detail?.nyukin?.nos ?? []).map((no) => (
-                        <option key={no} value={no}>
-                          {no}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <V label="入金数 ：" value={detail?.nyukin ? String(detail.nyukin.count) : ''} w={50} />
-                  <V label="備考 ：" value={nyukinSel?.biko ?? ''} w={260} />
-                  <V label="確定処理日 ：" value={nyukinSel && nyukinSel.kakflg !== 0 ? ymd(nyukinSel.kakymd) : ''} />
-                  <V label="発行済回数 ：" value={nyukinSel ? String(nyukinSel.ryoeda) : ''} w={50} />
-                  <V label="取消理由 ：" value={nyukinSel ? toriyuName(nyukinSel.torkbn) : ''} w={160} />
-                  <V label="充当先予約番号：" value={nyukinSel?.jyoyano ?? ''} w={90} lw={110} />
-                </div>
+                {nyuMode ? (
+                  <>
+                    {/* 入金・取消入金の入力中（現行 SubNyukinInfoDispSet(create_used)） */}
+                    <div>
+                      <div className="d-flex align-items-center mb-1">
+                        <span className="text-end pe-1 nowrap" style={{ width: 100 }}>入金日 ：</span>
+                        <input type="date" className="win-input" style={{ width: 130, height: 22 }} value={nf.nyuymd} disabled={nyuMode === 'cancel'} onChange={(e) => setNf((x) => ({ ...x, nyuymd: e.target.value }))} aria-label="入金日" />
+                      </div>
+                      <V label="入金種別 ：" value={nf.nyusyu} />
+                      <div className="d-flex align-items-center mb-1">
+                        <span className="text-end pe-1 nowrap" style={{ width: 100 }}>入金金額 ：</span>
+                        <input
+                          className="win-input text-end"
+                          style={{ width: 110, height: 22 }}
+                          value={nf.gokkin}
+                          readOnly={nyuMode === 'cancel'}
+                          inputMode="numeric"
+                          onChange={(e) => setNf((x) => ({ ...x, gokkin: e.target.value.replace(/[^0-9,-]/g, '') }))}
+                          onBlur={leaveGokkin}
+                          aria-label="入金金額"
+                        />
+                      </div>
+                      <V label="入金後残高 ：" value={n0(nf.nyuzan)} right />
+                      <div className="d-flex align-items-center mb-1">
+                        <span className="text-end pe-1 nowrap" style={{ width: 100 }}>入金方法 ：</span>
+                        <select
+                          className="win-input"
+                          style={{ width: 110, height: 22 }}
+                          value={nf.nyuho}
+                          disabled={nyuMode === 'cancel'}
+                          onChange={(e) => setNf((x) => ({ ...x, nyuho: e.target.value, nyukoz: e.target.value === '0' ? '' : x.nyukoz }))}
+                          aria-label="入金方法"
+                        >
+                          <option value=""></option>
+                          {NYUHO.map((n, i) => (
+                            <option key={n} value={String(i)}>{n}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="d-flex align-items-center mb-1">
+                        <span className="text-end pe-1 nowrap" style={{ width: 100 }}>口座 ：</span>
+                        <select
+                          className="win-input"
+                          style={{ width: 110, height: 22 }}
+                          value={nf.nyukoz}
+                          disabled={nyuMode === 'cancel' || nf.nyuho !== '1'}
+                          onChange={(e) => setNf((x) => ({ ...x, nyukoz: e.target.value }))}
+                          aria-label="口座"
+                        >
+                          <option value=""></option>
+                          {(combos?.nyukoz ?? []).map((c) => (
+                            <option key={c.cd} value={c.cd}>{c.nihong}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <V label="入金番号 ：" value="" />
+                      <div className="d-flex align-items-center mb-1">
+                        <span className="text-end pe-1 nowrap" style={{ width: 100 }}>備考 ：</span>
+                        <input className="win-input" style={{ width: 260, height: 22 }} value={nf.biko} onChange={(e) => setNf((x) => ({ ...x, biko: e.target.value }))} aria-label="備考" />
+                      </div>
+                      <div className="d-flex align-items-center mb-1">
+                        <label className="win-radio text-end pe-1" style={{ width: 130 }}>
+                          <input type="checkbox" checked={nf.kakutei} onChange={(e) => setNf((x) => ({ ...x, kakutei: e.target.checked }))} />
+                          確定処理日を指定
+                        </label>
+                        <input type="date" className="win-input" style={{ width: 130, height: 22 }} value={nf.kakymd} onChange={(e) => setNf((x) => ({ ...x, kakymd: e.target.value }))} aria-label="確定処理日" />
+                      </div>
+                      <div className="d-flex align-items-center mb-1">
+                        <span className="text-end pe-1 nowrap" style={{ width: 100 }}>取消理由 ：</span>
+                        <select className="win-input" style={{ width: 160, height: 22 }} value={nf.torkbn} disabled={nyuMode !== 'cancel'} onChange={(e) => setNf((x) => ({ ...x, torkbn: e.target.value }))} aria-label="取消理由">
+                          <option value=""></option>
+                          {(combos?.toriyu ?? []).map((c) => (
+                            <option key={c.cd} value={c.cd}>{c.nihong}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="d-flex align-items-center mb-1">
+                        <span className="text-end pe-1 nowrap" style={{ width: 110 }}>充当先予約番号：</span>
+                        <input className="win-input" style={{ width: 90, height: 22 }} value={nf.jyoyano} disabled={nyuMode !== 'cancel'} maxLength={9} onChange={(e) => setNf((x) => ({ ...x, jyoyano: e.target.value.replace(/[^0-9]/g, '') }))} aria-label="充当先予約番号" />
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <V label="入金日 ：" value={ymd(nyukinSel?.nyuymd)} />
+                      <V label="入金種別 ：" value={detail?.nyukin?.nyusyunm ?? ''} />
+                      <V label="入金金額 ：" value={n0(nyukinSel?.gokkin)} right />
+                      <V label="入金後残高 ：" value={n0(nyukinSel?.zandak)} right />
+                      <V label="入金方法 ：" value={nyukinSel ? (NYUHO[nyukinSel.nyuho] ?? '') : ''} />
+                      <V label="口座 ：" value={nyukinSel && nyukinSel.nyuho !== 0 ? nyukozName(nyukinSel.nyukoz) : ''} />
+                    </div>
+                    <div>
+                      <div className="d-flex align-items-center mb-1">
+                        <span className="text-end pe-1" style={{ width: 100 }}>
+                          入金番号 ：
+                        </span>
+                        <select
+                          className="win-input"
+                          style={{ width: 110, height: 22 }}
+                          value={nyukinSel?.no ?? ''}
+                          disabled={(detail?.nyukin?.count ?? 0) <= 1}
+                          onChange={(e) => void changeNyukin(e.target.value)}
+                          aria-label="入金番号"
+                        >
+                          {(detail?.nyukin?.nos ?? []).map((no) => (
+                            <option key={no} value={no}>
+                              {no}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <V label="入金数 ：" value={detail?.nyukin ? String(detail.nyukin.count) : ''} w={50} />
+                      <V label="備考 ：" value={nyukinSel?.biko ?? ''} w={260} />
+                      <V label="確定処理日 ：" value={nyukinSel && nyukinSel.kakflg !== 0 ? ymd(nyukinSel.kakymd) : ''} />
+                      <V label="発行済回数 ：" value={nyukinSel ? String(nyukinSel.ryoeda) : ''} w={50} />
+                      {/* 取消理由がある入金は、取消理由・充当先を直して「更新」できる（現行 FuncNyukinInfoDisp・btnNyukinUPD） */}
+                      <div className="d-flex align-items-center mb-1">
+                        <span className="text-end pe-1 nowrap" style={{ width: 100 }}>取消理由 ：</span>
+                        <select className="win-input" style={{ width: 160, height: 22 }} value={tk.torkbn} disabled={!nyukinSel || nyukinSel.torkbn === 0} onChange={(e) => setTk((x) => ({ ...x, torkbn: e.target.value }))} aria-label="取消理由">
+                          <option value=""></option>
+                          {(combos?.toriyu ?? []).map((c) => (
+                            <option key={c.cd} value={c.cd}>{c.nihong}</option>
+                          ))}
+                        </select>
+                        <Button size="sm" variant="light" className="ms-1" disabled={!nyukinSel || nyukinSel.torkbn === 0} onClick={updateTkriyu}>
+                          更新
+                        </Button>
+                      </div>
+                      <div className="d-flex align-items-center mb-1">
+                        <span className="text-end pe-1 nowrap" style={{ width: 110 }}>充当先予約番号：</span>
+                        <input className="win-input" style={{ width: 90, height: 22 }} value={tk.jyoyano} disabled={!nyukinSel || nyukinSel.torkbn === 0} maxLength={9} onChange={(e) => setTk((x) => ({ ...x, jyoyano: e.target.value.replace(/[^0-9]/g, '') }))} aria-label="充当先予約番号" />
+                      </div>
+                    </div>
+                  </>
+                )}
                 <div className="d-flex flex-column gap-1 ms-auto">
-                  <Button size="sm" variant="light" className="border" disabled={!btn.nnyusyo} onClick={() => notYet('入金処理する')}>
+                  <Button size="sm" variant={nyuMode === 'add' ? 'warning' : 'light'} disabled={nyuMode === 'cancel' || (nyuMode !== 'add' && (!btn.nnyusyo || editMode || createMode))} onClick={toggleNyukin}>
                     入金処理する
                   </Button>
-                  <Button size="sm" variant="light" className="border" disabled onClick={() => notYet('入金登録')}>
+                  <Button size="sm" variant="light" disabled={nyuMode !== 'add'} onClick={() => void saveNyukin()}>
                     入金登録
                   </Button>
-                  <Button size="sm" variant="light" className="border" disabled={!btn.ncancel} onClick={() => notYet('取消入金する')}>
+                  <Button size="sm" variant={nyuMode === 'cancel' ? 'warning' : 'light'} disabled={nyuMode === 'add' || (nyuMode !== 'cancel' && (!btn.ncancel || !nyukinSel))} onClick={toggleCancel}>
                     取消入金する
                   </Button>
-                  <Button size="sm" variant="light" className="border" disabled onClick={() => notYet('取消入金登録')}>
+                  <Button size="sm" variant="light" disabled={nyuMode !== 'cancel'} onClick={() => void saveNyukin()}>
                     取消入金登録
                   </Button>
-                  <Button size="sm" variant="light" className="border" disabled={!btn.nryohak} onClick={() => notYet('領収書発行')}>
+                  <Button size="sm" variant="light" disabled={!btn.nryohak || nyuMode !== null} onClick={() => notYet('領収書発行')}>
                     領収書発行
                   </Button>
                 </div>
               </div>
-            </fieldset>
-            <fieldset className="win-group mb-2" style={{ width: 300 }}>
+            </fieldset>            <fieldset className="win-group mb-2" style={{ width: 300 }}>
               <legend>預り金情報</legend>
               <div className="text-muted small mb-2">預り金の処理は区切り4で作ります。</div>
               <Button size="sm" variant="light" className="border" disabled={!res || editing} onClick={() => notYet('預り金処理する')}>

@@ -73,6 +73,9 @@ Route::prefix('seikyu')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no023/calc', [$c, 'calc']);
     Route::get('/no023/create-check', [$c, 'createCheck']);
     Route::post('/no023/seikyu', [$c, 'store']);
+    // 区切り3：入金・取消入金（2026-12-02 古屋さん依頼）
+    Route::post('/no023/nyukin', [$c, 'nyukinStore']);
+    Route::put('/no023/nyukin-tkriyu', [$c, 'nyukinTkriyu']);
 });
 
 // MS マスタメンテ（ログインが必要）

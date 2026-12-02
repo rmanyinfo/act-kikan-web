@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Seikyu;
 use App\Http\Controllers\Controller;
 use App\Repositories\Common\WriteDisabledException;
 use App\Repositories\Seikyu\No023SeikyuJohoRepository;
+use App\Services\Common\Nyukin\NyukinFuriwake;
 use App\Services\Common\Ryokin\HanteiService;
 use App\Services\Common\Seikyu\SeikyuMeisaiBuilder;
 use App\Services\Common\Seikyu\SeikyuSakusei;
@@ -221,7 +222,196 @@ class No023SeikyuJohoController extends Controller
             'yoyaku'    => $kyotu === null ? null : $this->yoyakuInfo($kyotu),
             'seikyu'    => $seikyu === null ? null : $this->seikyuInfo($seikyu, $kyotu),
             'nyukin'    => $seikyu === null ? null : $this->nyukinInfo($seikyu),
+            // 入金登録のとき、画面を開いたあとに予約共通が変わっていないかを見る（現行 InsertNyukinWithSaiban の比較）
+            'kyotuHash' => $kyotu === null ? '' : self::rowHash($kyotu),
         ]);
+    }
+
+    private static function rowHash(array $row): string
+    {
+        return md5((string) json_encode($row, JSON_UNESCAPED_UNICODE));
+    }
+
+    // ── 区切り3：入金・取消入金（2026-12-02 古屋さん依頼「No.23 請求情報 区切り3」）
+
+    /**
+     * 入金登録・取消入金登録（現行 btnNyukinInfoRegist_Click・btnNyukinInfoCancelRegist_Click → FuncNyukinTouroku）
+     *
+     * checkOnly：チェックと確認の文言だけ返す（現行の順：チェック → 市負担の確認 → 「残高＝…円で登録されます。」→ 登録）
+     */
+    public function nyukinStore(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'seino' => ['required', 'string', 'max:20'], 'kind' => ['required', 'in:add,cancel'],
+            'gokkin' => ['required', 'integer'], 'nyuymd' => ['required', 'integer'],
+            'nyuho' => ['nullable', 'integer'], 'nyukoz' => ['nullable', 'integer'],
+            'biko' => ['nullable', 'string', 'max:200'], 'kakutei' => ['boolean'], 'kakymd' => ['nullable', 'integer'],
+            'torkbn' => ['nullable', 'integer'], 'jyoyano' => ['nullable', 'string', 'max:20'],
+            'kyotuHash' => ['nullable', 'string', 'max:64'], 'checkOnly' => ['boolean'],
+        ]);
+        [$seino, $seieda] = self::splitSeino($v['seino']);
+        $ynendo = intdiv($seino, 100000);
+        $yrenbn = $seino % 100000;
+        $s = $this->repo->seikyu($ynendo, $yrenbn, $seieda);
+        if ($s === null) {
+            return $this->msg('入金入力', '請求データがありません。', 404);
+        }
+        $kind = $v['kind'];
+        $gokkin = (int) $v['gokkin'];
+        $nyuho = isset($v['nyuho']) ? (int) $v['nyuho'] : null;
+        $nyukoz = isset($v['nyukoz']) ? (int) $v['nyukoz'] : null;
+        $kakutei = (bool) ($v['kakutei'] ?? false);
+        $torkbn = (int) ($v['torkbn'] ?? 0);
+        $jyoyanoTxt = trim((string) ($v['jyoyano'] ?? ''));
+        $seisyu = trim((string) $s['seisyu']);
+        $seikbn = (int) $s['seikbn'];
+        $shifutanConfirm = false;
+
+        if ($kind === 'add') {
+            // 現行 FuncNyukinTourokuCheck
+            if ($nyuho === null) {
+                return $this->msg('入金入力', '入力方法を選択してください', 422);
+            }
+            if ($gokkin === 0) {
+                return $this->msg('入金入力', '入金金額を入力してください', 422);
+            }
+            if ($nyuho === 1 && $nyukoz === null) {
+                return $this->msg('入金入力', '入金先口座が選択されていません', 422);
+            }
+            if ($nyuho === 0 && $nyukoz !== null) {
+                return $this->msg('入金入力', '入金方法：現金で口座は指定できません', 422);
+            }
+            if ($seikbn === 1 && ! $kakutei) {
+                return $this->msg('入金入力', '還付請求への入金は確定処理日を指定してください', 422);
+            }
+            if ($seisyu === 'C') {
+                $kozName = $nyukoz === null ? '' : (string) $this->repo->codeName('NYUKOZ', (string) $nyukoz);
+                $shifutanConfirm = ! ($nyuho === 1 && $kozName === '市負担');
+            }
+            $torkbn = 0;
+            $jyoyanoTxt = '';
+        } else {
+            // 現行 btnNyukinInfoCancelRegist_Click のチェック
+            if ($torkbn === 0) {
+                return $this->msg('入金入力', '取消入金の場合、取消理由を選択してください', 422);
+            }
+            if ($this->repo->codeName('TORIYU', (string) $torkbn) === '充当' && $jyoyanoTxt === '') {
+                return $this->msg('入金入力', '取消理由が「充当」の場合は充当先予約番号を入力してください', 422);
+            }
+            if ($seikbn === 1 && ! $kakutei) {
+                return $this->msg('入金入力', '還付請求の取消入金登録は確定処理日を指定してください', 422);
+            }
+        }
+        $seizan = (int) $s['gokeis'] - (int) $s['gokein'];
+        $zandak = $seizan - $gokkin;
+        $confirm = $kind === 'add'
+            ? ['title' => '入金入力', 'message' => '残高 ＝ ' . number_format(max(0, $zandak)) . '円で登録されます。']
+            : ['title' => '取消入金', 'message' => number_format(-$gokkin) . '円で取消入金登録されます。'];
+        if ($request->boolean('checkOnly')) {
+            return response()->json(['shifutanConfirm' => $shifutanConfirm, 'confirm' => $confirm]);
+        }
+
+        $biko = (string) ($v['biko'] ?? '');
+        $nno = $this->repo->tx(\App\Exceptions\DbException::INSERT, function () use ($ynendo, $yrenbn, $seieda, $v, $gokkin, $nyuho, $nyukoz, $kakutei, $torkbn, $jyoyanoTxt, $biko) {
+            $now = now();
+            $today = (int) $now->format('Ymd');
+            $k = $this->repo->kyotu($ynendo, $yrenbn);
+            if ($k === null) {
+                throw new \App\Exceptions\KikanMessageException('読込エラー', '予約詳細の読込に失敗しました。', 404);
+            }
+            if (($v['kyotuHash'] ?? '') !== self::rowHash($k)) {
+                throw new \App\Exceptions\KikanMessageException('登録エラー', '予約共通のデータが変更されたため、登録を中止します。', 409);
+            }
+            $s = $this->repo->seikyuForUpdate($ynendo, $yrenbn, $seieda);
+            if ($s === null) {
+                throw new \App\Exceptions\KikanMessageException('入金入力', '請求データがありません。', 404);
+            }
+            // 採番（現行 FuncNyukinSaibanShori）
+            $sb = $this->repo->saibanNyunoLock();
+            if ($sb === null) {
+                throw new \App\Exceptions\KikanMessageException('採番エラー', '採番情報が見つかりません。', 500);
+            }
+            $nrenbn = (int) $sb['newno'] + 1;
+            if ((int) $sb['maxno'] < $nrenbn) {
+                throw new \App\Exceptions\KikanMessageException('採番エラー', "採番が最大値を超えました。\n管理者へ連絡してください。", 500);
+            }
+            $siyouy = trim((string) $sb['siyouy']);
+            if (! ctype_digit($siyouy) || strlen($siyouy) < 4) {
+                throw new \App\Exceptions\KikanMessageException('採番エラー', "採番管理マスターの年度が正しくありません\n管理者へ連絡してください。", 500);
+            }
+            $nnendo = (int) substr($siyouy, 2, 2);
+
+            // 振り分け（現行 FuncNyukinDataSet）
+            $orig = null;
+            if ($gokkin < 0 && $torkbn !== 0) {
+                $sp = explode('-', trim($biko));
+                if (count($sp) >= 2 && ctype_digit($sp[0]) && ctype_digit($sp[1])) {
+                    $orig = $this->repo->nyukin((int) $sp[0], (int) $sp[1]);
+                }
+            }
+            $chos = $gokkin >= 0 ? $this->repo->meisaiChos($ynendo, $yrenbn, $seieda) : ['ae' => 0, 'bf' => 0, 'cg' => 0, 'dh' => 0];
+            $o = NyukinFuriwake::calc($s, $chos, $gokkin, $torkbn, $orig);
+            $unyo = $this->master->unyojyoken();
+            if ($unyo === null) {
+                throw new \App\Exceptions\KikanMessageException('入金入力', '運用条件が読めません。', 500);
+            }
+            $seisyu = trim((string) $s['seisyu']);
+            $kakymd = $kakutei ? (int) ($v['kakymd'] ?? 0) : 0;
+            $row = $o + [
+                'nnendo' => $nnendo, 'nrenbn' => $nrenbn, 'snendo' => $ynendo, 'srenbn' => $yrenbn, 'seieda' => $seieda,
+                'nyukbn' => 0, 'nyuho' => (int) $nyuho === 0 ? 0 : 1, 'nyukoz' => $nyukoz ?? 0, 'nyuymd' => (int) $v['nyuymd'],
+                'denkin' => 0, 'azukin' => 0, 'gokkin' => $gokkin,
+                'zandak' => ((int) $s['gokeis'] - (int) $s['gokein']) - $gokkin,
+                'ryosyu' => 0, 'ryono' => 0, 'ryoeda' => 0, 'kincd' => '', 'kinnm' => '', 'sitecd' => '', 'sitenm' => '', 'kousyb' => 0, 'kouno' => 0, 'koukn' => '',
+                'syorib' => $today, 'kakflg' => $kakutei ? 2 : 0, 'kakymd' => $kakymd, 'keiflg' => 0, 'keijob' => 0, 'kanmeb' => 0,
+                'rewymd' => $today, 'entymd' => $today, 'henkbn' => '0', 'biko' => $biko, 'chukbn' => '', 'chuymd' => '0', 'chutim' => '0',
+                'seikbn' => (int) $s['seikbn'], 'zei' => NyukinFuriwake::zei($unyo, $k, $seisyu), 'azukbn' => 0,
+                'torkbn' => $torkbn, 'jyoyano' => self::valInt($jyoyanoTxt), 'syozei' => NyukinFuriwake::syozei($gokkin),
+            ];
+            $this->repo->saibanNyunoUpdate($nrenbn, $today);
+            $this->repo->nyukinInsert($row);
+            $this->repo->kyotuAddNyukin($ynendo, $yrenbn, $gokkin, $today);
+            $gokein = (int) $s['gokein'] + $gokkin;
+            $this->repo->seikyuUpdateNyukin([
+                'snendo' => $ynendo, 'srenbn' => $yrenbn, 'seieda' => $seieda,
+                'sisetn' => (int) $s['sisetn'] + $o['siskin'], 'syosin' => (int) $s['syosin'] + $o['syokin'], 'bihinn' => (int) $s['bihinn'] + $o['bihkin'],
+                'rein' => (int) $s['rein'] + $o['reikin'], 'sonotn' => (int) $s['sonotn'] + $o['takin'], 'ssrn' => (int) $s['ssrn'] + $o['sazukin'],
+                'gokein' => $gokein, 'nyusta' => NyukinFuriwake::nyusta((int) $s['gokeis'], $gokein), 'rewymd' => $today,
+            ]);
+            // 確定処理日を指定したとき：異動情報（還付請求へのマイナスの入金は除く。2018.02.05[931]）
+            if ($kakutei && ! ((int) $s['seikbn'] === 1 && $gokkin < 0)) {
+                $this->repo->idojyohounkInsert([
+                    'entymd' => $today, 'enttim' => (int) $now->format('His'), 'title' => '確定処理日指定登録', 'kakymd' => $kakymd,
+                    'seikyuno' => sprintf('%02d%05d%02d', $ynendo, $yrenbn, $seieda), 'sumi' => 0,
+                ]);
+            }
+
+            return sprintf('%02d-%06d', $nnendo, $nrenbn);
+        });
+
+        $messages = [];
+        // 現行は現金の入金のあと領収書を自動で発行する。帳票は区切り5で作るので、それまではお知らせだけ出す
+        if ($kind === 'add' && (int) $nyuho === 0) {
+            $messages[] = ['title' => '領収書', 'message' => "領収書の発行は準備中です（区切り5で作ります）。\n入金番号：{$nno}"];
+        }
+
+        return response()->json(['nno' => $nno, 'messages' => $messages]);
+    }
+
+    /** 取消理由の更新（現行 btnNyukinUPD_Click → FuncNyukinUpdate） */
+    public function nyukinTkriyu(Request $request): JsonResponse
+    {
+        $v = $request->validate(['nno' => ['required', 'string', 'max:20'], 'torkbn' => ['required', 'integer'], 'jyoyano' => ['nullable', 'string', 'max:20']]);
+        $jyoyano = trim((string) ($v['jyoyano'] ?? ''));
+        if ($this->repo->codeName('TORIYU', (string) $v['torkbn']) === '充当' && $jyoyano === '') {
+            return $this->msg('入金入力', '取消理由が「充当」の場合は充当先予約番号を入力してください', 422);
+        }
+        $sp = explode('-', $v['nno']);
+        $this->repo->tx(\App\Exceptions\DbException::UPDATE, function () use ($sp, $v, $jyoyano) {
+            $this->repo->nyukinUpdateTKriyu(self::valInt($sp[0]), self::valInt($sp[1] ?? '0'), (int) $v['torkbn'], self::valInt($jyoyano));
+        });
+
+        return response()->json(['messages' => []]);
     }
 
     /** 入金番号を選び直したとき（現行 FuncNyukinChangeDisp） */
