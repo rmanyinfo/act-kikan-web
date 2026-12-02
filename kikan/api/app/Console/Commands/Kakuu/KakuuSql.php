@@ -40,12 +40,12 @@ final class KakuuSql
         $n1 = count(KakuuRules::ORG1); $n2 = count(KakuuRules::ORG2); $ns = count(KakuuRules::SEI); $nm = count(KakuuRules::MEI); $ne = count(KakuuRules::EV);
         $salt = str_replace("'", "''", $salt);
         $opPass = str_replace("'", "''", $opPass);
-        $fw = "translate(%s::text, '0123456789', '０１２３４５６７８９')";
+        $keep = KakuuRules::keepSql('v');
 
         $c->unprepared(<<<SQL
 create function pg_temp.k_h(c text, v text) returns bigint language sql immutable as
   \$\$ select ('x' || substr(md5('{$salt}' || '|' || c || '|' || btrim(v)), 1, 12))::bit(48)::bigint \$\$;
-create function pg_temp.k_e(v text) returns boolean language sql immutable as \$\$ select v is null or btrim(v) = '' \$\$;
+create function pg_temp.k_e(v text) returns boolean language sql immutable as \$\$ select {$keep} \$\$;
 create function pg_temp.k_org(v text) returns text language sql immutable as \$\$
   select case when pg_temp.k_e(v) then v else
     ({$o1k})[pg_temp.k_h('org', v) % {$n1} + 1] || ({$o2k})[pg_temp.k_h('org', v) / {$n1} % {$n2} + 1]
@@ -151,7 +151,8 @@ SQL);
                     continue;
                 }
                 $w = $where !== '' ? "and {$where}" : '';
-                $r = $c->selectOne("select count(*) filter (where btrim(\"{$col}\") !~ ?) as bad, count(*) as filled from \"{$table}\" where coalesce(btrim(\"{$col}\"), '') <> '' {$w}", [$p]);
+                $keep = KakuuRules::keepSql("\"{$col}\"::text");
+                $r = $c->selectOne("select count(*) filter (where btrim(\"{$col}\") !~ ?) as bad, count(*) as filled from \"{$table}\" where not {$keep} {$w}", [$p]);
                 $out[] = ['table' => $key, 'col' => $col, 'rule' => $rule, 'bad' => (int) $r->bad, 'filled' => (int) $r->filled];
             }
         }
