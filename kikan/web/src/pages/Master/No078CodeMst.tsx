@@ -18,6 +18,7 @@ import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import MessageDialog from '../../components/MessageDialog'
+import { Pos, PosLabel, WinCanvas, WinColor } from '../../components/Pos'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 import { useEnterNext } from '../Common/useEnterNext'
 
@@ -91,7 +92,8 @@ interface Props {
   onClose: () => void
 }
 
-export default function No078CodeMst({ user, onClose }: Props) {
+// 現行の frmMain にはステータスバーが無いので、ログイン名は出さない（user は呼ぶ側との揃えのため受け取るだけ）
+export default function No078CodeMst({ onClose }: Props) {
   const [cdsyuList, setCdsyuList] = useState<CdsyuRow[]>([])
   const [cdsyuText, setCdsyuText] = useState('') // 現行の cmbCdsyu.Text（「種別：名称」）
   const [rows, setRows] = useState<CodeRow[]>([])
@@ -232,146 +234,151 @@ export default function No078CodeMst({ user, onClose }: Props) {
   const ro = mode === 'none'
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }))
 
+  // 配置は現行 frmMain.Designer.vb の Location・Size どおり（ClientSize 1584×861、BackColor Tan、Font 11.25pt）
+  // 2026-12-02 古屋さん依頼「グリッドやボタンの見た目が現行と違う。合わせる」
   return (
-    <div className="p-3" ref={formRef} style={{ maxWidth: 1600 }}>
-      <div className="d-flex align-items-start mb-3">
-        <h4 className="flex-grow-1 text-center mb-0">{TITLE}</h4>
-        <Button variant="light" className="border me-2" style={{ width: 88, height: 47, fontSize: 12 }} onClick={onClear}>
-          クリア
-        </Button>
-        <Button variant="light" className="border" style={{ width: 88, height: 47, fontSize: 12 }} onClick={onClose}>
-          閉じる
-        </Button>
-      </div>
+    <div className="p-2" ref={formRef}>
+      <WinCanvas w={1584} h={861} back={WinColor.tan} pt={11.25}>
+        <PosLabel x={691} y={48} pt={20} color={WinColor.orangeRed}>
+          {TITLE}
+        </PosLabel>
+        <Pos x={1387} y={13} w={88} h={47}>
+          <Button variant="light" className="win-dark" onClick={onClear}>
+            クリア
+          </Button>
+        </Pos>
+        <Pos x={1483} y={13} w={88} h={47}>
+          <Button variant="light" className="win-dark" onClick={onClose}>
+            閉じる
+          </Button>
+        </Pos>
 
-      <div className="d-flex align-items-center gap-2 mb-2">
-        <label htmlFor="cmbCdsyu">コード種別：</label>
-        <select
-          id="cmbCdsyu"
-          className="win-input"
-          style={{ width: 363, height: 26 }}
-          value={cdsyuText}
-          onChange={(e) => {
-            setCdsyuText(e.target.value)
-            void loadCodes(e.target.value.split(DIV_MARK)[0])
-          }}
-        >
-          <option value=""></option>
-          {cdsyuList.map((c) => {
-            const t = `${c.cdsyu}${DIV_MARK}${c.cdsynm ?? ''}`
-            return (
-              <option key={c.cdsyu + (c.cdsynm ?? '')} value={t}>
-                {t}
-              </option>
-            )
-          })}
-        </select>
-        <Button size="sm" variant="light" className="border" disabled={cdsyu === ''} onClick={newRow} title="現行の一覧の最後の行「*」">
-          ＊ 新規
-        </Button>
-      </div>
+        <PosLabel x={24} y={107} pt={12} htmlFor="cmbCdsyu">
+          コード種別：
+        </PosLabel>
+        <Pos x={112} y={104} w={363} h={24} pt={12}>
+          <select
+            id="cmbCdsyu"
+            className="win-input"
+            value={cdsyuText}
+            onChange={(e) => {
+              setCdsyuText(e.target.value)
+              void loadCodes(e.target.value.split(DIV_MARK)[0])
+            }}
+          >
+            <option value=""></option>
+            {cdsyuList.map((c) => {
+              const t = `${c.cdsyu}${DIV_MARK}${c.cdsynm ?? ''}`
+              return (
+                <option key={c.cdsyu + (c.cdsynm ?? '')} value={t}>
+                  {t}
+                </option>
+              )
+            })}
+          </select>
+        </Pos>
+        {/* 現行は一覧の最後の行「*」。Web 版はボタン（一覧の右上の空き） */}
+        <Pos x={485} y={104} w={80} h={24}>
+          <Button size="sm" variant="light" disabled={cdsyu === ''} onClick={newRow} title="現行の一覧の最後の行「*」">
+            ＊ 新規
+          </Button>
+        </Pos>
 
-      <KanriList
-        columns={COLUMNS}
-        rows={rows}
-        rowKey={(r) => String(r.cd)}
-        storageKey="No078CodeMst"
-        startEmpty={false}
-        onOpen={select}
-        onMessage={(title, message) => setMessages([{ title: title || TITLE, message }])}
-        height={316}
-      />
+        <Pos x={12} y={148} w={1559} h={316}>
+          <KanriList
+            columns={COLUMNS}
+            rows={rows}
+            rowKey={(r) => String(r.cd)}
+            storageKey="No078CodeMst"
+            startEmpty={false}
+            hideToolbar
+            onOpen={select}
+            onMessage={(title, message) => setMessages([{ title: title || TITLE, message }])}
+          />
+        </Pos>
 
-      <div className="d-flex flex-wrap mt-3 gap-4">
-        <table className="no078-form">
-          <tbody>
-            <tr>
-              <th>コード</th>
-              <td>
-                <input ref={cdRef} className="win-input" style={{ width: 209 }} maxLength={10} value={form.cd} readOnly={mode !== 'new'} onChange={set('cd')} />
-              </td>
-            </tr>
-            <tr>
-              <th>コード種別名称</th>
-              <td>
-                <input className="win-input" style={{ width: 729 }} maxLength={40} value={form.cdsynm} readOnly />
-              </td>
-            </tr>
-            <tr>
-              <th>データ (日本語)</th>
-              <td>
-                <input ref={nihongRef} className="win-input" style={{ width: 729 }} maxLength={40} value={form.nihong} readOnly={ro} onChange={set('nihong')} />
-              </td>
-            </tr>
-            <tr>
-              <th>データ (カナ)</th>
-              <td>
-                <input className="win-input" style={{ width: 729 }} maxLength={20} value={form.eisukn} readOnly={ro} onChange={set('eisukn')} />
-              </td>
-            </tr>
-            <tr>
-              <th>データ (数字)</th>
-              <td>
-                <input className="win-input" style={{ width: 152 }} maxLength={20} value={form.suuji} readOnly={ro} onChange={set('suuji')} onKeyDown={onSuujiKey} inputMode="decimal" />
-              </td>
-            </tr>
-            <tr>
-              <th>データ (パスワード)</th>
-              <td>
-                <input
-                  type="password"
-                  className="win-input"
-                  style={{ width: 152 }}
-                  maxLength={20}
-                  value={form.pass}
-                  readOnly={ro}
-                  onChange={set('pass')}
-                  autoComplete="new-password"
-                  placeholder={form.hasPass ? '（設定あり）' : ''}
-                />
-                {mode === 'edit' && <span className="ms-2 text-muted small">入力したときだけ変更します</span>}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <PosLabel x={144} y={512} w={152} h={22} pt={12}>
+          コード
+        </PosLabel>
+        <Pos x={304} y={512} w={209} h={23} pt={12}>
+          <input ref={cdRef} className="win-input" maxLength={10} value={form.cd} readOnly={mode !== 'new'} onChange={set('cd')} aria-label="コード" />
+        </Pos>
+        <PosLabel x={144} y={544} w={152} h={22} pt={12}>
+          コード種別名称
+        </PosLabel>
+        <Pos x={304} y={544} w={729} h={23} pt={12}>
+          <input className="win-input" maxLength={40} value={form.cdsynm} readOnly aria-label="コード種別名称" />
+        </Pos>
+        <PosLabel x={144} y={576} w={152} h={22} pt={12}>
+          データ (日本語)
+        </PosLabel>
+        <Pos x={304} y={576} w={729} h={23} pt={12}>
+          <input ref={nihongRef} className="win-input" maxLength={40} value={form.nihong} readOnly={ro} onChange={set('nihong')} aria-label="データ (日本語)" />
+        </Pos>
+        <PosLabel x={144} y={608} w={152} h={22} pt={12}>
+          データ (カナ)
+        </PosLabel>
+        <Pos x={304} y={608} w={729} h={23} pt={12}>
+          <input className="win-input" maxLength={20} value={form.eisukn} readOnly={ro} onChange={set('eisukn')} aria-label="データ (カナ)" />
+        </Pos>
+        <PosLabel x={144} y={640} w={152} h={22} pt={12}>
+          データ (数字)
+        </PosLabel>
+        <Pos x={304} y={640} w={152} h={23} pt={12}>
+          <input className="win-input" maxLength={20} value={form.suuji} readOnly={ro} onChange={set('suuji')} onKeyDown={onSuujiKey} inputMode="decimal" aria-label="データ (数字)" />
+        </Pos>
+        <PosLabel x={144} y={672} w={152} h={22} pt={12}>
+          データ (パスワード)
+        </PosLabel>
+        <Pos x={304} y={672} w={152} h={23} pt={12}>
+          <input
+            type="password"
+            className="win-input"
+            maxLength={20}
+            value={form.pass}
+            readOnly={ro}
+            onChange={set('pass')}
+            autoComplete="new-password"
+            placeholder={form.hasPass ? '（設定あり）' : ''}
+            aria-label="データ (パスワード)"
+          />
+        </Pos>
+        {mode === 'edit' && (
+          <PosLabel x={464} y={676} pt={9}>
+            入力したときだけ変更します
+          </PosLabel>
+        )}
 
-        <div className="d-flex flex-column gap-2">
-          <Button variant="light" className="border" style={{ width: 88, height: 47, fontSize: 12 }} disabled={mode !== 'new'} onClick={onAddNew}>
+        <Pos x={1289} y={508} w={88} h={47} bold>
+          <Button variant="light" disabled={mode !== 'new'} onClick={onAddNew}>
             新規登録
           </Button>
-          <Button variant="light" className="border" style={{ width: 88, height: 47, fontSize: 12 }} disabled={mode !== 'edit'} onClick={onUpdate}>
+        </Pos>
+        <Pos x={1289} y={567} w={88} h={47} bold>
+          <Button variant="light" disabled={mode !== 'edit'} onClick={onUpdate}>
             更新
           </Button>
-          <Button variant="light" className="border" style={{ width: 88, height: 47, fontSize: 12 }} disabled={mode !== 'edit'} onClick={onDelete}>
+        </Pos>
+        <Pos x={1289} y={628} w={88} h={47}>
+          <Button variant="light" className="win-dark" disabled={mode !== 'edit'} onClick={onDelete}>
             削除
           </Button>
-        </div>
+        </Pos>
 
-        <table className="no078-form align-self-end">
-          <tbody>
-            <tr>
-              <th>登録年月日</th>
-              <td>
-                <input type="date" className="win-input" style={{ width: 152 }} value={form.entymd} disabled={ro} onChange={set('entymd')} />
-              </td>
-            </tr>
-            <tr>
-              <th>最終更新日</th>
-              <td>
-                {/* 現行：更新のときはシステム日付になる（2018.01.31[016]）。新規のときは入力した日付 */}
-                <input type="date" className="win-input" style={{ width: 152 }} value={form.rewymd} disabled={mode !== 'new'} onChange={set('rewymd')} />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.78</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
+        <PosLabel x={1144} y={720} w={104} h={22} pt={12}>
+          登録年月日
+        </PosLabel>
+        <Pos x={1256} y={720} w={152} h={22}>
+          <input type="date" className="win-input" value={form.entymd} disabled={ro} onChange={set('entymd')} aria-label="登録年月日" />
+        </Pos>
+        <PosLabel x={1144} y={752} w={104} h={22} pt={12}>
+          最終更新日
+        </PosLabel>
+        <Pos x={1256} y={752} w={152} h={22}>
+          {/* 現行：更新のときはシステム日付になる（2018.01.31[016]）。新規のときは入力した日付 */}
+          <input type="date" className="win-input" value={form.rewymd} disabled={mode !== 'new'} onChange={set('rewymd')} aria-label="最終更新日" />
+        </Pos>
+      </WinCanvas>
       <ConfirmDialog
         title={TITLE}
         message={confirm?.message ?? null}

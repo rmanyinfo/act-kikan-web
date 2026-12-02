@@ -1,0 +1,349 @@
+/*
+ * 現行風テーマ：Bootstrap の見た目を、現行（WinForms・Windows 10 の標準の見た目）に寄せる
+ *
+ * 値は現行の Designer.vb と Windows の標準の色（SystemColors）から取った。
+ *   文字        MS UI Gothic（現行の画面の Font）。9pt＝12px、11.25pt＝15px、12pt＝16px（96dpi）
+ *   ボタン      Button（UseVisualStyleBackColor）：#E1E1E1・枠 #ADADAD、上に乗ると #E5F1FB・枠 #0078D7
+ *   押した印    FuncButtonBackcolorSet の Color.Lime（請求情報の「請求書作成」など）
+ *   入力欄      TextBox：枠 #7A7A7A、ReadOnly は SystemColors.Control（#F0F0F0）
+ *   一覧        DataGridView：罫線 GridColor（ControlDark #A0A0A0）、見出しは白（EnableHeadersVisualStyles）、
+ *               行の高さ 21（RowTemplate.Height）、選択は Highlight（#0078D7）、行のない所は AppWorkspace（#ABABAB）
+ *   枠          GroupBox：枠 #DCDCDC、角は丸くない
+ *   ダイアログ  MessageBox：白い題名の帯、本文は #F0F0F0
+ * 画面ごとの直しは最小にし、ここで全体を上書きする（main.tsx で bootstrap・win.css のあとに読む）。
+ * 2026-12-02 古屋さん依頼「グリッドやボタンの見た目が現行と違う。合わせる」
+ */
+
+:root {
+  --win-font: 'MS UI Gothic', 'Meiryo UI', 'Yu Gothic UI', sans-serif;
+  --win-control: #f0f0f0;
+  --win-window: #fff;
+  --win-text: #000;
+  --win-input-border: #7a7a7a;
+  --win-btn: #e1e1e1;
+  --win-btn-border: #adadad;
+  --win-btn-hover: #e5f1fb;
+  --win-btn-hover-border: #0078d7;
+  --win-btn-down: #cce4f7;
+  --win-btn-down-border: #005499;
+  --win-disabled-bg: #cccccc;
+  --win-disabled-border: #bfbfbf;
+  --win-disabled-text: #838383;
+  --win-highlight: #0078d7;
+  --win-highlight-text: #fff;
+  --win-grid-line: #a0a0a0;
+  --win-grid-header-line: #e5e5e5;
+  --win-app-workspace: #ababab;
+  --win-group-border: #dcdcdc;
+  --win-on: #00ff00; /* Color.Lime */
+  --win-windowframe: #646464; /* SystemColors.WindowFrame */
+  --bs-body-font-family: var(--win-font);
+  --bs-border-radius: 0;
+  --bs-border-radius-sm: 0;
+  --bs-border-radius-lg: 0;
+}
+
+body {
+  background: var(--win-control);
+  color: var(--win-text);
+  font-family: var(--win-font);
+}
+
+/* ── ボタン（Button） */
+.btn {
+  font-family: var(--win-font);
+  font-size: inherit;
+  line-height: 1.15;
+  border-radius: 0;
+  padding: 1px 6px;
+  box-shadow: none !important;
+  transition: none;
+  /* 太字は置き場所（Pos の bold）から受け継ぐ */
+  font-weight: inherit;
+}
+
+.btn-sm {
+  font-size: inherit;
+  padding: 1px 6px;
+  border-radius: 0;
+}
+
+.btn-light,
+.btn-light.border {
+  background: var(--win-btn);
+  border: 1px solid var(--win-btn-border) !important;
+  color: var(--win-text);
+}
+
+.btn-light:hover {
+  background: var(--win-btn-hover);
+  border-color: var(--win-btn-hover-border) !important;
+  color: var(--win-text);
+}
+
+.btn-light:active,
+.btn-light.active {
+  background: var(--win-btn-down) !important;
+  border-color: var(--win-btn-down-border) !important;
+  color: var(--win-text) !important;
+}
+
+.btn:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+.btn:disabled,
+.btn.disabled {
+  background: var(--win-disabled-bg) !important;
+  border-color: var(--win-disabled-border) !important;
+  color: var(--win-disabled-text) !important;
+  opacity: 1;
+}
+
+/* 押した印（現行 FuncButtonBackcolorSet：Color.Lime） */
+.btn-warning,
+.btn.win-on {
+  background: var(--win-on) !important;
+  border: 1px solid var(--win-btn-border) !important;
+  color: var(--win-text) !important;
+}
+
+/* 背景色を WindowFrame にしたボタン（現行のクリア・閉じる・削除など。文字は白） */
+.btn.win-dark {
+  background: var(--win-windowframe);
+  border: 1px solid var(--win-btn-border) !important;
+  color: #fff;
+}
+
+.btn.win-dark:hover {
+  background: #7a7a7a;
+  color: #fff;
+}
+
+/* ── 入力欄（TextBox・ComboBox・DateTimePicker） */
+.form-control,
+.form-select,
+input.win-input,
+select.win-input,
+textarea.win-input {
+  font-family: var(--win-font);
+  font-size: inherit;
+  border: 1px solid var(--win-input-border);
+  border-radius: 0;
+  padding: 0 2px;
+  color: var(--win-text);
+  background-color: var(--win-window);
+  box-shadow: none !important;
+}
+
+.form-select {
+  padding-right: 22px;
+  background-position: right 4px center;
+}
+
+.form-control:focus,
+.form-select:focus,
+.win-input:focus {
+  border-color: var(--win-btn-hover-border);
+  outline: none;
+}
+
+.form-control[readonly],
+.form-control:disabled,
+.form-select:disabled,
+.win-input[readonly],
+.win-input:disabled {
+  background-color: var(--win-control);
+}
+
+.form-check-input {
+  border-radius: 0;
+  border-color: #333;
+  box-shadow: none !important;
+}
+
+.form-check-input[type='radio'] {
+  border-radius: 50%;
+}
+
+/* ── 枠（GroupBox）。Bootstrap の border rounded で作った枠も角を四角に */
+fieldset.win-group,
+fieldset.border {
+  border: 1px solid var(--win-group-border) !important;
+  border-radius: 0 !important;
+}
+
+.rounded {
+  border-radius: 0 !important;
+}
+
+/* ── ダイアログ（MessageBox・サブ画面） */
+.modal-content {
+  border-radius: 0;
+  border: 1px solid #888;
+  background: var(--win-control);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  font-size: 12px;
+}
+
+.modal-header {
+  background: var(--win-window);
+  border-bottom: none;
+  border-radius: 0;
+  padding: 6px 10px;
+}
+
+.modal-title {
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.modal-header .btn-close {
+  padding: 4px;
+  font-size: 10px;
+}
+
+.modal-body {
+  background: var(--win-control);
+}
+
+.modal-footer {
+  background: var(--win-control);
+  border-top: none;
+  border-radius: 0;
+}
+
+/* ── タブ（TabControl） */
+.nav-tabs .nav-link {
+  border-radius: 0;
+  padding: 2px 8px;
+  color: var(--win-text);
+  border: 1px solid var(--win-btn-border);
+  background: var(--win-control);
+  margin-right: -1px;
+}
+
+.nav-tabs .nav-link.active {
+  background: var(--win-window);
+  border-bottom-color: var(--win-window);
+}
+
+/* ── 一覧（DataGridView）。文字の大きさは画面の Font を受け継ぐ */
+.kanri-grid {
+  background: var(--win-app-workspace);
+  border: 1px solid #828790;
+}
+
+.kanri-grid table {
+  font-size: inherit;
+  font-family: var(--win-font);
+  background: var(--win-window);
+}
+
+.kanri-grid th,
+.kanri-grid td {
+  height: 21px;
+  padding: 0 3px;
+  line-height: 19px;
+}
+
+/* 行の色は tr に付ける（呼ぶ側の rowStyle の背景色を生かすため） */
+.kanri-grid tbody tr {
+  background: var(--win-window);
+}
+
+.kanri-grid td {
+  border: none;
+  border-right: 1px solid var(--win-grid-line);
+  border-bottom: 1px solid var(--win-grid-line);
+  background: transparent;
+}
+
+/* 見えていない行の代わりの空き（線を引かない） */
+.kanri-grid tr.kanri-spacer,
+.kanri-grid tr.kanri-spacer td {
+  border: none;
+  background: var(--win-window);
+}
+
+.kanri-grid th {
+  font-weight: normal;
+  background: var(--win-window);
+  border: none;
+  border-right: 1px solid var(--win-grid-header-line);
+  border-bottom: 1px solid var(--win-grid-line);
+  height: 23px;
+}
+
+.kanri-grid th:hover {
+  background: #d9ebf9;
+}
+
+/* 行見出し（現行の左端の列） */
+.kanri-grid .kanri-rownum {
+  background: var(--win-window);
+  color: #555;
+  border-right: 1px solid var(--win-grid-line);
+}
+
+/* 交互の行の色（現行 FormKanri の一覧：AlternatingRowsDefaultCellStyle＝Linen） */
+.kanri-grid tbody tr.alt-row {
+  background: #faf0e6;
+}
+
+.kanri-grid tr.selected td {
+  background: var(--win-highlight);
+  color: var(--win-highlight-text);
+}
+
+.kanri-grid tr.selected td.kanri-rownum {
+  background: var(--win-window);
+  color: #000;
+}
+
+/* ── 座標どおりに置く画面（components/Pos.tsx） */
+.win-canvas {
+  position: relative;
+  font-family: var(--win-font);
+  overflow: hidden;
+  flex: none;
+}
+
+.pos {
+  position: absolute;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.pos.fill > .btn,
+.pos.fill > input,
+.pos.fill > select,
+.pos.fill > textarea {
+  width: 100%;
+  height: 100%;
+}
+
+.pos.label {
+  display: flex;
+  align-items: flex-start;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+/* 一覧を座標どおりに置いたとき：枠いっぱいにし、行のない所は灰色（DataGridView と同じ） */
+.pos.fill > .kanri-list {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.pos.fill > .kanri-list > .kanri-grid {
+  flex: 1;
+  max-height: none !important;
+}
+
+.pos.fill > .kanri-list > .kanri-grid table {
+  background: transparent;
+}

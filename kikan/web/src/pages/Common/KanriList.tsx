@@ -58,6 +58,8 @@ interface Props {
   height?: number
   /** 呼ぶ側から選ぶ行（行のキー）。画面を開いたときに請求番号の行を選ぶなど（2026-12-02 No.23 請求情報で追加） */
   selectedKey?: string | null
+  /** 交互の行に色を付ける（現行 FormKanri の一覧：AlternatingRowsDefaultCellStyle＝Linen。2026-12-02 見た目を現行に合わせる） */
+  alternate?: boolean
 }
 
 const OPS: { op: Op; label: string }[] = [
@@ -130,6 +132,7 @@ export default function KanriList({
   onMessage,
   height = 480,
   selectedKey,
+  alternate = false,
 }: Props) {
   const sk = (name: string) => `kanri:${storageKey}:${name}`
 
@@ -343,7 +346,7 @@ export default function KanriList({
           </thead>
           <tbody>
             {first > 0 && (
-              <tr style={{ height: first * ROW_H }}>
+              <tr className="kanri-spacer" style={{ height: first * ROW_H }}>
                 <td colSpan={columns.length + 1} />
               </tr>
             )}
@@ -355,7 +358,7 @@ export default function KanriList({
                   key={k}
                   data-row={i}
                   style={{ height: ROW_H, ...rowStyle?.(r) }}
-                  className={selected === k ? 'selected' : undefined}
+                  className={[selected === k ? 'selected' : '', alternate && i % 2 === 1 ? 'alt-row' : ''].join(' ').trim() || undefined}
                   onClick={() => choose(r)}
                   onDoubleClick={() => onOpen?.(r)}
                 >
@@ -369,7 +372,7 @@ export default function KanriList({
               )
             })}
             {last < view.length && (
-              <tr style={{ height: (view.length - last) * ROW_H }}>
+              <tr className="kanri-spacer" style={{ height: (view.length - last) * ROW_H }}>
                 <td colSpan={columns.length + 1} />
               </tr>
             )}
