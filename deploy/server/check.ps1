@@ -39,7 +39,12 @@ if (Test-Path $ENV_FILE) {
     $get = { param($k) ($lines | Where-Object { $_ -match "^$k=" } | Select-Object -First 1) -replace "^$k=", '' }
     Show 'APP_ENV' ((& $get 'APP_ENV') -eq 'production') (& $get 'APP_ENV') 'production にする'
     Show 'APP_DEBUG' ((& $get 'APP_DEBUG') -eq 'false') (& $get 'APP_DEBUG') 'false にする'
-    Show 'APP_KEY' ((& $get 'APP_KEY') -match '^base64:') $(if ((& $get 'APP_KEY') -match '^base64:') { '設定あり' } else { 'なし' }) 'docs の「6. .env を作る」の php.exe -r ... で作った base64:... を APP_KEY= の後ろに書く'
+    # APP_KEY は「base64:」＋ 32 バイトを base64 にしたもの（全部で 51 文字）。形が違うと画面が 500 になる（2026-12-02 NASB で起きた）。値は出さない
+    $ak = ([string](& $get 'APP_KEY')).Trim().Trim('"')
+    $akOk = $false
+    if ($ak -match '^base64:(.+)$') { try { $akOk = ([Convert]::FromBase64String($Matches[1])).Length -eq 32 } catch { $akOk = $false } }
+    $akMsg = if ($akOk) { '設定あり（形 OK）' } elseif ($ak -eq '') { 'なし' } else { "形が違う（$($ak.Length) 文字。正しくは 51 文字）" }
+    Show 'APP_KEY' $akOk $akMsg 'docs の「6. .env を作る」の php.exe -r ... を実行し、出た base64:... を 1 行そのまま APP_KEY= の後ろに書く（空白・改行を入れない）'
     Show 'DB_DATABASE' ((& $get 'DB_DATABASE') -ne '') (& $get 'DB_DATABASE') '共用 DB の名前（act_kikan）'
     Show 'DB_PASSWORD' ((& $get 'DB_PASSWORD') -ne '') $(if ((& $get 'DB_PASSWORD') -ne '') { '設定あり（値は出しません）' } else { 'なし' }) 'DB の準備のあとで書く'
     $w = (& $get 'KIKAN_ALLOW_WRITE')

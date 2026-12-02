@@ -34,7 +34,12 @@ class KikanServerCheck extends Command
         $show('APP_ENV', $env === 'production', $env, 'サーバーでは production にする');
         $debug = (bool) config('app.debug');
         $show('APP_DEBUG', ! $debug, $debug ? 'true' : 'false', 'サーバーでは false にする（エラーの中身を画面に出さない）');
-        $show('APP_KEY', (string) config('app.key') !== '', (string) config('app.key') !== '' ? '設定あり' : 'なし', 'php artisan key:generate');
+        // 形まで確かめる（暗号に使えない鍵だと画面が 500 になる。2026-12-02 NASB で起きた）。値は出さない
+        $key = (string) config('app.key');
+        $raw = str_starts_with($key, 'base64:') ? base64_decode(substr($key, 7), true) : $key;
+        $keyOk = $key !== '' && \Illuminate\Encryption\Encrypter::supported((string) $raw, (string) config('app.cipher'));
+        $show('APP_KEY', $keyOk, $keyOk ? '設定あり（形 OK）' : ($key === '' ? 'なし' : '形が違う（' . strlen($key) . ' 文字。正しくは 51 文字）'),
+            'docs の「6. .env を作る」の php.exe -r … で作った base64:… を1行そのまま書く');
         $write = (bool) config('kikan.allow_write');
         $show('KIKAN_ALLOW_WRITE', ! $write, $write ? 'true（書き込みできる）' : 'false（見るだけ）', '見るだけの運用なら false');
 
