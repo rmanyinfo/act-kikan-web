@@ -103,4 +103,11 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no085', [\App\Http\Controllers\Master\No085KiseiController::class, 'store']);
     Route::put('/no085', [\App\Http\Controllers\Master\No085KiseiController::class, 'update']);
     Route::delete('/no085', [\App\Http\Controllers\Master\No085KiseiController::class, 'destroy']);
+    // No.82 使用料金マスタ（2026-12-02）
+    Route::get('/no082/rooms', [\App\Http\Controllers\Master\No082SiyoryoController::class, 'rooms']);
+    Route::get('/no082/siyoryo', [\App\Http\Controllers\Master\No082SiyoryoController::class, 'show']);
+    Route::post('/no082/siyoryo', [\App\Http\Controllers\Master\No082SiyoryoController::class, 'store']);
+    Route::put('/no082/siyoryo', [\App\Http\Controllers\Master\No082SiyoryoController::class, 'update']);
+    Route::delete('/no082/siyoryo', [\App\Http\Controllers\Master\No082SiyoryoController::class, 'destroy']);
+    Route::post('/no082/excel', [\App\Http\Controllers\Master\No082SiyoryoController::class, 'excel']);
 });
