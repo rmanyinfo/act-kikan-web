@@ -24,7 +24,7 @@ if (Test-Path $PHP) {
     foreach ($m in @('pdo_pgsql', 'pgsql', 'mbstring', 'openssl', 'fileinfo', 'gd', 'intl', 'zip', 'curl', 'xml', 'dom', 'ctype')) {
         Show "拡張 $m" ($mods -contains $m) $(if ($mods -contains $m) { '有効' } else { '無効' }) "$(Split-Path $PHP)\php.ini の ;extension=$m の ; を消す"
     }
-    Show '既存の PHP と別か' ((Split-Path $PHP) -notin @('C:\php', 'C:\php8.4.28')) (Split-Path $PHP) '既存の Apache が使う C:\php8.4.28 とは別のフォルダにする（2026-12-02 NASB の調査で判明）'
+    Show '既存の PHP と別か' ((Split-Path $PHP) -notin @('C:\php', 'C:\php8.4.28', 'C:\php8.5.13')) (Split-Path $PHP) '既存の C:\php・C:\php8.4.28・C:\php8.5.13 とは別の E:\act-kikan\php にする（2026-12-02 NASB の調査で判明）'
 } else {
     Show 'PHP' $false 'なし' "PHP 8.5 の ZIP を $(Split-Path $PHP) に展開する（docs\サーバー配置手順.md）"
 }
@@ -49,19 +49,20 @@ if (Test-Path $ENV_FILE) {
 }
 
 Write-Host ''
-Write-Host '=== 3. Apache・ポート・ファイアウォール ===' -ForegroundColor Cyan
-Show 'httpd.exe' (Test-Path $HTTPD) $HTTPD 'server.config.ps1 の $APACHE_ROOT を直す'
-$fcgid = Join-Path $APACHE_ROOT 'modules\mod_fcgid.so'
-Show 'mod_fcgid.so' (Test-Path $fcgid) $fcgid 'Apache Lounge の mod_fcgid（VS17・x64）を modules に置く'
-Show 'php-cgi.exe（PHP 8.5）' (Test-Path $PHP_CGI) $PHP_CGI 'PHP 8.5 の NTS の ZIP を展開する'
-Show 'Web 版の設定ファイル' (Test-Path $ACT_CONF) $ACT_CONF 'Apache設定.bat（管理者で実行）'
-$inc = (Test-Path $HTTPD_CONF) -and ((Get-Content $HTTPD_CONF) | Where-Object { $_.Trim() -eq $ACT_INCLUDE })
-Show 'httpd.conf の Include' ([bool]$inc) $(if ($inc) { 'あり' } else { 'なし' }) 'Apache設定.bat（管理者で実行）'
+Write-Host '=== 3. ポート・ファイアウォール・常駐 ===' -ForegroundColor Cyan
 $used = Get-NetTCPConnection -LocalPort $PORT -State Listen -ErrorAction SilentlyContinue
-$pn = if ($used) { (Get-Process -Id $used[0].OwningProcess -ErrorAction SilentlyContinue).ProcessName } else { '' }
-Show "ポート $PORT" ($pn -eq 'httpd') $(if (-not $used) { '開いていない' } elseif ($pn -eq 'httpd') { 'Apache が待ち受け中' } else { "別のソフトが使用中（$pn）" }) 'Apache設定.bat のあと Apache を再起動する'
+$mine = $false
+if ($used) { $pp = (Get-Process -Id $used[0].OwningProcess -ErrorAction SilentlyContinue).Path; $mine = ($pp -and (Test-Path $PHP) -and ($pp -eq (Resolve-Path $PHP).Path)) }
+Show "ポート $PORT" ((-not $used) -or $mine) $(if (-not $used) { '空き' } elseif ($mine) { 'この Web 版が配信中' } else { "別のソフトが使用中（プロセス $($used[0].OwningProcess)）" }) 'server.config.ps1 の $PORT を変える'
 $fw = Get-NetFirewallPortFilter -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq "$PORT" } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' -and $_.Action -eq 'Allow' }
-Show "受信規則（$PORT）" ($null -ne $fw) $(if ($fw) { ($fw | Select-Object -First 1).DisplayName } else { 'なし' }) 'docs の 4章（ファイアウォール）'
+Show "受信規則（$PORT）" ($null -ne $fw) $(if ($fw) { ($fw | Select-Object -First 1).DisplayName } else { 'なし' }) 'docs の「ファイアウォール」'
+$task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
+Show "タスク $TASK_NAME" ($null -ne $task) $(if ($task) { "$($task.State)" } else { 'なし' }) '常駐登録.bat（管理者で実行）'
+# 既存の Apache（既存のテスト用 Web 予約サイトなど）に Web 版の設定が入っていないこと（触らない決まり。2026-12-02 ふるやさん決定）
+if (Test-Path $HTTPD_CONF) {
+    $touched = (Get-Content $HTTPD_CONF) | Where-Object { $_ -match 'act-kikan' }
+    Show '既存の Apache に触っていない' (-not $touched) $(if ($touched) { 'httpd.conf に act-kikan の行がある' } else { 'OK（httpd.conf に Web 版の行なし）' }) 'Apache には触らない決まり。ふるやさんに相談'
+}
 Write-Host ''
 Write-Host '=== 4. 配信している版 ===' -ForegroundColor Cyan
 $cur = $null
