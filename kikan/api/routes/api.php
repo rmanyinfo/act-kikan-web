@@ -70,4 +70,11 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     // No.87 システム採番年度更新（2026-12-02）
     Route::get('/no087', [\App\Http\Controllers\Master\No087SaibanNendoController::class, 'show']);
     Route::post('/no087', [\App\Http\Controllers\Master\No087SaibanNendoController::class, 'update']);
+    // No.79 施設マスタ（2026-12-02）
+    Route::get('/no079/list', [\App\Http\Controllers\Master\No079ShisetuController::class, 'list']);
+    Route::get('/no079/shisetu', [\App\Http\Controllers\Master\No079ShisetuController::class, 'show']);
+    Route::post('/no079/shisetu', [\App\Http\Controllers\Master\No079ShisetuController::class, 'store']);
+    Route::put('/no079/shisetu', [\App\Http\Controllers\Master\No079ShisetuController::class, 'update']);
+    Route::delete('/no079/shisetu', [\App\Http\Controllers\Master\No079ShisetuController::class, 'destroy']);
+    Route::put('/no079/kyukan', [\App\Http\Controllers\Master\No079ShisetuController::class, 'kyukan']);
 });
