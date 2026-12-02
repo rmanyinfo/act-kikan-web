@@ -58,6 +58,9 @@ class ReportService
         }
 
         $book = IOFactory::load($templatePath);
+        foreach ($book->getWorksheetIterator() as $ws) {
+            $this->trimEmptyColumns($ws);
+        }
         $sheetName = pathinfo($templatePath, PATHINFO_FILENAME);
 
         // 設定シートから「最大行数」「段数」を読む（現行と同じく、無ければ 0 と 1）
@@ -178,17 +181,51 @@ class ReportService
     /** @return array<string, array{0: int, 1: int}> マーカー名 => [列番号, 行番号] */
     private function markers(Worksheet $ws): array
     {
+        // 値のあるセルだけを、行→列の順に見る。
+        // 2026-12-02 No.84：列全体に書式があるテンプレート（最終列 XFD）で、空のセルまで作ってメモリが足りなくなったため変更
         $found = [];
-        foreach ($ws->getRowIterator() as $row) {
-            foreach ($row->getCellIterator() as $cell) {
-                $v = $cell->getValue();
-                if (is_string($v) && str_starts_with($v, '**') && ! isset($found[$v])) {
-                    $found[$v] = [Coordinate::columnIndexFromString($cell->getColumn()), $cell->getRow()];
-                }
+        foreach ($ws->getCoordinates(true) as $coord) {
+            $v = $ws->getCell($coord)->getValue();
+            if (is_string($v) && str_starts_with($v, '**') && ! isset($found[$v])) {
+                [$col, $row] = Coordinate::coordinateFromString($coord);
+                $found[$v] = [Coordinate::columnIndexFromString($col), (int) $row];
             }
         }
 
         return $found;
+    }
+
+    /**
+     * 使っている列より右の「列の書式」（XFD まで 16,000 列ほど）を外す
+     *
+     * 現行のテンプレートには、シートの全部の列に既定と同じ幅を付けているものがある（サポート雑収入一覧表・備品マスタ一覧表）。
+     * PhpSpreadsheet ではこれが列ごとの部品になり、2ページ目以降のシートを作るたびに複製されてメモリが足りなくなる。
+     * 幅が既定と同じで表示されている列だけのときに外す（見た目は変わらない）。それ以外のときは何もしない。
+     * 2026-12-02 No.84 サポートサービス・雑収入の一覧表Excel で見つけたため追加
+     */
+    private function trimEmptyColumns(Worksheet $ws): void
+    {
+        $last = Coordinate::columnIndexFromString($ws->getCellCollection()->getHighestColumn()); // セル（書式だけのセルも含む）のある最後の列
+        $dims = $ws->getColumnDimensions();
+        $default = $ws->getDefaultColumnDimension()->getWidth();
+        $beyond = 0;
+        foreach ($dims as $col => $d) {
+            if (Coordinate::columnIndexFromString((string) $col) <= $last) {
+                continue;
+            }
+            if (! $d->getVisible() || $d->getOutlineLevel() !== 0 || ($d->getWidth() !== $default && $d->getWidth() !== -1.0)) {
+                return;
+            }
+            $beyond++;
+        }
+        if ($beyond > 0) {
+            $ws->refreshColumnDimensions();
+            $max = 0;
+            foreach (array_keys($ws->getColumnDimensions()) as $col) {
+                $max = max($max, Coordinate::columnIndexFromString((string) $col));
+            }
+            $ws->removeColumnByIndex($last + 1, $max - $last);
+        }
     }
 
     /** @param array{0: int, 1: int}|null $pos */

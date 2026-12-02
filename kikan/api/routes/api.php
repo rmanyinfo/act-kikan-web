@@ -110,4 +110,16 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::put('/no082/siyoryo', [\App\Http\Controllers\Master\No082SiyoryoController::class, 'update']);
     Route::delete('/no082/siyoryo', [\App\Http\Controllers\Master\No082SiyoryoController::class, 'destroy']);
     Route::post('/no082/excel', [\App\Http\Controllers\Master\No082SiyoryoController::class, 'excel']);
+    // No.84 サポートサービス・雑収入 メンテナンス（2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」）
+    Route::get('/no084/combos', [\App\Http\Controllers\Master\No084ZaSSController::class, 'combos']);
+    Route::get('/no084/chubun', [\App\Http\Controllers\Master\No084ZaSSController::class, 'chubun']);
+    Route::get('/no084/list', [\App\Http\Controllers\Master\No084ZaSSController::class, 'list']);
+    Route::get('/no084/bihin', [\App\Http\Controllers\Master\No084ZaSSController::class, 'show']);
+    Route::post('/no084/bihin', [\App\Http\Controllers\Master\No084ZaSSController::class, 'store']);
+    Route::put('/no084/bihin', [\App\Http\Controllers\Master\No084ZaSSController::class, 'update']);
+    Route::delete('/no084/bihin', [\App\Http\Controllers\Master\No084ZaSSController::class, 'destroy']);
+    Route::put('/no084/name', [\App\Http\Controllers\Master\No084ZaSSController::class, 'updateName']);
+    Route::get('/no084/add-init', [\App\Http\Controllers\Master\No084ZaSSController::class, 'addInit']);
+    Route::post('/no084/add', [\App\Http\Controllers\Master\No084ZaSSController::class, 'add']);
+    Route::post('/no084/excel', [\App\Http\Controllers\Master\No084ZaSSController::class, 'excel']);
 });
