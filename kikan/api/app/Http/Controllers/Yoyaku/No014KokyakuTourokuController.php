@@ -59,6 +59,12 @@ class No014KokyakuTourokuController extends Controller
             'kokcd'   => $kokcd,
             'kokyaku' => $kokyaku,
             'tanto'   => $this->repo->tanto($kokcd),
+            // 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」：現行 ReadShori のあとに読んでいたもの
+            'ihan'    => $this->repo->ihan($kokcd),
+            'rireki'  => $this->repo->yoyakuRireki($kokcd),
+            'seikyu'  => $this->repo->seikyuRireki($kokcd),
+            'alert'   => $this->repo->alert($kokcd),
+            'azukin'  => $this->repo->azukin($kokcd),
         ]);
     }
 }

@@ -301,3 +301,12 @@ body {
   white-space: pre-wrap;
   font-size: 13px;
 }
+
+/* 一覧の中の小さいボタン（現行 DataGridViewButtonColumn「編集」） 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」 */
+.win-btn-cell {
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 16px;
+  border: 1px solid #adadad;
+  background: #e1e1e1;
+}

@@ -12,7 +12,7 @@
 //   ・行を選んで Enter／ダブルクリックで詳細（呼ぶ側の onOpen）
 // 現行の「絞込」（5条件のダイアログ）・「列固定」・列の並び替えは、共通部品の次の段階で足す（docs/共通部品_計画.md）。
 // 2026-12-01 古屋さん依頼「共通部品②」
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { Button, Modal } from 'react-bootstrap'
 
 export interface KanriColumn {
@@ -45,6 +45,10 @@ interface Props {
   onViewChange?: (rows: KanriRow[]) => void
   /** 行を選んだとき（クリック・↑↓）。選ばれていない状態に戻ったときは null（2026-12-02 顧客照会で追加） */
   onSelect?: (row: KanriRow | null) => void
+  /** 行ごとの背景色など（例：取消済の予約はグレー。2026-12-02 顧客登録の予約履歴で追加） */
+  rowStyle?: (row: KanriRow) => CSSProperties | undefined
+  /** 簡易絞込・並替のバーを出さない（画面の中の小さい一覧用。既定：出す） */
+  hideToolbar?: boolean
   /** 現行どおり、最初は0件で始めるか（既定：true） */
   startEmpty?: boolean
   /** 一覧の上に並べるボタンなど（印刷・Excel書出 など） */
@@ -117,6 +121,8 @@ export default function KanriList({
   onOpen,
   onViewChange,
   onSelect,
+  rowStyle,
+  hideToolbar = false,
   startEmpty = true,
   toolbar,
   onMessage,
@@ -253,7 +259,7 @@ export default function KanriList({
 
   return (
     <div className="kanri-list">
-      <div className="kanri-toolbar">
+      <div className="kanri-toolbar" style={hideToolbar ? { display: 'none' } : undefined}>
         <Button size="sm" variant="light" className="border" onClick={() => { setShowAll(true); setFilter(null) }}>
           全表示
         </Button>
@@ -340,7 +346,7 @@ export default function KanriList({
                 <tr
                   key={k}
                   data-row={i}
-                  style={{ height: ROW_H }}
+                  style={{ height: ROW_H, ...rowStyle?.(r) }}
                   className={selected === k ? 'selected' : undefined}
                   onClick={() => choose(r)}
                   onDoubleClick={() => onOpen?.(r)}
