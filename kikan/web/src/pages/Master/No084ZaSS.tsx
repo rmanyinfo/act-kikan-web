@@ -13,10 +13,11 @@
 //   ・「コードマスタ」：コードマスタ（No.78）を別の画面で開く。戻ってきたら提携企業を読み直す
 // 2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」
 import { useEffect, useRef, useState } from 'react'
-import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import layout from '../../layouts/no084.json'
 import { downloadFile } from '../Common/download'
 import No084AddDialog, { type AddedRow } from './No084AddDialog'
 
@@ -78,7 +79,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No084ZaSS({ user, onClose }: Props) {
+export default function No084ZaSS({ onClose }: Props) {
   const [mode, setMode] = useState<Mode>('ss')
   const [filter, setFilter] = useState<Filter>('ok')
   const [daiList, setDaiList] = useState<Code[]>([])
@@ -373,258 +374,128 @@ export default function No084ZaSS({ user, onClose }: Props) {
 
   const set = (k: string, val: string) => setF({ ...f, [k]: val })
   const digits = (k: string, val: string) => set(k, val.replace(/[^0-9]/g, '')) // 現行 KeyPress_CTR：数字だけ
-  const numBox = (k: string, max: number, width = 90, enabled = true) => (
-    <input className="win-input text-end" style={{ width, height: 24 }} maxLength={max} value={f[k]} disabled={!enabled} aria-label={k} onChange={(e) => digits(k, e.target.value)} />
-  )
-  const dateBox = (k: string, enabled = true) => (
-    <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={f[k]} disabled={!enabled} aria-label={k} onChange={(e) => e.target.value && set(k, e.target.value)} />
-  )
-  const radio = <T extends string>(name: string, value: T, cur: T, label: string, on: (v: T) => void) => (
-    <label className="win-radio me-3">
-      <input type="radio" name={name} checked={cur === value} onChange={() => on(value)} /> {label}
-    </label>
+  // 配置・文字・色は現行 frmZaSS.Designer.vb どおり（layouts/no084.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const F_NAME: Record<string, [string, 'num' | 'date' | 'text', number?, boolean?]> = {
+    txtBhnSvr1: ['svr1', 'num', 8], txtBhnSvr2: ['svr2', 'num', 8], txtBhnSvr3: ['svr3', 'num', 8], txtBhnSvr4: ['svr4', 'num', 8],
+    dtpSvr1: ['dSvr1', 'date'], dtpSvr2: ['dSvr2', 'date'], dtpSvr3: ['dSvr3', 'date'], dtpSvr4: ['dSvr4', 'date'],
+    txtBhnTsry1: ['tsry1', 'num', 8, true], txtBhnTsry2: ['tsry2', 'num', 8, true], txtBhnTsry3: ['tsry3', 'num', 8, true], txtBhnTsry4: ['tsry4', 'num', 8, true],
+    dtpTsry1: ['dTsry1', 'date', 0, true], dtpTsry2: ['dTsry2', 'date', 0, true], dtpTsry3: ['dTsry3', 'date', 0, true], dtpTsry4: ['dTsry4', 'date', 0, true],
+    txtMousim: ['mousim', 'num', 5, true], txtHensim: ['hensim', 'num', 5, true], txtOline: ['oline', 'num', 8, true], txtMousimo: ['mousimo', 'num', 5, true], txtHensimo: ['hensimo', 'num', 5, true],
+    txtTkigyoFax: ['fax', 'num', 0, true], txtBihfki: ['bihfki', 'text', 1024], txtHuzoku: ['huzoku', 'text', 78],
+    dtpEntymd: ['entymd', 'date'], dtpRewymd: ['rewymd', 'date'],
+  }
+  const field = (c: DCtl): FieldBind | undefined => {
+    const m = F_NAME[c.n]
+    if (m) {
+      const [k, kind, max, ss] = m
+      const enabled = ss ? ssEnabled : true
+      if (kind === 'date') return { value: f[k], disabled: !enabled, onChange: (v) => v && set(k, v) }
+      if (kind === 'num') return { value: f[k], disabled: !enabled, maxLength: max || undefined, align: 'right', onChange: (v) => digits(k, v) }
+      return { value: f[k], maxLength: max, onChange: (v) => set(k, v) }
+    }
+    switch (c.n) {
+      case 'rbSS':
+        return { checked: mode === 'ss', onCheck: () => changeMode('ss') }
+      case 'rbZa':
+        return { checked: mode === 'za', onCheck: () => changeMode('za') }
+      case 'rbOK':
+      case 'rbNG':
+      case 'rbALL': {
+        const k = ({ rbOK: 'ok', rbNG: 'ng', rbALL: 'all' } as const)[c.n]
+        return {
+          checked: filter === k,
+          onCheck: () => {
+            setFilter(k)
+            void readData(daibun, daichu, k)
+          },
+        }
+      }
+      case 'cmbBhnDai':
+        return { value: daibun, items: daiList.map((d) => ({ value: d.cd, label: `${d.cd} : ${d.nm}` })), onChange: (v) => void changeDaibun(v) }
+      case 'cmbBhnChu':
+        return {
+          value: daichu,
+          items: chuList.map((d) => ({ value: d.cd, label: `${d.cd} : ${d.nm}` })),
+          onChange: (v) => {
+            setDaichu(v)
+            void readData(daibun, v)
+          },
+        }
+      case 'txtNm':
+        return { value: nm, onChange: setNm, maxLength: 24 }
+      case 'txtKana':
+        return { value: kana, onChange: setKana, maxLength: 20 }
+      case 'cmbBhnSbt':
+        return { value: f.sbt, items: [{ value: '1', label: '1' }, { value: '3', label: '3' }], disabled: !sbtEnabled, onChange: (v) => set('sbt', v) }
+      case 'cmbBhnKbn':
+        return { value: f.kbn, items: [{ value: '5', label: '5' }, { value: '7', label: '7' }], disabled: !sbtEnabled, onChange: (v) => set('kbn', v) }
+      case 'cmbBhnTeiKbn':
+        return { value: f.tei, items: [{ value: '0', label: '0：可' }, { value: '1', label: '1：不可' }], onChange: (v) => set('tei', v) }
+      case 'cmbBhnTni':
+        return { value: f.tani, items: tani.map((x) => ({ value: x.cd, label: `${x.cd}：${x.nm}` })), onChange: (v) => set('tani', v) }
+      case 'cmbTkigyo':
+        return { value: f.tkigyo, items: tkigyo.map((x) => ({ value: x.cd, label: `${x.cd}：${x.nm}` })), disabled: !ssEnabled, onChange: (v) => setF(withTkigyo(f, v)) }
+    }
+    return undefined
+  }
+  const onButton = (n: string) => {
+    switch (n) {
+      case 'btnClose':
+        return onClose()
+      case 'btnExcel':
+        return void excel()
+      case 'btnClear':
+        // 現行 btnClear_Click：空にして サポートサービス・提供可 に戻す
+        clearReaddata()
+        setMode('ss')
+        setFilter('ok')
+        loadCombos('ss').catch(fail)
+        return
+      case 'btnCodeMst':
+        return void window.open('#/master/no078', '_blank')
+      case 'btnCodeUpd':
+        return codeUpd()
+      case 'btnToroku':
+        return toroku()
+      case 'btnDelete':
+        return del()
+    }
+  }
+  const grid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            <th style={{ width: 60 }} />
+            <th style={{ width: 100 }}>大分類</th>
+            <th style={{ width: 100 }}>中分類</th>
+            <th style={{ width: 310 }}>名称</th>
+            <th style={{ width: 310 }}>名称カナ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows &&
+            [...rows, null].map((r, i) => (
+              <tr key={i} className={i === dgvIndex ? 'selected' : undefined}>
+                <td>
+                  <button type="button" className="win-btn-cell" onClick={() => void clickRow(i)}>
+                    {r ? '選択' : '*'}
+                  </button>
+                </td>
+                <td>{r?.dai}</td>
+                <td>{r?.chu}</td>
+                <td>{r?.nm}</td>
+                <td>{r?.kn}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+    </div>
   )
 
   return (
-    <div className="p-3" style={{ maxWidth: 1400, background: 'tan', minHeight: 861, fontSize: 13 }}>
-      <div className="d-flex align-items-start mb-2">
-        <h4 className="flex-grow-1 text-center mb-0" style={{ color: 'orangered', fontWeight: 'bold' }}>
-          {TITLE}
-        </h4>
-        <Button variant="light" className="border me-2" style={{ width: 100, height: 47, fontSize: 12 }} onClick={() => void excel()}>
-          一覧表Excel
-        </Button>
-        <Button
-          className="me-2"
-          style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }}
-          onClick={() => {
-            // 現行 btnClear_Click：空にして サポートサービス・提供可 に戻す
-            clearReaddata()
-            setMode('ss')
-            setFilter('ok')
-            loadCombos('ss').catch(fail)
-          }}
-        >
-          クリア
-        </Button>
-        <Button style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={onClose}>
-          閉じる
-        </Button>
-      </div>
-
-      <fieldset className="border rounded px-2 pb-2 mb-2">
-        <legend className="float-none w-auto px-1 fs-6 mb-0">分類および名称</legend>
-        <div className="d-flex align-items-center gap-3 mb-2 flex-wrap">
-          <span>
-            {radio('mode', 'ss', mode, 'サポートサービス', changeMode)}
-            {radio('mode', 'za', mode, '雑収入', changeMode)}
-          </span>
-          <span>大分類：</span>
-          <select className="win-input" style={{ width: 220, height: 26 }} value={daibun} aria-label="大分類" onChange={(e) => void changeDaibun(e.target.value)}>
-            <option value="" />
-            {daiList.map((d) => (
-              <option key={d.cd} value={d.cd}>
-                {d.cd} : {d.nm}
-              </option>
-            ))}
-          </select>
-          <span>中分類：</span>
-          <select
-            className="win-input"
-            style={{ width: 260, height: 26 }}
-            value={daichu}
-            aria-label="中分類"
-            onChange={(e) => {
-              setDaichu(e.target.value)
-              void readData(daibun, e.target.value)
-            }}
-          >
-            <option value="" />
-            {chuList.map((d) => (
-              <option key={d.cd} value={d.cd}>
-                {d.cd} : {d.nm}
-              </option>
-            ))}
-          </select>
-          <span className="ms-3">
-            {(['ok', 'ng', 'all'] as const).map((k) => (
-              <span key={k}>
-                {radio('filter', k, filter, { ok: '提供可', ng: '提供不可', all: '全部' }[k], (v) => {
-                  setFilter(v)
-                  void readData(daibun, daichu, v)
-                })}
-              </span>
-            ))}
-          </span>
-        </div>
-        <div className="d-flex gap-3">
-          <div className="kanri-grid" style={{ height: 260, width: 900, background: '#fff' }}>
-            <table style={{ tableLayout: 'fixed' }}>
-              <thead>
-                <tr>
-                  <th style={{ width: 60 }} />
-                  <th style={{ width: 100 }}>大分類</th>
-                  <th style={{ width: 100 }}>中分類</th>
-                  <th style={{ width: 310 }}>名称</th>
-                  <th style={{ width: 310 }}>名称カナ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows &&
-                  [...rows, null].map((r, i) => (
-                    <tr key={i} className={i === dgvIndex ? 'selected' : undefined}>
-                      <td>
-                        <button type="button" className="win-btn-cell" onClick={() => void clickRow(i)}>
-                          {r ? '選択' : '*'}
-                        </button>
-                      </td>
-                      <td>{r?.dai}</td>
-                      <td>{r?.chu}</td>
-                      <td>{r?.nm}</td>
-                      <td>{r?.kn}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-          <div style={{ width: 360 }}>
-            <div className="d-flex align-items-center gap-2 mb-2">
-              <span style={{ width: 80 }} className="text-end">
-                名称：
-              </span>
-              <input className="win-input" style={{ width: 260 }} maxLength={24} value={nm} aria-label="名称" onChange={(e) => setNm(e.target.value)} />
-            </div>
-            <div className="d-flex align-items-center gap-2 mb-2">
-              <span style={{ width: 80 }} className="text-end">
-                名称カナ：
-              </span>
-              <input className="win-input" style={{ width: 200 }} maxLength={20} value={kana} aria-label="名称カナ" onChange={(e) => setKana(e.target.value)} />
-            </div>
-            <div className="d-flex gap-2 justify-content-end">
-              <Button size="sm" variant="light" className="border px-3" onClick={codeUpd}>
-                更新
-              </Button>
-              <Button size="sm" variant="light" className="border px-3" onClick={() => window.open('#/master/no078', '_blank')}>
-                コードマスタ
-              </Button>
-            </div>
-          </div>
-        </div>
-      </fieldset>
-
-      <div className="d-flex gap-2">
-        <fieldset className="border rounded px-2 pb-2" style={{ flex: 1 }}>
-          <legend className="float-none w-auto px-1 fs-6 mb-0">運用情報</legend>
-          <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-            <span>所有種別：</span>
-            <select className="win-input" style={{ width: 60 }} value={f.sbt} disabled={!sbtEnabled} aria-label="所有種別" onChange={(e) => set('sbt', e.target.value)}>
-              <option value="" />
-              <option value="1">1</option>
-              <option value="3">3</option>
-            </select>
-            <span className="ms-2">備品区分</span>
-            <select className="win-input" style={{ width: 60 }} value={f.kbn} disabled={!sbtEnabled} aria-label="備品区分" onChange={(e) => set('kbn', e.target.value)}>
-              <option value="" />
-              <option value="5">5</option>
-              <option value="7">7</option>
-            </select>
-            <span className="ms-2">提供可否</span>
-            <select className="win-input" style={{ width: 90 }} value={f.tei} aria-label="提供可否" onChange={(e) => set('tei', e.target.value)}>
-              <option value="" />
-              <option value="0">0：可</option>
-              <option value="1">1：不可</option>
-            </select>
-            <span className="ms-2">提供単位</span>
-            <select className="win-input" style={{ width: 140 }} value={f.tani} aria-label="提供単位" onChange={(e) => set('tani', e.target.value)}>
-              <option value="" />
-              {tani.map((t) => (
-                <option key={t.cd} value={t.cd}>
-                  {t.cd}：{t.nm}
-                </option>
-              ))}
-            </select>
-          </div>
-          {N.map((n) => (
-            <div key={n} className="d-flex align-items-center gap-2 mb-1">
-              <span className="text-nowrap" style={{ width: 140 }}>使用（サービス）料{n}</span>
-              {numBox(`svr${n}`, 8)}
-              <span className="ms-2 text-nowrap">適用開始日</span>
-              {dateBox(`dSvr${n}`)}
-            </div>
-          ))}
-          <div className="d-flex align-items-start gap-2 mb-1">
-            <span style={{ width: 140 }}>備品付記</span>
-            <textarea className="win-input" style={{ width: 420, height: 60 }} maxLength={1024} value={f.bihfki} aria-label="備品付記" onChange={(e) => set('bihfki', e.target.value)} />
-          </div>
-          <div className="d-flex align-items-center gap-2">
-            <span style={{ width: 140 }}>備考（付属品等）</span>
-            <input className="win-input" style={{ width: 420 }} maxLength={78} value={f.huzoku} aria-label="備考" onChange={(e) => set('huzoku', e.target.value)} />
-          </div>
-        </fieldset>
-
-        <fieldset className="border rounded px-2 pb-2" style={{ flex: 1 }}>
-          <legend className="float-none w-auto px-1 fs-6 mb-0">サポートサービス情報</legend>
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span style={{ width: 130 }}>提携企業名：</span>
-            <select className="win-input" style={{ width: 260 }} value={f.tkigyo} disabled={!ssEnabled} aria-label="提携企業名" onChange={(e) => setF(withTkigyo(f, e.target.value))}>
-              <option value="" />
-              {tkigyo.map((t) => (
-                <option key={t.cd} value={t.cd}>
-                  {t.cd}：{t.nm}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span style={{ width: 130 }}>提携企業FAX番号：</span>
-            <input className="win-input" style={{ width: 140 }} value={f.fax} disabled={!ssEnabled} aria-label="提携企業FAX番号" onChange={(e) => digits('fax', e.target.value)} />
-          </div>
-          {N.map((n) => (
-            <div key={n} className="d-flex align-items-center gap-2 mb-1">
-              <span style={{ width: 130 }}>手数料率{n}</span>
-              {numBox(`tsry${n}`, 8, 70, ssEnabled)}％
-              <span className="ms-2 text-nowrap">適用開始日</span>
-              {dateBox(`dTsry${n}`, ssEnabled)}
-            </div>
-          ))}
-          {(
-            [
-              ['mousim', '標準申込締切日：　提供日の', '日前', 5],
-              ['hensim', '標準変更締切日：　提供日の', '日前', 5],
-              ['oline', '標準扱数量：　提供数量', 'までは標準扱いとし、超えた場合は大口とする', 8],
-              ['mousimo', '大口申込締切日：　提供日の', '日前', 5],
-              ['hensimo', '大口変更締切日：　提供日の', '日前', 5],
-            ] as const
-          ).map(([k, a, b, max]) => (
-            <div key={k} className="d-flex align-items-center gap-2 mb-1">
-              <span style={{ width: 200 }}>{a}</span>
-              {numBox(k, max, 60, ssEnabled)}
-              <span>{b}</span>
-            </div>
-          ))}
-        </fieldset>
-      </div>
-
-      <div className="d-flex align-items-center gap-2 mt-2">
-        <span>登録年月日</span>
-        {dateBox('entymd')}
-        <span className="ms-3">最終更新日</span>
-        {dateBox('rewymd')}
-        <span className="ms-auto" />
-        <Button variant="light" className="border" style={{ width: 100, height: 40 }} disabled={!torokuEnabled} onClick={toroku}>
-          登録/更新
-        </Button>
-        <Button style={{ width: 88, height: 40, background: '#646464', color: '#fff', border: 'none' }} onClick={del}>
-          削除
-        </Button>
-      </div>
-
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.84</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
+    <div className="p-2">
+      <DesignerForm layout={layout as DLayout} field={field} onButton={onButton} disabled={(n) => n === 'btnToroku' && !torokuEnabled} render={{ dgvResult: grid }} />
       <No084AddDialog show={addDlg} daibun={daibun} daichu={daichu} onClose={addClosed} />
       <ConfirmDialog
         title={confirm?.title ?? ''}

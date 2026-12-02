@@ -21,6 +21,11 @@ const fx = {
   '/master/no078/codes': { rows: codes },
   '/master/no079/list': { rows: [{ sisecd: '01', sisenm: 'テスト施設', post: '000-0000', addr1: 'テスト住所', tel: '000-000-0000' }] },
   '/master/no080/combos': { sisetsu: [{ cd: '01', nm: 'テスト施設' }], heyakb: [], timkbn: [], reikbn: [], keicd: [], bihin: [] },
+  '/master/no083/combos': {
+    syosyb: [{ cd: '1', nm: 'テスト所有' }], daibun: [{ cd: '01', nm: 'テスト大分類', kn: '' }], daichu: [], bihsyb: [],
+    bihkbn: [{ cd: '1', nm: 'テスト区分' }, { cd: '9', nm: '' }], tani: [{ cd: '1', nm: '個' }], shisetu: [{ cd: '01', nm: 'テスト施設' }],
+  },
+  '/master/no084/combos': { daibun: [{ cd: '10', nm: 'テスト大分類', kn: '' }], tani: [{ cd: '1', nm: '個' }], tkigyo: [{ cd: '001', nm: 'テスト企業', fax: '' }] },
   '/master/no087': {
     rows: [
       { saisyu: 'NYUNO', siyouy: 2026, newno: 3464 },

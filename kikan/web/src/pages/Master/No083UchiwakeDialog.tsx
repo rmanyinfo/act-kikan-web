@@ -10,10 +10,12 @@
 // 現行と違うところ（確認事項 13）：「復 元」した行は削除の印を外し、状態はそのまま（現行は状態を 0 にして削除の印が残り、書くと削除されていた）
 // 2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」
 import { useEffect, useState } from 'react'
-import { Button, Modal } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import WinDialog from '../../components/WinDialog'
+import layout from '../../layouts/no083uchiwake.json'
 import type { Code } from './No083BunruiDialog'
 
 const TITLE = '備品セット内訳マスタメンテナンス'
@@ -296,154 +298,120 @@ export default function No083UchiwakeDialog({ show, setKey, names, codes, onClos
     setConfirm({ title: '閉じる', message: 'セット備品が更新されています。\n\n更新せずに閉じてもよろしいですか？', run: (yes) => yes && onClose() })
   }
 
-  const sel = (k: keyof Edit, list: { cd: string; nm: string }[], aria: string, on?: (v: string) => void, width = 200) => (
-    <select
-      className="win-input"
-      style={{ width, height: 24 }}
-      value={ed[k]}
-      disabled={!editEnabled}
-      aria-label={aria}
-      onChange={(e) => {
-        setEd({ ...ed, [k]: e.target.value })
-        on?.(e.target.value)
-      }}
-    >
-      <option value="" />
-      {list.map((x) => (
-        <option key={x.cd} value={x.cd}>
-          {x.cd} {x.nm}
-        </option>
-      ))}
-    </select>
+  // 配置・文字・色は現行 frmUchiwake.Designer.vb どおり（layouts/no083uchiwake.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const opt = (list: { cd: string; nm: string }[]) => list.map((x) => ({ value: x.cd, label: `${x.cd} ${x.nm}` }))
+  const field = (c: DCtl): FieldBind | undefined => {
+    const set = (k: keyof Edit) => (v: string) => setEd((x) => ({ ...x, [k]: v }))
+    switch (c.n) {
+      case 'txtDbihinnm':
+        return { value: names.bihinnm }
+      case 'txtDkikanm':
+        return { value: names.kikanm }
+      case 'txtDhsisnm':
+        return { value: names.hsisnm }
+      case 'txtDhheynm':
+        return { value: names.hheynm }
+      case 'txtKouseiCount':
+        return { value: String(count), align: 'right' }
+      case 'cmbSyosyb':
+        return { value: ed.syosyb, items: opt(codes.syosyb), disabled: !editEnabled, onChange: set('syosyb') }
+      case 'cmbDaibun':
+        return {
+          value: ed.daibun,
+          items: opt(codes.daibun),
+          disabled: !editEnabled,
+          onChange: (v) => {
+            if (v !== '') setChuList(codes.daichu.filter((x) => x.cd.startsWith(v)))
+            setEd((x) => ({ ...x, daibun: v, chubun: '' }))
+          },
+        }
+      case 'cmbChubun':
+        return {
+          value: ed.chubun,
+          items: opt(chuList),
+          disabled: !editEnabled,
+          onChange: (v) => {
+            if (v !== '') setSyoList(codes.bihsyb.filter((x) => x.cd.startsWith(v)))
+            setEd((x) => ({ ...x, chubun: v, syobun: '' }))
+          },
+        }
+      case 'cmbSyobun':
+        return { value: ed.syobun, items: opt(syoList), disabled: !editEnabled, onChange: set('syobun') }
+      case 'cmbHsiscd':
+        return {
+          value: ed.hsiscd,
+          items: opt(codes.shisetu),
+          disabled: !editEnabled,
+          onChange: (v) => {
+            setEd((x) => ({ ...x, hsiscd: v, hheycd: '' }))
+            void loadHeya(v)
+          },
+        }
+      case 'cmbHheycd':
+        return { value: ed.hheycd, items: opt(heyaList), disabled: !editEnabled, onChange: set('hheycd') }
+      case 'txtKikacd':
+        return { value: ed.kikacd, readOnly: !editEnabled, maxLength: 5, onChange: set('kikacd') }
+      case 'txtKosu':
+        return { value: ed.kosu, readOnly: !editEnabled, maxLength: 5, onChange: set('kosu') }
+      case 'dtpEntymd':
+        return { value: ed.entymd, disabled: !editEnabled, onChange: (v) => v && set('entymd')(v) }
+      case 'dtpRewymd':
+        return { value: ed.rewymd, disabled: !editEnabled, onChange: (v) => v && set('rewymd')(v) }
+    }
+    return undefined
+  }
+  const grid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            <th style={{ width: 50 }} />
+            <th style={{ width: 110 }}>所有種別</th>
+            <th style={{ width: 130 }}>大分類</th>
+            <th style={{ width: 150 }}>中分類</th>
+            <th style={{ width: 200 }}>名称</th>
+            <th style={{ width: 60 }}>規格№</th>
+            <th style={{ width: 120 }}>保管施設</th>
+            <th style={{ width: 120 }}>保管部屋</th>
+            <th style={{ width: 50 }}>個数</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...rows, null].map((r, i) => (
+            <tr key={i} className={i === seleRow ? 'selected' : undefined} style={r?.del === 1 && r.sel === RESTORE ? { background: 'gray' } : undefined}>
+              <td>
+                <button type="button" className="win-btn-cell" onClick={() => clickRow(i)}>
+                  {r ? r.sel : '＊'}
+                </button>
+              </td>
+              <td>{r?.syosyb}</td>
+              <td>{r?.daibun}</td>
+              <td>{r?.chubun}</td>
+              <td>{r?.syobun}</td>
+              <td>{r?.kikacd}</td>
+              <td>{r?.hsiscd}</td>
+              <td>{r?.hheycd}</td>
+              <td>{r?.kosu}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 
   return (
-    <Modal show={show} onHide={close} centered backdrop="static" size="xl">
-      <Modal.Header className="py-2">
-        <Modal.Title as="h6" className="mb-0">
-          {TITLE}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body style={{ background: 'tan', fontSize: 13 }}>
-        <div className="fw-bold mb-2" style={{ color: 'orangered' }}>
-          セット備品編集
-        </div>
-        <div className="d-flex flex-wrap gap-3 mb-2">
-          {(
-            [
-              ['セット備品名：', names.bihinnm],
-              ['規格名：', names.kikanm],
-              ['保管施設：', names.hsisnm],
-              ['保管部屋：', names.hheynm],
-            ] as const
-          ).map(([l, v]) => (
-            <span key={l} className="d-inline-flex align-items-center gap-1">
-              {l}
-              <input className="win-input" style={{ width: 200 }} value={v} readOnly />
-            </span>
-          ))}
-        </div>
-        <div className="kanri-grid mb-2" style={{ height: 260, background: '#fff' }}>
-          <table style={{ tableLayout: 'fixed' }}>
-            <thead>
-              <tr>
-                <th style={{ width: 50 }} />
-                <th style={{ width: 110 }}>所有種別</th>
-                <th style={{ width: 130 }}>大分類</th>
-                <th style={{ width: 150 }}>中分類</th>
-                <th style={{ width: 200 }}>名称</th>
-                <th style={{ width: 60 }}>規格№</th>
-                <th style={{ width: 120 }}>保管施設</th>
-                <th style={{ width: 120 }}>保管部屋</th>
-                <th style={{ width: 50 }}>個数</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...rows, null].map((r, i) => (
-                <tr key={i} className={i === seleRow ? 'selected' : undefined} style={r?.del === 1 && r.sel === RESTORE ? { background: 'gray' } : undefined}>
-                  <td>
-                    <button type="button" className="win-btn-cell" onClick={() => clickRow(i)}>
-                      {r ? r.sel : '＊'}
-                    </button>
-                  </td>
-                  <td>{r?.syosyb}</td>
-                  <td>{r?.daibun}</td>
-                  <td>{r?.chubun}</td>
-                  <td>{r?.syobun}</td>
-                  <td>{r?.kikacd}</td>
-                  <td>{r?.hsiscd}</td>
-                  <td>{r?.hheycd}</td>
-                  <td>{r?.kosu}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <fieldset className="border rounded px-2 pb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">セット内訳</legend>
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-            <span>構成備品数：</span>
-            <input className="win-input text-end" style={{ width: 60 }} value={count} readOnly aria-label="構成備品数" />
-          </div>
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-            <span>所有種別：</span>
-            {sel('syosyb', codes.syosyb, '内訳所有種別', undefined, 140)}
-            <span>大分類：</span>
-            {sel('daibun', codes.daibun, '内訳大分類', (v) => {
-              if (v !== '') setChuList(codes.daichu.filter((x) => x.cd.startsWith(v)))
-              setEd((x) => ({ ...x, daibun: v, chubun: '' }))
-            })}
-            <span>中分類：</span>
-            {sel('chubun', chuList, '内訳中分類', (v) => {
-              if (v !== '') setSyoList(codes.bihsyb.filter((x) => x.cd.startsWith(v)))
-              setEd((x) => ({ ...x, chubun: v, syobun: '' }))
-            })}
-            <span>名称：</span>
-            {sel('syobun', syoList, '内訳名称', undefined, 260)}
-          </div>
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-            <span>規格№：</span>
-            <input className="win-input" style={{ width: 70 }} maxLength={5} value={ed.kikacd} readOnly={!editEnabled} aria-label="内訳規格№" onChange={(e) => setEd({ ...ed, kikacd: e.target.value })} />
-            <span>保管施設：</span>
-            {sel('hsiscd', codes.shisetu, '内訳保管施設', (v) => {
-              setEd((x) => ({ ...x, hsiscd: v, hheycd: '' }))
-              void loadHeya(v)
-            })}
-            <span>保管部屋：</span>
-            {sel('hheycd', heyaList, '内訳保管部屋')}
-            <span>個数：</span>
-            <input className="win-input" style={{ width: 70 }} maxLength={5} value={ed.kosu} readOnly={!editEnabled} aria-label="内訳個数" onChange={(e) => setEd({ ...ed, kosu: e.target.value })} />
-          </div>
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            <span>登録年月日</span>
-            <input type="date" className="win-input" style={{ width: 150 }} value={ed.entymd} disabled={!editEnabled} onChange={(e) => e.target.value && setEd({ ...ed, entymd: e.target.value })} />
-            <span>最終更新日</span>
-            <input type="date" className="win-input" style={{ width: 150 }} value={ed.rewymd} disabled={!editEnabled} onChange={(e) => e.target.value && setEd({ ...ed, rewymd: e.target.value })} />
-            <span className="ms-auto" />
-            <Button size="sm" variant="light" className="border" disabled={!btn.rowUpd} onClick={rowUpdate}>
-              行更新
-            </Button>
-            <Button size="sm" variant="light" className="border" disabled={!btn.rowAdd} onClick={rowAdd}>
-              行追加
-            </Button>
-            <Button size="sm" variant="light" className="border" disabled={!btn.rowDel} onClick={rowDelete}>
-              行削除
-            </Button>
-          </div>
-        </fieldset>
-      </Modal.Body>
-      <Modal.Footer className="py-1">
-        <Button size="sm" variant="light" className="border" disabled={!btn.delete} onClick={deleteAll}>
-          内訳全削除
-        </Button>
-        <Button size="sm" variant="light" className="border" disabled={!btn.update} onClick={update}>
-          登録/更新
-        </Button>
-        <Button size="sm" variant="light" className="border px-3" onClick={close}>
-          閉じる
-        </Button>
-      </Modal.Footer>
-      <ConfirmDialog
+    <WinDialog show={show} layout={layout as DLayout} title={TITLE} onHide={close}>
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        render={{ dgvUchiwake: grid }}
+        onButton={(n) =>
+          (({ btnClose: close, btnDelete: deleteAll, btnUpdate: update, btnRowAddnew: rowAdd, btnRowUpdate: rowUpdate, btnRowDelete: rowDelete }) as Record<string, () => void>)[n]?.()
+        }
+        disabled={(n) =>
+          (({ btnDelete: !btn.delete, btnUpdate: !btn.update, btnRowAddnew: !btn.rowAdd, btnRowUpdate: !btn.rowUpd, btnRowDelete: !btn.rowDel }) as Record<string, boolean>)[n] ?? false
+        }
+      />      <ConfirmDialog
         title={confirm?.title ?? ''}
         message={confirm?.message ?? null}
         onClose={(yes) => {
@@ -453,6 +421,6 @@ export default function No083UchiwakeDialog({ show, setKey, names, codes, onClos
         }}
       />
       <MessageDialog messages={messages} onClose={setMessages} />
-    </Modal>
+    </WinDialog>
   )
 }

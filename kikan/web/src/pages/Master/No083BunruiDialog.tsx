@@ -7,10 +7,12 @@
 //   ・「閉じる」：3つのコードがそろい、名称がすべて変更不可（既にある／登録済み）なら「…一覧表に反映させます。よろしいですか？」→ 一覧に足す
 // 2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」
 import { useEffect, useState } from 'react'
-import { Button, Modal } from 'react-bootstrap'
 import { ApiError, apiSend, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import WinDialog from '../../components/WinDialog'
+import layout from '../../layouts/no083bunrui.json'
 
 const TITLE = '備品分類/名称新規登録'
 export type Code = { cd: string; nm: string; kn: string }
@@ -99,54 +101,39 @@ export default function No083BunruiDialog({ show, daibun, daichu, bihsyb, onAdde
     })
   }
 
-  const block = (label: string, p: Part, set: (p: Part) => void, onLeave: () => void, nmLabel: string, knLabel: string, nmMax: number) => (
-    <fieldset className="border rounded px-2 pb-2 mb-2">
-      <legend className="float-none w-auto px-1 fs-6 mb-0">{label}</legend>
-      <div className="d-flex align-items-center gap-2 mb-1">
-        <span style={{ width: 100 }} className="text-end">
-          コード：
-        </span>
-        <input className="win-input" style={{ width: 50 }} maxLength={2} value={p.code} aria-label={`${label}コード`} onChange={(e) => set({ ...p, code: e.target.value })} onBlur={onLeave} />
-      </div>
-      <div className="d-flex align-items-center gap-2 mb-1">
-        <span style={{ width: 100 }} className="text-end">
-          {nmLabel}
-        </span>
-        <input className="win-input" style={{ width: 300 }} maxLength={nmMax} value={p.nm} readOnly={p.ro} aria-label={`${label}名`} onChange={(e) => set({ ...p, nm: e.target.value })} />
-      </div>
-      <div className="d-flex align-items-center gap-2">
-        <span style={{ width: 100 }} className="text-end">
-          {knLabel}
-        </span>
-        <input className="win-input" style={{ width: 200 }} maxLength={20} value={p.kn} readOnly={p.ro} onChange={(e) => set({ ...p, kn: e.target.value })} />
-      </div>
-    </fieldset>
-  )
+  // 配置・文字・色は現行 frmBunrui.Designer.vb どおり（layouts/no083bunrui.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const PARTS: Record<string, [Part, (p: Part) => void, 'code' | 'nm' | 'kn', () => void]> = {
+    txtDaibun: [dai, setDai, 'code', () => setDai((x) => leave(x, daibun, x.code))],
+    txtDaibunnm: [dai, setDai, 'nm', () => undefined],
+    txtDaibunkn: [dai, setDai, 'kn', () => undefined],
+    txtChubun: [chu, setChu, 'code', () => setChu((x) => leave(x, daichu, dai.code + x.code))],
+    txtChubunnm: [chu, setChu, 'nm', () => undefined],
+    txtChubunkn: [chu, setChu, 'kn', () => undefined],
+    txtSyobun: [syo, setSyo, 'code', () => setSyo((x) => leave(x, bihsyb, dai.code + chu.code + x.code))],
+    txtBihinnm: [syo, setSyo, 'nm', () => undefined],
+    txtBihinkn: [syo, setSyo, 'kn', () => undefined],
+  }
+  const field = (c: DCtl): FieldBind | undefined => {
+    const p = PARTS[c.n]
+    if (!p) return undefined
+    const [part, set, k, onLeave] = p
+    return {
+      value: part[k],
+      onChange: (v) => set({ ...part, [k]: v }),
+      onBlur: k === 'code' ? onLeave : undefined,
+      readOnly: k === 'code' ? false : part.ro,
+      maxLength: k === 'code' ? 2 : k === 'nm' ? 40 : 20,
+    }
+  }
 
   return (
-    <Modal show={show} onHide={() => onClose(null)} centered backdrop="static" size="lg">
-      <Modal.Header className="py-2">
-        <Modal.Title as="h6" className="mb-0">
-          {TITLE}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body style={{ background: 'tan', fontSize: 13 }}>
-        <div className="fw-bold mb-2" style={{ color: 'orangered' }}>
-          備品 分類および名称 新規登録
-        </div>
-        {block('大分類', dai, setDai, () => setDai((x) => leave(x, daibun, x.code)), '分類名：', '分類名カナ：', 40)}
-        {block('中分類', chu, setChu, () => setChu((x) => leave(x, daichu, dai.code + x.code)), '分類名：', '分類名カナ：', 40)}
-        {block('種別', syo, setSyo, () => setSyo((x) => leave(x, bihsyb, dai.code + chu.code + x.code)), '備品名称：', '備品名カナ：', 40)}
-      </Modal.Body>
-      <Modal.Footer className="py-1">
-        <Button size="sm" variant="light" className="border px-4" disabled={!regist} onClick={register}>
-          登録
-        </Button>
-        <Button size="sm" variant="light" className="border px-3" onClick={close}>
-          閉じる
-        </Button>
-      </Modal.Footer>
-      <ConfirmDialog
+    <WinDialog show={show} layout={layout as DLayout} onHide={() => onClose(null)}>
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        onButton={(n) => (n === 'btnRegist' ? register() : n === 'btnClose' ? close() : undefined)}
+        disabled={(n) => n === 'btnRegist' && !regist}
+      />      <ConfirmDialog
         title={confirm?.title ?? ''}
         message={confirm?.message ?? null}
         onClose={(yes) => {
@@ -156,6 +143,6 @@ export default function No083BunruiDialog({ show, daibun, daichu, bihsyb, onAdde
         }}
       />
       <MessageDialog messages={messages} onClose={setMessages} />
-    </Modal>
+    </WinDialog>
   )
 }

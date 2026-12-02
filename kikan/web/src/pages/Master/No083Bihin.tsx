@@ -13,10 +13,11 @@
 //   ・更新の適用開始日は、現行は画面に出ている日付を全部の行に書いていたのを、行ごとの値にした（確認事項 14）
 // 2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」
 import { useEffect, useRef, useState } from 'react'
-import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import layout from '../../layouts/no083.json'
 import { downloadFile } from '../Common/download'
 import No083BunruiDialog, { type Code } from './No083BunruiDialog'
 import No083UchiwakeDialog, { type SetKey } from './No083UchiwakeDialog'
@@ -81,7 +82,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No083Bihin({ user, onClose }: Props) {
+export default function No083Bihin({ onClose }: Props) {
   const [codes, setCodes] = useState<Codes>({ syosyb: [], daibun: [], daichu: [], bihsyb: [], bihkbn: [], tani: [], shisetu: [] })
   // 検索
   const [ssicd1S, setSsicd1S] = useState('')
@@ -426,321 +427,189 @@ export default function No083Bihin({ user, onClose }: Props) {
 
   const g = bunruiRow >= 0 ? groups?.[bunruiRow] : undefined
   const sisText = (c: string) => `${c} ${nm(codes.shisetu, c)}`
-  const box = (k: string, max: number, width = 90) => (
-    <input
-      className="win-input text-end"
-      style={{ width, height: 24 }}
-      maxLength={max}
-      value={unyo[k]}
-      readOnly={!unyoEnabled}
-      aria-label={k}
-      onChange={(e) => setU(k, e.target.value, otoI)}
-    />
+  // 配置・文字・色は現行 frmMain.Designer.vb どおり（layouts/no083.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const opt = (list: { cd: string; nm: string }[]) => list.map((s) => ({ value: s.cd, label: `${s.cd} ${s.nm}` }))
+  const field = (c: DCtl): FieldBind | undefined => {
+    switch (c.n) {
+      // 分類および名称（検索の条件）
+      case 'cmbBsyosybS':
+        return { value: ssicd1S, onChange: setSsicd1S, items: [{ value: '**', label: '** 全使用場所' }, ...opt(codes.shisetu)] }
+      case 'cmbBbihkbnS':
+        return { value: bihkbnS, onChange: setBihkbnS, items: [{ value: '*', label: '* 全て' }, ...opt(codes.bihkbn.slice(0, -1))] }
+      case 'txtBnihongS':
+        return { value: nihongS, onChange: setNihongS, maxLength: 40 }
+      case 'txtBtankaS':
+        return { value: tankaS, onChange: setTankaS, maxLength: 8, align: 'right' }
+      case 'txtBcodeS':
+        return { value: codeS, onChange: setCodeS, maxLength: 6 }
+      case 'rbOK':
+      case 'rbNG':
+      case 'rbALL': {
+        const k = ({ rbOK: 'ok', rbNG: 'ng', rbALL: 'all' } as const)[c.n]
+        return { checked: kaskbnS === k, onCheck: () => setKaskbnS(k) }
+      }
+      case 'txtBnihong':
+        return { value: bnm, onChange: setBnm, readOnly: !bEditable, maxLength: 40 }
+      case 'txtBeisukn':
+        return { value: bkn, onChange: setBkn, readOnly: !bEditable, maxLength: 20 }
+      // 管理情報
+      case 'txtKkikacd':
+        return { value: kanri.kikacd, onChange: (v) => setKanri({ ...kanri, kikacd: v }), readOnly: kanri.kikacdRO || !kanri.grpEn, maxLength: 5 }
+      case 'txtKkikanm':
+        return { value: kanri.kikanm, onChange: (v) => setKanri({ ...kanri, kikanm: v }), readOnly: kanri.kikanmRO || !kanri.grpEn, maxLength: 20 }
+      case 'cmbKhsiscd':
+        return {
+          value: kanri.hsiscd,
+          items: opt(codes.shisetu),
+          disabled: !kanri.hsiscdEn || !kanri.grpEn,
+          onChange: async (v) => {
+            setKanri((k) => ({ ...k, hsiscd: v, hheycd: '', heyaList: [] }))
+            const heya = await loadHeya(v)
+            setKanri((k) => ({ ...k, heyaList: heya }))
+          },
+        }
+      case 'cmbKhheycd':
+        return { value: kanri.hheycd, items: opt(kanri.heyaList), disabled: !kanri.hheycdEn || !kanri.grpEn, onChange: (v) => setKanri({ ...kanri, hheycd: v }) }
+      case 'cmbKssicd1':
+        return { value: kanri.ssicd1, items: opt(codes.shisetu), disabled: !kanri.ssicd1En || !kanri.grpEn, onChange: (v) => setKanri({ ...kanri, ssicd1: v }) }
+      // 運用情報
+      case 'cmbUbihkbn':
+        return { value: unyo.bihkbn, items: opt(codes.bihkbn), disabled: !unyoEnabled, onChange: (v) => setU('bihkbn', v, otoI) }
+      case 'cmbUkaskbn':
+        return { value: unyo.kaskbn, items: [{ value: '0', label: '0 貸出' }, { value: '1', label: '1 管理' }], disabled: !unyoEnabled, onChange: (v) => setU('kaskbn', v, otoI) }
+      case 'cmbUtanicd':
+        return { value: unyo.tanicd, items: opt(codes.tani), disabled: !unyoEnabled, onChange: (v) => setU('tanicd', v, otoI) }
+      case 'txtUbihfki':
+        return { value: unyo.bihfki, readOnly: !unyoEnabled, maxLength: 256, onChange: (v) => setU('bihfki', v, (x) => x) }
+      case 'txtUhuzoku':
+        return { value: unyo.huzoku, readOnly: !unyoEnabled, maxLength: 78, onChange: (v) => setU('huzoku', v, (x) => x) }
+    }
+    const u = /^(txt|dtp)U(\w+)$/.exec(c.n)
+    if (u) {
+      const k = u[2]
+      if (u[1] === 'dtp') return { value: unyo[k], disabled: !unyoEnabled, onChange: (v) => v && setU(k, v, ymd) }
+      return { value: unyo[k], readOnly: !unyoEnabled, align: 'right', maxLength: k === 'zaiko' ? 5 : 8, onChange: (v) => setU(k, v, otoI) }
+    }
+    return undefined
+  }
+  const onButton = (n: string) => {
+    switch (n) {
+      case 'btnClose':
+        return onClose()
+      case 'btnClear':
+        return clearAll()
+      case 'btnExcel':
+        return void excel()
+      case 'btnCodeMst':
+        return void window.open('#/master/no078', '_blank')
+      case 'btnUpdate':
+        return writeAll()
+      case 'btnDelete':
+        return del()
+      case 'btnBsearch':
+        return search()
+      case 'btnBclear':
+        bihinInfoClear()
+        setCd('')
+        kanriInfoClear()
+        unyoInfoClear()
+        return
+      case 'btnBupdate':
+        return nameUpdate()
+      case 'btnKaddnew':
+        return kanriAdd()
+      case 'btnKupdate':
+        return kanriUpdate()
+      case 'btnUsetEdit':
+        return openSetEdit()
+    }
+  }
+  const disabled = (n: string) =>
+    ({
+      btnUpdate: !btnUpdate,
+      btnDelete: !btnDelete,
+      btnBupdate: !bEditable,
+      btnKaddnew: !kanri.addEn || !kanri.grpEn,
+      btnKupdate: !kanri.updEn || !kanri.grpEn,
+      btnUsetEdit: !setEditEn,
+    })[n] ?? false
+
+  const bunruiGrid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            <th style={{ width: 50 }} />
+            <th style={{ width: 110 }}>所有種別</th>
+            <th style={{ width: 150 }}>大分類</th>
+            <th style={{ width: 150 }}>中分類</th>
+            <th style={{ width: 40 }}>種別</th>
+            <th style={{ width: 230 }}>備品名称</th>
+            <th style={{ width: 160 }}>備品名カナ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups &&
+            [...groups, null].map((x, i) => {
+              const c6 = x ? x.daibun + x.chubun + x.syobun : ''
+              return (
+                <tr key={i} className={x && i === bunruiRow ? 'selected' : undefined}>
+                  <td>
+                    <button type="button" className="win-btn-cell" onClick={() => (x ? clickGroup(i) : setBunruiDlg(true))}>
+                      {x ? '選 択' : '＊'}
+                    </button>
+                  </td>
+                  <td>{x && `${x.syosyb} ${nm(codes.syosyb, String(x.syosyb))}`}</td>
+                  <td>{x && `${x.daibun} ${nm(codes.daibun, x.daibun)}`}</td>
+                  <td>{x && `${x.chubun} ${nm(codes.daichu, x.daibun + x.chubun)}`}</td>
+                  <td>{x?.syobun}</td>
+                  <td>{x && nm(codes.bihsyb, c6)}</td>
+                  <td>{x && (codes.bihsyb.find((b) => b.cd === c6)?.kn ?? '')}</td>
+                </tr>
+              )
+            })}
+        </tbody>
+      </table>
+    </div>
   )
-  const dateU = (k: string) => (
-    <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={unyo[k]} disabled={!unyoEnabled} aria-label={k} onChange={(e) => e.target.value && setU(k, e.target.value, ymd)} />
+  const kanriGrid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            <th style={{ width: 50 }} />
+            <th style={{ width: 60 }}>規格№</th>
+            <th style={{ width: 150 }}>規格名</th>
+            <th style={{ width: 130 }}>保管施設</th>
+            <th style={{ width: 150 }}>保管部屋</th>
+            <th style={{ width: 130 }}>使用施設</th>
+          </tr>
+        </thead>
+        <tbody>
+          {kanri.shown &&
+            g &&
+            [...g.recs, null].map((r, j) => (
+              <tr key={j} className={r && j === kanriRow ? 'selected' : undefined}>
+                <td>
+                  <button type="button" className="win-btn-cell" disabled={!kanri.grpEn} onClick={() => (r ? void clickKanri(j) : clickKanriAdd())}>
+                    {r ? '選 択' : '＊'}
+                  </button>
+                </td>
+                <td>{r?.kikacd}</td>
+                <td>{r?.kikanm}</td>
+                <td>{r && sisText(String(r.hsiscd))}</td>
+                <td>{r && `${r.hheycd} ${r.heyanm ?? ''}`}</td>
+                <td>{r && sisText(String(r.ssicd1))}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+    </div>
   )
 
   return (
-    <div className="p-3" style={{ maxWidth: 1500, background: 'tan', minHeight: 861, fontSize: 13 }}>
-      <div className="d-flex align-items-start mb-2">
-        <h4 className="flex-grow-1 text-center mb-0" style={{ color: 'orangered', fontWeight: 'bold' }}>
-          {TITLE}
-        </h4>
-        <Button variant="light" className="border me-2" style={{ width: 100, height: 47, fontSize: 12 }} onClick={() => void excel()}>
-          一覧表Excel
-        </Button>
-        <Button variant="light" className="border me-2" style={{ width: 100, height: 47, fontSize: 12 }} onClick={() => window.open('#/master/no078', '_blank')}>
-          コードマスタ
-        </Button>
-        <Button className="me-2" style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={clearAll}>
-          クリア
-        </Button>
-        <Button style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={onClose}>
-          閉じる
-        </Button>
-      </div>
-
-      <fieldset className="border rounded px-2 pb-2 mb-2">
-        <legend className="float-none w-auto px-1 fs-6 mb-0">分類および名称</legend>
-        <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-          <span>使用場所：</span>
-          <select className="win-input" style={{ width: 180, height: 26 }} value={ssicd1S} aria-label="使用場所" onChange={(e) => setSsicd1S(e.target.value)}>
-            <option value="" />
-            <option value="**">** 全使用場所</option>
-            {codes.shisetu.map((s) => (
-              <option key={s.cd} value={s.cd}>
-                {s.cd} {s.nm}
-              </option>
-            ))}
-          </select>
-          <span>備品区分：</span>
-          <select className="win-input" style={{ width: 160, height: 26 }} value={bihkbnS} aria-label="備品区分（検索）" onChange={(e) => setBihkbnS(e.target.value)}>
-            <option value="" />
-            <option value="*">* 全て</option>
-            {codes.bihkbn.slice(0, -1).map((s) => (
-              <option key={s.cd} value={s.cd}>
-                {s.cd} {s.nm}
-              </option>
-            ))}
-          </select>
-          <span>備品名称：</span>
-          <input className="win-input" style={{ width: 200 }} maxLength={40} value={nihongS} aria-label="備品名称（検索）" onChange={(e) => setNihongS(e.target.value)} />
-          <span>現行単価：</span>
-          <input className="win-input text-end" style={{ width: 90 }} maxLength={8} value={tankaS} aria-label="現行単価" onChange={(e) => setTankaS(e.target.value)} />
-          <span>コード：</span>
-          <input className="win-input" style={{ width: 80 }} maxLength={6} value={codeS} aria-label="コード" onChange={(e) => setCodeS(e.target.value)} />
-          {(['ok', 'ng', 'all'] as const).map((k) => (
-            <label key={k} className="win-radio">
-              <input type="radio" name="kaskbnS" checked={kaskbnS === k} onChange={() => setKaskbnS(k)} /> {{ ok: '貸出', ng: '管理', all: '全部' }[k]}
-            </label>
-          ))}
-          <Button size="sm" variant="light" className="border px-3" onClick={search}>
-            検索
-          </Button>
-          <Button
-            size="sm"
-            variant="light"
-            className="border px-3"
-            onClick={() => {
-              bihinInfoClear()
-              setCd('')
-              kanriInfoClear()
-              unyoInfoClear()
-            }}
-          >
-            クリア
-          </Button>
-        </div>
-        <div className="d-flex gap-3">
-          <div className="kanri-grid" style={{ height: 230, width: 900, background: groups ? '#fff' : '#eee' }}>
-            <table style={{ tableLayout: 'fixed' }}>
-              <thead>
-                <tr>
-                  <th style={{ width: 50 }} />
-                  <th style={{ width: 110 }}>所有種別</th>
-                  <th style={{ width: 150 }}>大分類</th>
-                  <th style={{ width: 150 }}>中分類</th>
-                  <th style={{ width: 40 }}>種別</th>
-                  <th style={{ width: 230 }}>備品名称</th>
-                  <th style={{ width: 160 }}>備品名カナ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {groups &&
-                  [...groups, null].map((x, i) => {
-                    const c6 = x ? x.daibun + x.chubun + x.syobun : ''
-                    return (
-                      <tr key={i} className={x && i === bunruiRow ? 'selected' : undefined}>
-                        <td>
-                          <button type="button" className="win-btn-cell" onClick={() => (x ? clickGroup(i) : setBunruiDlg(true))}>
-                            {x ? '選 択' : '＊'}
-                          </button>
-                        </td>
-                        <td>{x && `${x.syosyb} ${nm(codes.syosyb, String(x.syosyb))}`}</td>
-                        <td>{x && `${x.daibun} ${nm(codes.daibun, x.daibun)}`}</td>
-                        <td>{x && `${x.chubun} ${nm(codes.daichu, x.daibun + x.chubun)}`}</td>
-                        <td>{x?.syobun}</td>
-                        <td>{x && nm(codes.bihsyb, c6)}</td>
-                        <td>{x && (codes.bihsyb.find((b) => b.cd === c6)?.kn ?? '')}</td>
-                      </tr>
-                    )
-                  })}
-              </tbody>
-            </table>
-          </div>
-          <div style={{ width: 380 }}>
-            <div className="d-flex align-items-center gap-2 mb-2">
-              <span style={{ width: 90 }} className="text-end">
-                備品名称：
-              </span>
-              <input className="win-input" style={{ width: 270 }} maxLength={40} value={bnm} readOnly={!bEditable} aria-label="備品名称" onChange={(e) => setBnm(e.target.value)} />
-            </div>
-            <div className="d-flex align-items-center gap-2 mb-2">
-              <span style={{ width: 90 }} className="text-end">
-                備品名カナ：
-              </span>
-              <input className="win-input" style={{ width: 200 }} maxLength={20} value={bkn} readOnly={!bEditable} aria-label="備品名カナ" onChange={(e) => setBkn(e.target.value)} />
-            </div>
-            <div className="text-end">
-              <Button size="sm" variant="light" className="border px-3" disabled={!bEditable} onClick={nameUpdate}>
-                更新
-              </Button>
-            </div>
-          </div>
-        </div>
-      </fieldset>
-
-      <div className="d-flex gap-2">
-        <fieldset className="border rounded px-2 pb-2" style={{ flex: 1, opacity: kanri.grpEn ? 1 : 0.7 }} disabled={!kanri.grpEn}>
-          <legend className="float-none w-auto px-1 fs-6 mb-0">管理情報</legend>
-          <div className="kanri-grid mb-2" style={{ height: 160, background: '#fff' }}>
-            <table style={{ tableLayout: 'fixed' }}>
-              <thead>
-                <tr>
-                  <th style={{ width: 50 }} />
-                  <th style={{ width: 60 }}>規格№</th>
-                  <th style={{ width: 150 }}>規格名</th>
-                  <th style={{ width: 130 }}>保管施設</th>
-                  <th style={{ width: 150 }}>保管部屋</th>
-                  <th style={{ width: 130 }}>使用施設</th>
-                </tr>
-              </thead>
-              <tbody>
-                {kanri.shown &&
-                  g &&
-                  [...g.recs, null].map((r, j) => (
-                    <tr key={j} className={r && j === kanriRow ? 'selected' : undefined}>
-                      <td>
-                        <button type="button" className="win-btn-cell" onClick={() => (r ? void clickKanri(j) : clickKanriAdd())}>
-                          {r ? '選 択' : '＊'}
-                        </button>
-                      </td>
-                      <td>{r?.kikacd}</td>
-                      <td>{r?.kikanm}</td>
-                      <td>{r && sisText(String(r.hsiscd))}</td>
-                      <td>{r && `${r.hheycd} ${r.heyanm ?? ''}`}</td>
-                      <td>{r && sisText(String(r.ssicd1))}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-            <span>規格№：</span>
-            <input className="win-input" style={{ width: 70 }} maxLength={5} value={kanri.kikacd} readOnly={kanri.kikacdRO} aria-label="規格№" onChange={(e) => setKanri({ ...kanri, kikacd: e.target.value })} />
-            <span>規格名：</span>
-            <input className="win-input" style={{ width: 200 }} maxLength={20} value={kanri.kikanm} readOnly={kanri.kikanmRO} aria-label="規格名" onChange={(e) => setKanri({ ...kanri, kikanm: e.target.value })} />
-          </div>
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-            <span>保管施設：</span>
-            <select
-              className="win-input"
-              style={{ width: 170 }}
-              value={kanri.hsiscd}
-              disabled={!kanri.hsiscdEn}
-              aria-label="保管施設"
-              onChange={async (e) => {
-                const v = e.target.value
-                setKanri((k) => ({ ...k, hsiscd: v, hheycd: '', heyaList: [] }))
-                const heya = await loadHeya(v)
-                setKanri((k) => ({ ...k, heyaList: heya }))
-              }}
-            >
-              <option value="" />
-              {codes.shisetu.map((s) => (
-                <option key={s.cd} value={s.cd}>
-                  {s.cd} {s.nm}
-                </option>
-              ))}
-            </select>
-            <span>保管部屋：</span>
-            <select className="win-input" style={{ width: 190 }} value={kanri.hheycd} disabled={!kanri.hheycdEn} aria-label="保管部屋" onChange={(e) => setKanri({ ...kanri, hheycd: e.target.value })}>
-              <option value="" />
-              {kanri.heyaList.map((s) => (
-                <option key={s.cd} value={s.cd}>
-                  {s.cd} {s.nm}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            <span>使用施設：</span>
-            <select className="win-input" style={{ width: 170 }} value={kanri.ssicd1} disabled={!kanri.ssicd1En} aria-label="使用施設" onChange={(e) => setKanri({ ...kanri, ssicd1: e.target.value })}>
-              <option value="" />
-              {codes.shisetu.map((s) => (
-                <option key={s.cd} value={s.cd}>
-                  {s.cd} {s.nm}
-                </option>
-              ))}
-            </select>
-            <span className="ms-auto" />
-            <Button size="sm" variant="light" className="border px-3" disabled={!kanri.addEn} onClick={kanriAdd}>
-              追加
-            </Button>
-            <Button size="sm" variant="light" className="border px-3" disabled={!kanri.updEn} onClick={kanriUpdate}>
-              更新
-            </Button>
-          </div>
-        </fieldset>
-
-        <fieldset className="border rounded px-2 pb-2" style={{ flex: 1, opacity: unyoEnabled ? 1 : 0.7 }}>
-          <legend className="float-none w-auto px-1 fs-6 mb-0">運用情報</legend>
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-            <span>現在在庫</span>
-            {box('zaiko', 5, 70)}
-            <span className="ms-2">備品区分</span>
-            <select className="win-input" style={{ width: 140 }} value={unyo.bihkbn} disabled={!unyoEnabled} aria-label="備品区分" onChange={(e) => setU('bihkbn', e.target.value, otoI)}>
-              <option value="" />
-              {codes.bihkbn.map((s) => (
-                <option key={s.cd} value={s.cd}>
-                  {s.cd} {s.nm}
-                </option>
-              ))}
-            </select>
-            <span className="ms-2">貸出区分</span>
-            <select className="win-input" style={{ width: 90 }} value={unyo.kaskbn} disabled={!unyoEnabled} aria-label="貸出区分" onChange={(e) => setU('kaskbn', e.target.value, otoI)}>
-              <option value="" />
-              <option value="0">0 貸出</option>
-              <option value="1">1 管理</option>
-            </select>
-            <span className="ms-2">貸出単位</span>
-            <select className="win-input" style={{ width: 120 }} value={unyo.tanicd} disabled={!unyoEnabled} aria-label="貸出単位" onChange={(e) => setU('tanicd', e.target.value, otoI)}>
-              <option value="" />
-              {codes.tani.map((s) => (
-                <option key={s.cd} value={s.cd}>
-                  {s.cd} {s.nm}
-                </option>
-              ))}
-            </select>
-          </div>
-          {N.map((i) => (
-            <div key={i} className="d-flex align-items-center gap-2 mb-1">
-              <span style={{ width: 60 }}>使用料{i}</span>
-              {box(`siyou${i}`, 8)}
-              <span className="ms-2 text-nowrap">適用開始日</span>
-              {dateU(`tekib${i}`)}
-            </div>
-          ))}
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span style={{ width: 60 }}>備品付記</span>
-            <input className="win-input" style={{ width: 380 }} maxLength={256} value={unyo.bihfki} readOnly={!unyoEnabled} aria-label="備品付記" onChange={(e) => setU('bihfki', e.target.value, (v) => v)} />
-          </div>
-          <div className="small mb-1" style={{ marginLeft: 68 }}>
-            見積・請求書明細の備考に印字されます
-          </div>
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span className="text-nowrap">備考（付属品等）</span>
-            <input className="win-input" style={{ width: 340 }} maxLength={78} value={unyo.huzoku} readOnly={!unyoEnabled} aria-label="備考" onChange={(e) => setU('huzoku', e.target.value, (v) => v)} />
-          </div>
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            <span>登録年月日</span>
-            {dateU('entymd')}
-            <span>最終更新日</span>
-            {dateU('rewymd')}
-            <span className="ms-auto" />
-            <Button size="sm" variant="light" className="border" disabled={!setEditEn} onClick={openSetEdit}>
-              セット編集
-            </Button>
-          </div>
-        </fieldset>
-      </div>
-
-      <div className="d-flex justify-content-end gap-2 mt-2">
-        <Button variant="light" className="border" style={{ width: 100, height: 40 }} disabled={!btnUpdate} onClick={writeAll}>
-          登録/更新
-        </Button>
-        <Button style={{ width: 88, height: 40, background: '#646464', color: '#fff', border: 'none' }} disabled={!btnDelete} onClick={del}>
-          削除
-        </Button>
-      </div>
-
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.83</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
+    <div className="p-2">
+      <DesignerForm layout={layout as DLayout} field={field} onButton={onButton} disabled={disabled} render={{ dgvBlist: bunruiGrid, dgvKlist: kanriGrid }} />
       <No083BunruiDialog
         show={bunruiDlg}
         daibun={codes.daibun}

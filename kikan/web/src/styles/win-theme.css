@@ -372,3 +372,9 @@ fieldset.border {
 .btn.win-magenta {
   color: #ff00ff !important;
 }
+
+/* サブ画面（components/WinDialog.tsx）：現行の ClientSize の幅で出す */
+.modal-dialog.win-dialog-size {
+  max-width: none;
+  width: var(--win-dialog-w);
+}

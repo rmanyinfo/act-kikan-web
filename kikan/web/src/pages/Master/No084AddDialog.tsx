@@ -8,9 +8,11 @@
 //   ・新しい中分類のときは中分類も追加する（現行は失敗していたのを直した。確認事項 10）
 // 2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」
 import { useEffect, useState } from 'react'
-import { Button, Modal } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type Message } from '../../api'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import WinDialog from '../../components/WinDialog'
+import layout from '../../layouts/no084add.json'
 
 const TITLE = 'サポートサービス・雑収入 分類/名称新規登録'
 type Code = { cd: string; nm: string; kn: string }
@@ -131,80 +133,47 @@ export default function No084AddDialog({ show, daibun, daichu, onClose }: Props)
   }
 
   const digits = (s: string) => s.replace(/[^0-9]/g, '').substring(0, 2)
-  const box = (label: string, children: React.ReactNode) => (
-    <div className="d-flex align-items-center gap-2 mb-1">
-      <span style={{ width: 90 }} className="text-end">
-        {label}
-      </span>
-      {children}
-    </div>
-  )
+  // 配置・文字・色は現行 frmZaSSAdd.Designer.vb どおり（layouts/no084add.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const field = (c: DCtl): FieldBind | undefined => {
+    switch (c.n) {
+      case 'cmbDaibun':
+        return { value: dai, items: daiList.map((d) => ({ value: d.cd, label: d.cd })), noBlank: true, onChange: setDai }
+      case 'txtDainm':
+        return { value: daiRow?.nm ?? '', disabled: true }
+      case 'txtDaikn':
+        return { value: daiRow?.kn ?? '', disabled: true }
+      case 'txtChubun':
+        return { value: chubun, maxLength: 2, onChange: (v) => setChubun(digits(v)), onBlur: chubunLeave }
+      case 'txtChunm':
+        return { value: chunm, maxLength: 40, disabled: !chuEnabled, onChange: setChunm }
+      case 'txtChukn':
+        return { value: chukn, maxLength: 20, disabled: !chuEnabled, onChange: setChukn }
+      case 'txtSyoubn':
+        return {
+          value: syobun,
+          maxLength: 2,
+          onChange: (v) => {
+            const s = digits(v)
+            setSyobun(s)
+            syobunChk(syoList, dai, chubun, s) // 現行 txtSyoubn_TextChanged
+          },
+        }
+      case 'txtSyunm':
+        return { value: syunm, maxLength: 24, disabled: !syuEnabled, onChange: setSyunm }
+      case 'txtSyukn':
+        return { value: syukn, maxLength: 20, disabled: !syuEnabled, onChange: setSyukn }
+    }
+    return undefined
+  }
 
   return (
-    <Modal show={show} onHide={() => onClose(added)} centered backdrop="static" size="lg">
-      <Modal.Header className="py-2">
-        <Modal.Title as="h6" className="mb-0">
-          {TITLE}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body style={{ background: 'tan', fontSize: 13 }}>
-        <div className="fw-bold mb-2" style={{ color: 'orangered' }}>
-          サポートサービス・雑収入 分類および名称 新規登録
-        </div>
-        <fieldset className="border rounded px-2 pb-2 mb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">大分類</legend>
-          {box(
-            'コード：',
-            <select className="win-input" style={{ width: 80 }} value={dai} aria-label="大分類" onChange={(e) => setDai(e.target.value)}>
-              {daiList.map((d) => (
-                <option key={d.cd} value={d.cd}>
-                  {d.cd}
-                </option>
-              ))}
-            </select>,
-          )}
-          {box('分類名：', <input className="win-input" style={{ width: 300 }} value={daiRow?.nm ?? ''} disabled />)}
-          {box('分類名カナ：', <input className="win-input" style={{ width: 200 }} value={daiRow?.kn ?? ''} disabled />)}
-        </fieldset>
-        <fieldset className="border rounded px-2 pb-2 mb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">中分類：</legend>
-          {box(
-            'コード：',
-            <input className="win-input" style={{ width: 50 }} maxLength={2} value={chubun} aria-label="中分類コード" onChange={(e) => setChubun(digits(e.target.value))} onBlur={chubunLeave} />,
-          )}
-          {box('分類名：', <input className="win-input" style={{ width: 300 }} maxLength={40} value={chunm} disabled={!chuEnabled} aria-label="中分類名" onChange={(e) => setChunm(e.target.value)} />)}
-          {box('分類名カナ：', <input className="win-input" style={{ width: 200 }} maxLength={20} value={chukn} disabled={!chuEnabled} onChange={(e) => setChukn(e.target.value)} />)}
-        </fieldset>
-        <fieldset className="border rounded px-2 pb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">種別：</legend>
-          {box(
-            'コード：',
-            <input
-              className="win-input"
-              style={{ width: 50 }}
-              maxLength={2}
-              value={syobun}
-              aria-label="小分類コード"
-              onChange={(e) => {
-                const s = digits(e.target.value)
-                setSyobun(s)
-                syobunChk(syoList, dai, chubun, s) // 現行 txtSyoubn_TextChanged
-              }}
-            />,
-          )}
-          {box('名称：', <input className="win-input" style={{ width: 300 }} maxLength={24} value={syunm} disabled={!syuEnabled} aria-label="名称" onChange={(e) => setSyunm(e.target.value)} />)}
-          {box('名称カナ：', <input className="win-input" style={{ width: 200 }} maxLength={20} value={syukn} disabled={!syuEnabled} onChange={(e) => setSyukn(e.target.value)} />)}
-        </fieldset>
-      </Modal.Body>
-      <Modal.Footer className="py-1">
-        <Button size="sm" variant="light" className="border px-4" disabled={!btnEnabled} onClick={() => void register()}>
-          登録
-        </Button>
-        <Button size="sm" variant="light" className="border px-3" onClick={() => onClose(added)}>
-          閉じる
-        </Button>
-      </Modal.Footer>
-      <MessageDialog messages={messages} onClose={setMessages} />
-    </Modal>
+    <WinDialog show={show} layout={layout as DLayout} onHide={() => onClose(added)}>
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        onButton={(n) => (n === 'btnTorok' ? void register() : n === 'btnClose' ? onClose(added) : undefined)}
+        disabled={(n) => n === 'btnTorok' && !btnEnabled}
+      />      <MessageDialog messages={messages} onClose={setMessages} />
+    </WinDialog>
   )
 }
