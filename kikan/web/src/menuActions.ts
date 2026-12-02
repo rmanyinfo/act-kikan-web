@@ -14,6 +14,8 @@ export interface MenuAction {
   /** 画面名（プログラム一覧の名称） */
   title: string
   kind: MenuActionKind
+  /** 作った画面のアドレス（kind が ready のとき） */
+  href?: string
 }
 
 export const MENU_ACTIONS: Record<string, MenuAction> = {
@@ -23,8 +25,9 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnShisetuYoyaku: { no: 8, title: '施設予約', kind: 'notyet' },
   btnYoyakuSyokai: { no: 12, title: '予約照会', kind: 'notyet' },
   btnYoyakuHenkoRireki: { no: 13, title: '予約変更履歴', kind: 'notyet' },
-  btnKokyakuTouroku: { no: 14, title: '顧客登録', kind: 'notyet' },
-  btnKokyakuSyokai: { no: 15, title: '顧客照会', kind: 'notyet' },
+  // 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」：顧客登録は詳細表示まで
+  btnKokyakuTouroku: { no: 14, title: '顧客登録', kind: 'ready', href: '#/yoyaku/no014' },
+  btnKokyakuSyokai: { no: 15, title: '顧客照会', kind: 'ready', href: '#/yoyaku/no015' },
   btnMitumoriSakusei: { no: 16, title: '見積登録', kind: 'notyet' },
   btnMitumoriSyokai: { no: 18, title: '見積照会', kind: 'notyet' },
   btnCancelMatiNyuryoku: { no: 19, title: 'キャンセル待ち入力', kind: 'notyet' },

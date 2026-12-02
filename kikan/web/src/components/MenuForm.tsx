@@ -11,6 +11,8 @@ import MessageDialog from './MessageDialog'
 interface Props {
   user: LoginUser
   onLogout: () => void
+  /** 作った画面へ移る（2026-12-02 顧客照会・顧客登録から使う） */
+  onNavigate: (hash: string) => void
 }
 
 /** WinForms のタブ見出しの高さ（タブページの y=22 に合わせる） */
@@ -55,7 +57,7 @@ function lines(text?: string): ReactNode {
   ))
 }
 
-export default function MenuForm({ user, onLogout }: Props) {
+export default function MenuForm({ user, onLogout, onNavigate }: Props) {
   const [tabIndex, setTabIndex] = useState(0)
   const [radio, setRadio] = useState('rbt1')
   const [date, setDate] = useState(todayIso())
@@ -117,6 +119,10 @@ export default function MenuForm({ user, onLogout }: Props) {
       return
     }
     if (a.kind === 'ready') {
+      if (a.href) {
+        onNavigate(a.href)
+        return
+      }
       if (name === 'btnMail') {
         // 現行: Process.Start("mailto:")
         window.location.href = 'mailto:'

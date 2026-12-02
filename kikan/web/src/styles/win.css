@@ -278,6 +278,24 @@ body {
   color: #000;
 }
 
+/* No.14 顧客登録の詳細表示（読み取り専用の欄。2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」） */
+.no014-label {
+  width: 120px;
+  text-align: right;
+  padding-right: 6px;
+  white-space: nowrap;
+}
+
+.no014-value {
+  display: inline-block;
+  min-height: 22px;
+  line-height: 20px;
+  background: #f7f7f7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* メッセージ（現行の MessageBox） */
 .msg-body {
   white-space: pre-wrap;

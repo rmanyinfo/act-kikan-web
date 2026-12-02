@@ -43,6 +43,8 @@ interface Props {
   onOpen?: (row: KanriRow) => void
   /** 画面に出ている行（絞込・並替の後）が変わったとき。帳票出力に使う */
   onViewChange?: (rows: KanriRow[]) => void
+  /** 行を選んだとき（クリック・↑↓）。選ばれていない状態に戻ったときは null（2026-12-02 顧客照会で追加） */
+  onSelect?: (row: KanriRow | null) => void
   /** 現行どおり、最初は0件で始めるか（既定：true） */
   startEmpty?: boolean
   /** 一覧の上に並べるボタンなど（印刷・Excel書出 など） */
@@ -59,6 +61,15 @@ const OPS: { op: Op; label: string }[] = [
   { op: 'ijo', label: '≧' },
   { op: 'ika', label: '≦' },
 ]
+
+/**
+ * 1行の高さ（px）。件数が多い一覧（顧客照会は条件なしで約3.7万行）でも重くならないよう、
+ * 見えている範囲の行だけを描く（現行の DataGridView も同じく見えている所だけ描いている）。
+ * 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」
+ */
+const ROW_H = 21
+/** 見えている範囲の前後に余分に描く行数 */
+const OVERSCAN = 20
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -105,6 +116,7 @@ export default function KanriList({
   storageKey,
   onOpen,
   onViewChange,
+  onSelect,
   startEmpty = true,
   toolbar,
   onMessage,
@@ -122,6 +134,7 @@ export default function KanriList({
   const [widths, setWidths] = useState<Record<string, number>>(() => load(sk('widths'), {}))
   const [selected, setSelected] = useState<string | null>(null)
   const [showSortDlg, setShowSortDlg] = useState(false)
+  const [scrollTop, setScrollTop] = useState(0)
   const gridRef = useRef<HTMLDivElement>(null)
 
   const view = useMemo(() => {
@@ -142,6 +155,23 @@ export default function KanriList({
   useEffect(() => {
     onViewChange?.(view)
   }, [view, onViewChange])
+
+  // 一覧が入れ替わったら、選んでいた行と表示位置を戻す
+  useEffect(() => {
+    setSelected(null)
+    onSelect?.(null)
+    setScrollTop(0)
+    if (gridRef.current) gridRef.current.scrollTop = 0
+  }, [rows]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 見えている範囲の行（前後に OVERSCAN 行ずつ余分に）
+  const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN)
+  const last = Math.min(view.length, Math.ceil((scrollTop + height) / ROW_H) + OVERSCAN)
+
+  const choose = (r: KanriRow) => {
+    setSelected(rowKey(r))
+    onSelect?.(r)
+  }
 
   useEffect(() => save(sk('widths'), widths), [widths]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -200,8 +230,15 @@ export default function KanriList({
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       const n = e.key === 'ArrowDown' ? Math.min(view.length - 1, i + 1) : Math.max(0, i - 1)
-      setSelected(rowKey(view[n]))
-      gridRef.current?.querySelector(`[data-row="${n}"]`)?.scrollIntoView({ block: 'nearest' })
+      choose(view[n])
+      // 選んだ行が見える位置までスクロールする（描いていない行もあるので、位置は計算で出す）
+      const g = gridRef.current
+      if (g) {
+        const head = (g.querySelector('thead') as HTMLElement | null)?.offsetHeight ?? 0
+        const top = n * ROW_H
+        if (top < g.scrollTop) g.scrollTop = top
+        else if (top + ROW_H > g.scrollTop + g.clientHeight - head) g.scrollTop = top + ROW_H - g.clientHeight + head
+      }
     } else if (e.key === 'Enter' && i >= 0 && onOpen) {
       e.preventDefault()
       e.stopPropagation()
@@ -257,8 +294,16 @@ export default function KanriList({
         {toolbar}
       </div>
 
-      <div className="kanri-grid" ref={gridRef} tabIndex={0} onKeyDown={onGridKey} style={{ maxHeight: height }} data-enter="self">
-        <table>
+      <div
+        className="kanri-grid"
+        ref={gridRef}
+        tabIndex={0}
+        onKeyDown={onGridKey}
+        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+        style={{ maxHeight: height }}
+        data-enter="self"
+      >
+        <table style={{ tableLayout: 'fixed' }}>
           <thead>
             <tr>
               <th className="kanri-rownum" />
@@ -283,14 +328,21 @@ export default function KanriList({
             </tr>
           </thead>
           <tbody>
-            {view.map((r, i) => {
+            {first > 0 && (
+              <tr style={{ height: first * ROW_H }}>
+                <td colSpan={columns.length + 1} />
+              </tr>
+            )}
+            {view.slice(first, last).map((r, j) => {
+              const i = first + j
               const k = rowKey(r)
               return (
                 <tr
                   key={k}
                   data-row={i}
+                  style={{ height: ROW_H }}
                   className={selected === k ? 'selected' : undefined}
-                  onClick={() => setSelected(k)}
+                  onClick={() => choose(r)}
                   onDoubleClick={() => onOpen?.(r)}
                 >
                   <td className="kanri-rownum">{i + 1}</td>
@@ -302,6 +354,11 @@ export default function KanriList({
                 </tr>
               )
             })}
+            {last < view.length && (
+              <tr style={{ height: (view.length - last) * ROW_H }}>
+                <td colSpan={columns.length + 1} />
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

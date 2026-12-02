@@ -35,6 +35,17 @@ Route::prefix('common')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/sample/codes/output', [\App\Http\Controllers\Common\ReportSampleController::class, 'output']);
 });
 
+// YK 予約（ログインが必要）
+// 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」
+Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
+    // No.15 顧客照会
+    Route::get('/no015/combos', [\App\Http\Controllers\Yoyaku\No015KokyakuSyokaiController::class, 'combos']);
+    Route::get('/no015/search', [\App\Http\Controllers\Yoyaku\No015KokyakuSyokaiController::class, 'search']);
+    // No.14 顧客登録（詳細表示まで）
+    Route::get('/no014/combos', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'combos']);
+    Route::get('/no014/kokyaku', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'show']);
+});
+
 // MS マスタメンテ（ログインが必要）
 // 2026-12-01 古屋さん依頼「見本画面（マスタメンテ1画面）」
 Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {

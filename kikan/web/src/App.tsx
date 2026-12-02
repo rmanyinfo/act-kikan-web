@@ -9,23 +9,29 @@ import MessageDialog from './components/MessageDialog'
 import SampleCodeList from './pages/Common/SampleCodeList'
 import No078CodeMst from './pages/Master/No078CodeMst'
 import No075KanriMenu from './pages/Master/No075KanriMenu'
+import No015KokyakuSyokai from './pages/Yoyaku/No015KokyakuSyokai'
+import No014KokyakuTouroku from './pages/Yoyaku/No014KokyakuTouroku'
 
-/** アドレスの # の部分（共通部品のサンプル画面を開くのに使う。2026-12-01 古屋さん依頼「共通部品②」） */
-function useHash(): [string, (h: string) => void] {
+/**
+ * アドレスの # の部分（画面の切り替えに使う）。「#/yoyaku/no014?kokcd=000123」のように ? の後ろで値も渡せる
+ * 2026-12-01 古屋さん依頼「共通部品②」、2026-12-02 「顧客（登録・照会）を作る」で ? の値に対応
+ */
+function useHash(): [string, URLSearchParams, (h: string) => void] {
   const [hash, setHash] = useState(window.location.hash)
   useEffect(() => {
     const on = () => setHash(window.location.hash)
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
-  return [hash, (h: string) => { window.location.hash = h }]
+  const [path, query = ''] = hash.split('?')
+  return [path, new URLSearchParams(query), (h: string) => { window.location.hash = h }]
 }
 
 export default function App() {
   // undefined = 確認中、null = ログインしていない
   const [user, setUser] = useState<LoginUser | null | undefined>(undefined)
   const [messages, setMessages] = useState<Message[]>([])
-  const [hash, setHash] = useHash()
+  const [path, params, setHash] = useHash()
 
   useEffect(() => {
     fetchMe()
@@ -44,17 +50,29 @@ export default function App() {
     <>
       {!user ? (
         <LoginForm onLogin={setUser} />
-      ) : hash === '#/sample/codes' ? (
+      ) : path === '#/sample/codes' ? (
         <SampleCodeList user={user} onClose={() => setHash('')} />
-      ) : hash === '#/master/no078' ? (
+      ) : path === '#/master/no078' ? (
         // 見本画面：No.78 コードマスタ メンテナンス（現行はマスタメンテの別メニューから開く。2026-12-01 古屋さん依頼「見本画面」）
         // 「閉じる」でシステム管理メニュー（#/kanri）に戻る（2026-12-01 古屋さん決定）
         <No078CodeMst user={user} onClose={() => setHash('#/kanri')} />
-      ) : hash === '#/kanri' ? (
+      ) : path === '#/kanri' ? (
         // No.75 システム管理メニュー（統合メニューとは別の画面。2026-12-01 古屋さん決定）
         <No075KanriMenu user={user} onNavigate={setHash} onClose={() => setHash('')} />
+      ) : path === '#/yoyaku/no015' ? (
+        // No.15 顧客照会（2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」）
+        <No015KokyakuSyokai user={user} onNavigate={setHash} onClose={() => setHash('')} />
+      ) : path === '#/yoyaku/no014' ? (
+        // No.14 顧客登録（詳細表示まで）。顧客照会からは ?kokcd= で顧客CDを受け取り、閉じると顧客照会に戻る
+        <No014KokyakuTouroku
+          key={params.get('kokcd') ?? ''}
+          user={user}
+          kokcd={params.get('kokcd') ?? ''}
+          onNavigate={setHash}
+          onClose={() => setHash(params.get('from') === 'no015' ? '#/yoyaku/no015' : '')}
+        />
       ) : (
-        <MenuForm user={user} onLogout={() => setUser(null)} />
+        <MenuForm user={user} onLogout={() => setUser(null)} onNavigate={setHash} />
       )}
       <MessageDialog messages={messages} onClose={setMessages} />
     </>
