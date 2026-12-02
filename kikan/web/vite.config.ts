@@ -17,7 +17,9 @@ export default defineConfig({
     // 2026-12-01 古屋さん依頼『先にWeb版の土台（React＋Laravel、ログイン・メニュー）を作ってください』
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        // 中継先は環境変数 KIKAN_API で変えられる。Apache（8081）で API を動かしているときは
+        //   set KIKAN_API=http://127.0.0.1:8081 してから 2_画面を起動.bat（2026-12-03 古屋さん依頼「Apache で動かす形に」）
+        target: process.env.KIKAN_API ?? 'http://127.0.0.1:8000',
         changeOrigin: false,
       },
     },
