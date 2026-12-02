@@ -29,6 +29,9 @@ class SeikyuVerify extends Command
 
     protected $description = '請求金額を保存済みの請求と照合する（読むだけ）';
 
+    /** 確定の処理が作るダミー予約の催物名（docs/解析/入金・確定.md 3 章） */
+    private const DUMMY_MOYONM = ['サポートサービス確定', 'サポートサービス支払', '別紙のとおり', '月極駐車場', '預り金'];
+
     public function handle(RyokinMasterRepository $master): int
     {
         $rows = DB::select((string) file_get_contents(resource_path('sql/Common/Seikyu/verify_List.sql')), ['from' => (int) $this->option('from'), 'to' => (int) $this->option('to')]);
@@ -37,6 +40,16 @@ class SeikyuVerify extends Command
         $stat = [];
         $samples = [];
         foreach ($rows as $r) {
+            // 確定の処理が作るダミー予約の請求は、請求入力の計算で作られないので別に数える
+            // （サポートサービス確定・支払＝手数料・支払額のマイナス、その他使用料・月極駐車場＝その他確定の画面）
+            // 2026-12-02 古屋さん依頼「入金・確定の処理の解析」で作られる場所を確かめたため、金額での推定から催物名での判定に変更
+            if (in_array(trim((string) $r->moyonm), self::DUMMY_MOYONM, true)) {
+                $key = "{$r->seisyu}(" . trim((string) $r->moyonm) . ')';
+                $stat[$key] ??= ['n' => 0, 'ng_f' => 0, 'gokeir' => 0, 'sisetr' => 0, 'sisetr_n' => 0];
+                $stat[$key]['n']++;
+                $stat[$key]['betsu'] = ($stat[$key]['betsu'] ?? 0) + 1;
+                continue;
+            }
             $kyotu = (array) DB::selectOne((string) file_get_contents(resource_path('sql/Common/Seikyu/kyotu_Read.sql')), ['ynendo' => $r->snendo, 'yrenbn' => $r->srenbn]);
             $syosai = array_map(static fn ($x) => (array) $x, DB::select((string) file_get_contents(resource_path('sql/Common/Seikyu/syosai_List.sql')), ['ynendo' => $r->snendo, 'yrenbn' => $r->srenbn]));
             $seijyo = (string) ($r->prev_seisyu ?? '');
@@ -49,11 +62,6 @@ class SeikyuVerify extends Command
                 continue;
             }
             $g = SeikyuKingakuCalc::cint($res['out']['OUTSIYOR']);
-            // 予約の金額が 0 で、保存が負の請求は、この計算でなく別の経路で作られたもの（取消のときの還付など）。数えて分ける
-            if ($g === 0 && (int) $r->gokeir < 0) {
-                $stat[$key]['betsu'] = ($stat[$key]['betsu'] ?? 0) + 1;
-                continue;
-            }
             if ($g !== (int) $r->gokeir) {
                 $stat[$key]['gokeir']++;
                 $samples[] = "{$r->snendo}-{$r->srenbn}-{$r->seieda} {$key} gokeir 保存{$r->gokeir} 計算{$g}";
