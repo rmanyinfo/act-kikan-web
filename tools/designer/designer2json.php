@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * 現行の画面設計（*.Designer.vb）から、部品の置き場所・大きさ・文字・色を取り出して一覧にする
+ *
+ *   E:\xampp\php\php.exe tools\designer\designer2json.php <Designer.vb> [--abs] [--json]
+ *
+ * 出力（既定は表）：名前・種類・親・Location（--abs のときはフォームの左上からの座標に直す）・Size・Font・Text・BackColor・ForeColor
+ * GroupBox・Panel・TabPage の中の部品の Location は親からの相対なので、--abs で足し合わせる
+ * （GroupBox・TabControl の枠の分のずれは足さない。必要なら画面で合わせる）。
+ * 2026-12-02 古屋さん依頼「他の画面も Designer.vb の座標どおりに合わせる」
+ */
+
+$args = array_slice($argv, 1);
+$file = null;
+$abs = in_array('--abs', $args, true);
+$json = in_array('--json', $args, true);
+foreach ($args as $a) {
+    if (! str_starts_with($a, '--')) {
+        $file = $a;
+    }
+}
+if ($file === null || ! is_file($file)) {
+    fwrite(STDERR, "使い方: designer2json.php <Designer.vb> [--abs] [--json]\n");
+    exit(1);
+}
+$text = (string) file_get_contents($file);
+$text = preg_replace('/^\xEF\xBB\xBF/', '', $text);
+$lines = preg_split('/\r?\n/', $text);
+
+$ctl = [];
+$parent = [];
+$order = [];
+$get = static function (string $name) use (&$ctl, &$order): array {
+    if (! isset($ctl[$name])) {
+        $ctl[$name] = ['name' => $name];
+        $order[] = $name;
+    }
+
+    return $ctl[$name];
+};
+foreach ($lines as $ln) {
+    $ln = trim($ln);
+    if ($ln === '' || str_starts_with($ln, "'")) {
+        continue;
+    }
+    // Me.X = New System.Windows.Forms.Button()
+    // フォーム自身のプロパティ（Me.ClientSize = New Size(...) など）は部品ではない
+    if (preg_match('/^Me\.(\w+) = New ([\w.]+)\(/', $ln, $m) && ! in_array($m[1], ['AutoScaleDimensions', 'ClientSize', 'Font', 'Margin', 'Padding', 'Size', 'Location', 'MinimumSize', 'MaximumSize', 'Icon'], true)) {
+        $c = $get($m[1]);
+        $c['type'] = preg_replace('/^.*\./', '', $m[2]);
+        $ctl[$m[1]] = $c;
+        continue;
+    }
+    // Me.Parent.Controls.Add(Me.X)
+    if (preg_match('/^Me\.(\w+)\.Controls\.Add\(Me\.(\w+)\)/', $ln, $m)) {
+        $parent[$m[2]] = $m[1];
+        continue;
+    }
+    if (preg_match('/^Me\.Controls\.Add\(Me\.(\w+)\)/', $ln, $m)) {
+        $parent[$m[1]] = '(form)';
+        continue;
+    }
+    // Me.X.Prop = value   /  Me.Prop = value（フォーム）
+    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|ReadOnly|Dock|Multiline|MaxLength)\s*=\s*(.+)$/', $ln, $m)) {
+        $name = $m[1] !== '' ? $m[1] : '(form)';
+        $c = $get($name);
+        $prop = $m[2];
+        $v = $m[3];
+        switch ($prop) {
+            case 'Location':
+                if (preg_match('/Point\((-?\d+),\s*(-?\d+)\)/', $v, $p)) {
+                    $c['x'] = (int) $p[1];
+                    $c['y'] = (int) $p[2];
+                }
+                break;
+            case 'Size':
+            case 'ClientSize':
+                if (preg_match('/Size\((\d+),\s*(\d+)\)/', $v, $p)) {
+                    $c['w'] = (int) $p[1];
+                    $c['h'] = (int) $p[2];
+                }
+                break;
+            case 'Font':
+                if (preg_match('/Font\("([^"]+)",\s*([\d.]+)!?(?:,\s*System\.Drawing\.FontStyle\.([\w.]+|\([^)]*\)))?/', $v, $p)) {
+                    $c['font'] = $p[1];
+                    $c['pt'] = (float) $p[2];
+                    if (isset($p[3]) && str_contains($p[3], 'Bold')) {
+                        $c['bold'] = true;
+                    }
+                }
+                break;
+            case 'Text':
+                // 改行入りの文字（"..." & ChrW(13) & ChrW(10) & "..."、vbCrLf）も1つの文字にする
+                $v2 = preg_replace('/"\s*&\s*(?:Global\.Microsoft\.VisualBasic\.)?(?:ChrW\(13\)\s*&\s*(?:Global\.Microsoft\.VisualBasic\.)?ChrW\(10\)|(?:Microsoft\.VisualBasic\.)?(?:Constants\.)?vbCrLf)\s*&\s*"/', "\n", $v);
+                $c['text'] = preg_match('/^"(.*)"$/s', (string) $v2, $p) ? str_replace('""', '"', $p[1]) : $v;
+                break;
+            case 'BackColor':
+            case 'ForeColor':
+                $c[lcfirst($prop)] = preg_replace('/^System\.Drawing\.(SystemColors|Color)\./', '', $v);
+                break;
+            default:
+                $c[lcfirst($prop)] = preg_replace('/^System\.Windows\.Forms\.\w+\./', '', $v);
+        }
+        $ctl[$name] = $c;
+    }
+}
+foreach ($parent as $child => $p) {
+    if (isset($ctl[$child])) {
+        $ctl[$child]['parent'] = $p;
+    }
+}
+if ($abs) {
+    $absPos = function (string $n) use (&$absPos, $ctl): array {
+        $c = $ctl[$n] ?? [];
+        $x = $c['x'] ?? 0;
+        $y = $c['y'] ?? 0;
+        $p = $c['parent'] ?? '(form)';
+        if ($p !== '(form)' && isset($ctl[$p])) {
+            [$px, $py] = $absPos($p);
+            $x += $px;
+            $y += $py;
+        }
+
+        return [$x, $y];
+    };
+    foreach ($order as $n) {
+        if ($n === '(form)') {
+            continue;
+        }
+        [$ctl[$n]['ax'], $ctl[$n]['ay']] = $absPos($n);
+    }
+}
+$rows = array_map(static fn ($n) => $ctl[$n], $order);
+
+// --layout：画面の部品 DesignerForm（kikan/web/src/components/DesignerForm.tsx）に渡す形で出す
+if (in_array('--layout', $args, true)) {
+    $norm = [
+        'ButtonNoFocus' => 'Button', 'CustomTextBox' => 'TextBox', 'MaskedTextBox' => 'TextBox', 'CustomComboBox' => 'ComboBox',
+        'CheckBoxNoFocus' => 'CheckBox', 'RadioButtonNoFocus' => 'RadioButton', 'DataGridViewAutoNum' => 'DataGridView',
+    ];
+    $keep = ['Label', 'Button', 'TextBox', 'ComboBox', 'DateTimePicker', 'CheckBox', 'RadioButton', 'GroupBox', 'Panel', 'DataGridView',
+        'TabControl', 'TabPage', 'PictureBox', 'ProgressBar', 'NumericUpDown', 'StatusStrip', 'ListBox'];
+    $form = $ctl['(form)'] ?? [];
+    $out = ['form' => ['w' => $form['w'] ?? 0, 'h' => $form['h'] ?? 0, 'pt' => $form['pt'] ?? 9, 'back' => $form['backColor'] ?? null, 'text' => $form['text'] ?? ''], 'ctls' => []];
+    $ta = static function (?string $v): ?string {
+        if ($v === null || ! preg_match('/(Top|Middle|Bottom)(Left|Center|Right)/', $v, $m)) {
+            return $v === null ? null : (str_contains($v, 'Right') ? 'TR' : (str_contains($v, 'Center') ? 'TC' : null));
+        }
+
+        return $m[1][0] . $m[2][0];
+    };
+    foreach ($rows as $c) {
+        if (($c['name'] ?? '') === '(form)') {
+            continue;
+        }
+        $t = $c['type'] ?? '';
+        $t = $norm[$t] ?? $t;
+        if (! in_array($t, $keep, true)) {
+            continue;
+        }
+        $o = ['n' => $c['name'], 't' => $t];
+        $p = $c['parent'] ?? '(form)';
+        if ($p !== '(form)') {
+            $o['p'] = $p;
+        }
+        foreach (['x' => 'x', 'y' => 'y', 'w' => 'w', 'h' => 'h', 'pt' => 'pt', 'b' => 'bold', 'text' => 'text', 'bc' => 'backColor', 'fc' => 'foreColor'] as $k => $src) {
+            if (isset($c[$src])) {
+                $o[$k] = $c[$src];
+            }
+        }
+        if (isset($c['textAlign']) && ($a = $ta((string) $c['textAlign'])) !== null) {
+            $o['ta'] = $a;
+        }
+        if (($c['visible'] ?? '') === 'False') {
+            $o['hide'] = true;
+        }
+        if (($c['readOnly'] ?? '') === 'True') {
+            $o['ro'] = true;
+        }
+        if (($c['multiline'] ?? '') === 'True') {
+            $o['ml'] = true;
+        }
+        if (isset($c['maxLength']) && ctype_digit((string) $c['maxLength'])) {
+            $o['max'] = (int) $c['maxLength'];
+        }
+        if (isset($c['dock'])) {
+            $o['dock'] = $c['dock'];
+        }
+        if (($c['autoSize'] ?? '') === 'True') {
+            $o['auto'] = true;
+        }
+        $out['ctls'][] = $o;
+    }
+    echo json_encode($out, JSON_UNESCAPED_UNICODE), "\n";
+    exit(0);
+}
+if ($json) {
+    echo json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), "\n";
+    exit(0);
+}
+foreach ($rows as $c) {
+    $pos = isset($c['x']) ? ($abs && isset($c['ax']) ? "{$c['ax']},{$c['ay']}" : "{$c['x']},{$c['y']}") : '';
+    $size = isset($c['w']) ? "{$c['w']}x{$c['h']}" : '';
+    $font = isset($c['pt']) ? $c['pt'] . (! empty($c['bold']) ? 'B' : '') : '';
+    $extra = [];
+    foreach (['backColor', 'foreColor', 'textAlign', 'visible', 'borderStyle', 'autoSize', 'dock', 'readOnly'] as $k) {
+        if (isset($c[$k])) {
+            $extra[] = "{$k}={$c[$k]}";
+        }
+    }
+    printf("%-24s %-16s %-18s %-10s %-9s %-6s %s %s\n", $c['name'], $c['type'] ?? '', $c['parent'] ?? '', $pos, $size, $font, isset($c['text']) ? '「' . str_replace(["\r", "\n"], ['', '\n'], $c['text']) . '」' : '', implode(' ', $extra));
+}

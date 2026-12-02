@@ -1,0 +1,310 @@
+// 現行の画面設計（Designer.vb）をそのまま描く共通部品
+//
+// 置き場所・大きさ・文字・色は layouts/*.json（tools/designer/designer2json.php --layout で Designer.vb から作る）。
+// 画面ごとに書くのは、値のつなぎ（field）・ボタンの動き（onButton）・一覧など特別な部品（render）だけ。
+//
+//   <DesignerForm layout={layout} field={bind} onButton={click} render={{ dgvList: <KanriList … /> }} />
+//
+// GroupBox・Panel・TabPage の中の部品の座標は、現行と同じく親の左上からの相対。
+// 2026-12-02 古屋さん依頼「他の画面も Designer.vb の座標どおりに合わせる」
+import { useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { Button } from 'react-bootstrap'
+import { Pos, PosGroup, ptPx } from './Pos'
+
+export interface DCtl {
+  n: string
+  t: string
+  p?: string
+  x?: number
+  y?: number
+  w?: number
+  h?: number
+  pt?: number
+  b?: boolean
+  text?: string
+  bc?: string
+  fc?: string
+  ta?: string
+  hide?: boolean
+  ro?: boolean
+  ml?: boolean
+  max?: number
+  dock?: string
+  auto?: boolean
+}
+
+export interface DLayout {
+  form: { w: number; h: number; pt: number; back: string | null; text: string }
+  ctls: DCtl[]
+}
+
+/** 入力欄のつなぎ */
+export interface FieldBind {
+  value?: string
+  checked?: boolean
+  onChange?: (v: string) => void
+  onCheck?: (v: boolean) => void
+  /** ComboBox の候補（value は保存する値、label は出す文字） */
+  items?: { value: string; label: string }[]
+  /** ComboBox の空の行を出さない */
+  noBlank?: boolean
+  type?: 'text' | 'date' | 'password'
+  readOnly?: boolean
+  disabled?: boolean
+  maxLength?: number
+  inputMode?: 'numeric' | 'decimal' | 'text'
+  align?: 'left' | 'right' | 'center'
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
+  onBlur?: () => void
+  inputRef?: Ref<HTMLInputElement>
+  placeholder?: string
+  style?: CSSProperties
+}
+
+/**
+ * 部品の名前から値の名前を探す（現行の名前の付け方：txt＋枠の頭文字＋列名、例 txtUsichkj → sichkj、dtpEntymd → entymd）
+ * 見つからなければ undefined
+ */
+export function keyOf(name: string, values: Record<string, unknown>): string | undefined {
+  const rest = name.replace(/^(txt|cmb|dtp|chk|rad|rbt|num|msk)/, '')
+  if (rest === name) return undefined
+  const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+  return [lc(rest), rest.slice(1), lc(rest.slice(1)), rest.toLowerCase()].find((k) => k !== '' && k in values)
+}
+
+/** 現行の色の名前（Color・SystemColors）→ CSS */
+const SYS: Record<string, string> = {
+  WindowFrame: '#646464',
+  HighlightText: '#FFFFFF',
+  Highlight: '#0078D7',
+  ControlText: '#000000',
+  WindowText: '#000000',
+  ActiveCaptionText: '#000000',
+  ActiveCaption: '#99B4D1',
+  InactiveCaption: '#BFCDDB',
+  Control: '#F0F0F0',
+  ControlLight: '#E3E3E3',
+  ControlLightLight: '#FFFFFF',
+  ControlDark: '#A0A0A0',
+  ControlDarkDark: '#696969',
+  Window: '#FFFFFF',
+  HotTrack: '#0066CC',
+  Info: '#FFFFE1',
+  GradientActiveCaption: '#B9D1EA',
+  ButtonFace: '#F0F0F0',
+  ButtonHighlight: '#FFFFFF',
+  MenuHighlight: '#3399FF',
+  GrayText: '#6D6D6D',
+}
+
+export function winColor(c?: string | null): string | undefined {
+  if (!c) return undefined
+  const m = /FromArgb\(\s*(?:CType\()?(\d+)[^,]*,\s*(?:CType\()?(\d+)[^,]*,\s*(?:CType\()?(\d+)/.exec(c)
+  if (m) return `rgb(${m[1]}, ${m[2]}, ${m[3]})`
+  return SYS[c] ?? c
+}
+
+const ALIGN: Record<string, CSSProperties> = {
+  TL: { alignItems: 'flex-start', justifyContent: 'flex-start' },
+  TC: { alignItems: 'flex-start', justifyContent: 'center', textAlign: 'center' },
+  TR: { alignItems: 'flex-start', justifyContent: 'flex-end', textAlign: 'right' },
+  ML: { alignItems: 'center', justifyContent: 'flex-start' },
+  MC: { alignItems: 'center', justifyContent: 'center', textAlign: 'center' },
+  MR: { alignItems: 'center', justifyContent: 'flex-end', textAlign: 'right' },
+  BL: { alignItems: 'flex-end', justifyContent: 'flex-start' },
+  BC: { alignItems: 'flex-end', justifyContent: 'center', textAlign: 'center' },
+  BR: { alignItems: 'flex-end', justifyContent: 'flex-end', textAlign: 'right' },
+}
+
+const lines = (s?: string) =>
+  (s ?? '').split('\n').map((t, i, a) => (
+    <span key={i}>
+      {t}
+      {i < a.length - 1 && <br />}
+    </span>
+  ))
+
+interface Props {
+  layout: DLayout
+  /** 値のつなぎ（TextBox・ComboBox・DateTimePicker・CheckBox・RadioButton） */
+  field?: (c: DCtl) => FieldBind | undefined
+  /** ボタンを押したとき */
+  onButton?: (name: string) => void
+  /** ボタンを押せないとき true */
+  disabled?: (name: string) => boolean
+  /** 部品ごとに描くもの（一覧・Web 版で足した部品など）。null で描かない */
+  render?: Record<string, ReactNode | ((c: DCtl) => ReactNode) | null>
+  /** 文字を差し替える（Label・Button・GroupBox） */
+  text?: (c: DCtl) => string | undefined
+  /** ボタンの見た目を足す（例：押した印 win-on） */
+  buttonClass?: (name: string) => string | undefined
+  /** 現行で Visible=False だが Web 版で出す（または逆に隠す）部品 */
+  show?: Record<string, boolean>
+  /** 背景色を変える（現行の画面の BackColor を使わないとき） */
+  back?: string
+  /** 画面に重ねる Web 版だけの部品 */
+  children?: ReactNode
+}
+
+export default function DesignerForm({ layout, field, onButton, disabled, render, text, buttonClass, show, back, children }: Props) {
+  const [tabs, setTabs] = useState<Record<string, number>>({})
+  const kids = (parent?: string) => layout.ctls.filter((c) => (c.p ?? undefined) === parent)
+
+  const draw = (c: DCtl): ReactNode => {
+    const visible = show?.[c.n] ?? !c.hide
+    if (!visible) return null
+    const r = render?.[c.n]
+    if (r === null) return null
+    const box = { x: c.x ?? 0, y: c.y ?? 0, w: c.w, h: c.h }
+    const font: CSSProperties = { fontSize: c.pt ? ptPx(c.pt) : undefined, fontWeight: c.b ? 'bold' : undefined, color: winColor(c.fc) }
+    if (r !== undefined) {
+      return (
+        <Pos key={c.n} {...box} style={font}>
+          {typeof r === 'function' ? r(c) : r}
+        </Pos>
+      )
+    }
+    const caption = text?.(c) ?? c.text ?? ''
+    const f = field?.(c)
+    switch (c.t) {
+      case 'Label':
+        return (
+          <Pos key={c.n} {...box} noFill className="label" style={{ ...font, background: winColor(c.bc), display: 'flex', ...(c.ta ? ALIGN[c.ta] : {}), whiteSpace: c.auto ? 'nowrap' : 'normal' }}>
+            <span>{lines(caption)}</span>
+          </Pos>
+        )
+      case 'Button': {
+        const bc = c.bc === 'WindowFrame' ? 'win-dark' : ''
+        const style: CSSProperties = c.bc && c.bc !== 'WindowFrame' && c.bc !== 'Control' ? { background: winColor(c.bc) } : {}
+        return (
+          <Pos key={c.n} {...box} style={font}>
+            <Button
+              variant="light"
+              className={`${bc} ${buttonClass?.(c.n) ?? ''}`}
+              style={{ ...style, color: winColor(c.fc), whiteSpace: 'pre-line' }}
+              disabled={disabled?.(c.n) ?? !onButton}
+              onClick={() => onButton?.(c.n)}
+            >
+              {caption}
+            </Button>
+          </Pos>
+        )
+      }
+      case 'TextBox':
+      case 'NumericUpDown': {
+        const common = {
+          className: 'win-input',
+          value: f?.value ?? '',
+          readOnly: f?.readOnly ?? (c.ro || !f?.onChange),
+          disabled: f?.disabled,
+          maxLength: f?.maxLength ?? c.max,
+          'aria-label': c.n,
+          style: { textAlign: f?.align, background: winColor(c.bc), ...f?.style },
+        }
+        return (
+          <Pos key={c.n} {...box} style={font}>
+            {c.ml ? (
+              <textarea {...common} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} />
+            ) : (
+              <input
+                {...common}
+                ref={f?.inputRef}
+                type={f?.type === 'password' ? 'password' : 'text'}
+                inputMode={f?.inputMode}
+                placeholder={f?.placeholder}
+                onChange={(e) => f?.onChange?.(e.target.value)}
+                onKeyDown={f?.onKeyDown}
+                onBlur={f?.onBlur}
+                autoComplete={f?.type === 'password' ? 'new-password' : 'off'}
+              />
+            )}
+          </Pos>
+        )
+      }
+      case 'ComboBox':
+        return (
+          <Pos key={c.n} {...box} style={font}>
+            <select className="win-input" value={f?.value ?? ''} disabled={f?.disabled ?? !f?.onChange} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style}>
+              {!f?.noBlank && <option value="" />}
+              {(f?.items ?? []).map((it) => (
+                <option key={it.value} value={it.value}>
+                  {it.label}
+                </option>
+              ))}
+            </select>
+          </Pos>
+        )
+      case 'DateTimePicker':
+        return (
+          <Pos key={c.n} {...box} style={font}>
+            <input type="date" className="win-input" value={f?.value ?? ''} disabled={f?.disabled ?? !f?.onChange} onChange={(e) => f?.onChange?.(e.target.value)} aria-label={c.n} style={f?.style} />
+          </Pos>
+        )
+      case 'CheckBox':
+      case 'RadioButton':
+        return (
+          <Pos key={c.n} {...box} noFill style={{ ...font, display: 'flex', alignItems: 'center', background: winColor(c.bc) }}>
+            <label className="win-radio" style={{ fontSize: 'inherit' }}>
+              <input
+                type={c.t === 'CheckBox' ? 'checkbox' : 'radio'}
+                checked={f?.checked ?? false}
+                disabled={f?.disabled ?? !f?.onCheck}
+                onChange={(e) => f?.onCheck?.(e.target.checked)}
+              />
+              {lines(caption)}
+            </label>
+          </Pos>
+        )
+      case 'GroupBox':
+        return (
+          <PosGroup key={c.n} {...box} text={caption} style={{ ...font, background: winColor(c.bc) }}>
+            {kids(c.n).map(draw)}
+          </PosGroup>
+        )
+      case 'Panel':
+        return (
+          <Pos key={c.n} {...box} noFill style={{ background: winColor(c.bc) }}>
+            {kids(c.n).map(draw)}
+          </Pos>
+        )
+      case 'TabControl': {
+        const pages = kids(c.n).filter((k) => k.t === 'TabPage')
+        const active = tabs[c.n] ?? 0
+        return (
+          <Pos key={c.n} {...box} noFill className="win-tabs" style={font}>
+            <div className="win-tab-headers">
+              {pages.map((pg, i) => (
+                <button key={pg.n} type="button" className={`win-tab-header ${i === active ? 'active' : ''}`} onClick={() => setTabs((t) => ({ ...t, [c.n]: i }))}>
+                  {text?.(pg) ?? pg.text}
+                </button>
+              ))}
+            </div>
+            {pages[active] && (
+              <div className="win-tab-page abs" style={{ left: 0, top: 20, right: 0, bottom: 0, background: winColor(pages[active].bc) ?? '#fff' }}>
+                {kids(pages[active].n).map(draw)}
+              </div>
+            )}
+          </Pos>
+        )
+      }
+      case 'ProgressBar':
+        return (
+          <Pos key={c.n} {...box}>
+            <progress style={{ width: '100%', height: '100%' }} value={Number(f?.value ?? 0)} max={100} />
+          </Pos>
+        )
+      case 'DataGridView':
+        // 一覧は render で渡す。渡さないときは灰色の場所だけ（DataGridView の行の無い所と同じ色）
+        return <Pos key={c.n} {...box} noFill style={{ background: '#ABABAB', border: '1px solid #828790' }} />
+      default:
+        return null
+    }
+  }
+
+  return (
+    <div className="win-canvas" style={{ width: layout.form.w, height: layout.form.h, background: back ?? winColor(layout.form.back) ?? '#F0F0F0', fontSize: ptPx(layout.form.pt) }}>
+      {kids(undefined).map(draw)}
+      {children}
+    </div>
+  )
+}

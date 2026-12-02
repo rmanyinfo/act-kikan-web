@@ -347,3 +347,28 @@ fieldset.border {
 .pos.fill > .kanri-list > .kanri-grid table {
   background: transparent;
 }
+/* GroupBox（components/Pos.tsx の PosGroup）：線は題名の高さの半分の所から */
+.win-groupbox .win-groupbox-frame {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0.55em;
+  bottom: 0;
+  border: 1px solid var(--win-group-border);
+  pointer-events: none;
+}
+
+.win-groupbox .win-groupbox-text {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  padding: 0 2px;
+  line-height: 1.1;
+  white-space: nowrap;
+  background: inherit;
+}
+
+/* 変更があると文字をマゼンタに（現行 No.76 などの「更新」ボタン） */
+.btn.win-magenta {
+  color: #ff00ff !important;
+}

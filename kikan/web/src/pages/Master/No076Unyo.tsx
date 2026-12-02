@@ -12,9 +12,10 @@
 //   Web版は読み込んで出す（確認事項 8）
 // 2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」
 import { useEffect, useState } from 'react'
-import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
+import DesignerForm, { keyOf, type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import layout from '../../layouts/no076.json'
 
 const TITLE = '運用条件マスタ メンテナンス'
 const API = '/master/no076'
@@ -91,7 +92,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No076Unyo({ user, onClose }: Props) {
+export default function No076Unyo({ onClose }: Props) {
   const [recno, setRecno] = useState('')
   const [dayymd, setDayymd] = useState('')
   const [v, setV] = useState<Values | null>(null)
@@ -136,150 +137,38 @@ export default function No076Unyo({ user, onClose }: Props) {
     )
   }
 
-  const txt = (label: string, k: string, max: number, width: number, suffix?: string) => (
-    <div className="d-flex align-items-center gap-2 mb-1">
-      <span style={{ width: 110 }}>{label}</span>
-      <input className="win-input" style={{ width, height: 24 }} maxLength={max} value={v[k]} onChange={(e) => set(k, e.target.value)} />
-      {suffix && <span>{suffix}</span>}
-    </div>
-  )
-  const sel = (k: string, items: string[], width = 80) => (
-    <select className="win-input" style={{ width, height: 24 }} value={v[k]} onChange={(e) => set(k, e.target.value)}>
-      <option value="-1" />
-      {items.map((t, i) => (
-        <option key={i} value={i}>
-          {t}
-        </option>
-      ))}
-    </select>
-  )
-  const date = (k: string, width = 150) => (
-    <input type="date" className="win-input" style={{ width, height: 24 }} value={v[k]} onChange={(e) => e.target.value && set(k, e.target.value)} />
-  )
-  const time = (n: number, t: string) => (
-    <span className="d-inline-flex align-items-center gap-1">
-      {sel(`${t}${n}H`, HOURS, 52)}:{sel(`${t}${n}M`, MINUTES, 52)}
-    </span>
-  )
+  // 配置・文字・色は現行 frmMain.Designer.vb どおり（layouts/no076.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const items = (k: string): FieldBind['items'] | undefined => {
+    const list = (a: string[]) => [{ value: '-1', label: '' }, ...a.map((label, i) => ({ value: String(i), label }))]
+    if (/^kouzsy/.test(k)) return list(KOUZSY)
+    if (/^saiji/.test(k)) return list(SAIJI)
+    if (/^keicd/.test(k)) return list(KEICD)
+    if (/^stanen/.test(k)) return list(NENS)
+    if (/^statuk/.test(k)) return list(TUKIS)
+    if (/H$/.test(k)) return list(HOURS)
+    if (/M$/.test(k)) return list(MINUTES)
+    return undefined
+  }
+  const field = (c: DCtl): FieldBind | undefined => {
+    // 現行も見えない欄（レコード№・日次処理日）
+    if (c.n === 'txtRecno') return { value: recno }
+    if (c.n === 'txtDayymd') return { value: dayymd }
+    const k = keyOf(c.n, v)
+    if (!k) return undefined
+    if (c.t === 'ComboBox') return { value: v[k], onChange: (x) => set(k, x), items: items(k), noBlank: true }
+    if (c.t === 'DateTimePicker') return { value: v[k], onChange: (x) => x && set(k, x) }
+    return { value: v[k], onChange: (x) => set(k, x) }
+  }
 
   return (
-    <div className="p-3" style={{ maxWidth: 1584, background: 'tan', minHeight: 861 }}>
-      <div className="d-flex align-items-start mb-3">
-        <h4 className="flex-grow-1 text-center mb-0" style={{ color: 'orangered', fontWeight: 'bold' }}>
-          {TITLE}
-        </h4>
-        <Button variant="light" className="border me-2" style={{ width: 88, height: 47, fontSize: 12, color: dirty ? 'magenta' : undefined }} disabled={!dirty} onClick={() => void update()}>
-          更新
-        </Button>
-        <Button style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={onClose}>
-          閉じる
-        </Button>
-      </div>
-
-      <div className="d-flex flex-wrap gap-3">
-        <fieldset className="border rounded px-3 pb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">運用基本情報</legend>
-          {txt('市長名', 'sichkj', 20, 240)}
-          {txt('市長名カナ', 'sichkn', 80, 400)}
-          {txt('管理者 漢字', 'zaikj', 40, 400)}
-          {txt('管理者 カナ', 'zaikn', 60, 400)}
-          {txt('代表者漢字', 'rijikj', 20, 240)}
-          {txt('代表者カナ', 'rijikn', 40, 320)}
-          {txt('連絡者名漢字', 'renkj', 20, 240)}
-          {txt('連絡者名カナ', 'renkn', 40, 320)}
-          {txt('〒', 'zapost', 10, 110)}
-          {txt('住所', 'zaaddr', 60, 400)}
-          {txt('TEL', 'zaitel', 12, 140)}
-          {txt('FAX', 'zaifax', 12, 140)}
-        </fieldset>
-
-        <fieldset className="border rounded px-3 pb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">振込情報</legend>
-          {[1, 2].map((n) => (
-            <div key={n} className="mb-2">
-              <div className="fw-bold">口座{n}</div>
-              {txt('金融機関', `kinnm${n}`, 20, 240)}
-              {txt('支店名', `sitenm${n}`, 30, 300)}
-              <div className="d-flex align-items-center gap-2 mb-1">
-                <span style={{ width: 110 }}>口座種別</span>
-                {sel(`kouzsy${n}`, KOUZSY, 100)}
-              </div>
-              {txt('口座番号', `kouzno${n}`, 10, 120)}
-              {txt('口座名義漢字', `kouzkj${n}`, 40, 320)}
-              {txt('口座名義カナ', `kouzkn${n}`, 60, 360)}
-            </div>
-          ))}
-        </fieldset>
-
-        <fieldset className="border rounded px-3 pb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">予約基本情報</legend>
-          <div className="fw-bold">催事規模別受付開始時期</div>
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="d-flex align-items-center gap-2 mb-1">
-              {sel(`saiji${n}`, SAIJI, 120)}
-              {sel(`stanen${n}`, NENS, 56)}
-              <span>年</span>
-              {sel(`statuk${n}`, TUKIS, 56)}
-              <span>月(前)</span>
-            </div>
-          ))}
-          <div className="fw-bold mt-2">部屋形態別使用時間</div>
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-              {sel(`keicd${n}`, KEICD, 110)}
-              <span>(午前)</span>
-              {time(n, 'asta')}～{time(n, 'aend')}
-              <span>(午後)</span>
-              {time(n, 'psta')}～{time(n, 'pend')}
-              <span>(夜間)</span>
-              {time(n, 'nsta')}～{time(n, 'nend')}
-            </div>
-          ))}
-          <div className="mt-2">
-            {txt('複合利用料金率1', 'hukugo1', 3, 60, '%')}
-            {txt('複合利用料金率2', 'hukugo2', 3, 60, '%')}
-          </div>
-        </fieldset>
-
-        <fieldset className="border rounded px-3 pb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">消費税情報</legend>
-          {txt('現行税率', 'syhzei', 10, 100)}
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="d-flex align-items-center gap-2 mb-1">
-              <span style={{ width: 110 }}>消費税{n}</span>
-              <span>税率</span>
-              <input className="win-input" style={{ width: 50, height: 24 }} maxLength={3} value={v[`zei${n}`]} onChange={(e) => set(`zei${n}`, e.target.value)} />
-              <span>%</span>
-              <span className="ms-2">適用年月日</span>
-              {date(`tekib${n}`)}
-            </div>
-          ))}
-        </fieldset>
-
-        <div>
-          {txt('備　　考', 'biko', 40, 400)}
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span style={{ width: 110 }}>登録年月日</span>
-            {date('entymd')}
-          </div>
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span style={{ width: 110 }}>処理日</span>
-            {date('syorib')}
-          </div>
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span style={{ width: 110 }}>最終更新日</span>
-            {date('rewymd')}
-          </div>
-          <div className="text-muted small">レコード№ {recno}　日次処理日 {dayymd}</div>
-        </div>
-      </div>
-
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.76</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
+    <div className="p-2">
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        onButton={(n) => (n === 'btnUpdate' ? void update() : n === 'btnClose' ? onClose() : undefined)}
+        disabled={(n) => (n === 'btnUpdate' ? !dirty : false)}
+        buttonClass={(n) => (n === 'btnUpdate' && dirty ? 'win-magenta' : undefined)}
+      />
       <MessageDialog messages={messages} onClose={setMessages} />
     </div>
   )

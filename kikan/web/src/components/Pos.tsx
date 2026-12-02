@@ -72,6 +72,25 @@ export function Pos({ x, y, w, h, pt, bold, color, noFill, className, style, chi
   )
 }
 
+/**
+ * GroupBox（枠と題名）。中の部品の座標は、現行と同じく GroupBox の左上からの相対で書く。
+ * 枠の線は題名の文字の高さの半分だけ下から引く（WinForms の GroupBox と同じ）。
+ */
+export function PosGroup({ text, ...p }: PosProps & { text?: string }) {
+  return (
+    <Pos {...p} noFill className={`win-groupbox ${p.className ?? ''}`}>
+      <div className="win-groupbox-frame" />
+      {text ? <span className="win-groupbox-text">{text}</span> : null}
+      {p.children}
+    </Pos>
+  )
+}
+
+/** Panel（枠なしの入れ物。中の座標は Panel の左上からの相対） */
+export function PosPanel(p: PosProps) {
+  return <Pos {...p} noFill />
+}
+
 /** Label（AutoSize のときは w・h を省く） */
 export function PosLabel(props: PosProps & { htmlFor?: string }) {
   const { htmlFor, children, ...rest } = props

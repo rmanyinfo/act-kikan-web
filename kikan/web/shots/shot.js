@@ -19,6 +19,37 @@ const fx = {
   '/auth/me': { loggedIn: true, loginId: '00001', loginName: 'テスト担当' },
   '/master/no078/cdsyu': { rows: [{ cdsyu: 'TEST01', cdsynm: 'テスト種別' }, { cdsyu: 'TEST02', cdsynm: 'テスト種別２' }] },
   '/master/no078/codes': { rows: codes },
+  '/master/no087': {
+    rows: [
+      { saisyu: 'NYUNO', siyouy: 2026, newno: 3464 },
+      { saisyu: 'RYONO', siyouy: 2026, newno: 120 },
+      { saisyu: 'YOYANO', siyouy: 2026, newno: 2903 },
+      { saisyu: 'SIRENO', siyouy: 2026, newno: 15 },
+    ],
+    newSiyouy: 2027,
+    newNewno: 0,
+  },
+  '/master/no086/list': { rows: [{ yoybn: 2600001, loginid: 1, loginname: 'テスト担当', entymd: 20261202, enttim: 93015 }] },
+  '/master/no085/list': {
+    rows: [{ msisecd: '01', msisenm: 'テスト施設', mheyacd: '0101', mheyanm: 'テスト部屋A', msiyouh: 'A', ksisecd: '01', ksisenm: 'テスト施設', kheyacd: '0102', kheyanm: 'テスト部屋B', ksiyouh: 'A' }],
+  },
+  '/master/no085/combos': {
+    sisetsu: [{ cd: '01', nm: 'テスト施設' }],
+    heya: [
+      { sisecd: '01', heyacd: '0101', heyanm: 'テスト部屋A' },
+      { sisecd: '01', heyacd: '0102', heyanm: 'テスト部屋B' },
+    ],
+  },
+  '/master/no076': {
+    row: {
+      recno: 1, dayymd: 20261202, sichkj: 'テスト市長', sichkn: 'ﾃｽﾄｼﾁｮｳ', zaikj: 'テスト管理者', zaikn: 'ﾃｽﾄｶﾝﾘｼｬ', rijikj: 'テスト代表', rijikn: 'ﾃｽﾄﾀﾞｲﾋｮｳ',
+      renkj: 'テスト連絡', renkn: 'ﾃｽﾄﾚﾝﾗｸ', zapost: '000-0000', zaaddr: 'テスト住所', zaitel: '000-000-0000', zaifax: '000-000-0001',
+      kinnm1: 'テスト銀行', sitenm1: 'テスト支店', kouzsy1: 0, kouzno1: '0000000', kouzkj1: 'テスト名義', kouzkn1: 'ﾃｽﾄﾒｲｷﾞ',
+      saiji1: 1, stanen1: 1, statuk1: 0, saiji2: 2, stanen2: 0, statuk2: 6, keicd1: 1, asta1: 900, aend1: 1200, psta1: 1300, pend1: 1700, nsta1: 1800, nend1: 2100,
+      hukugo1: 50, hukugo2: 30, syhzei: 10, zei1: 5, zei2: 8, zei3: 10, zei4: 10, tekib1: 19970401, tekib2: 20140401, tekib3: 20191001, tekib4: 0,
+      biko: 'テスト備考', entymd: 20200401, syorib: 20261201, rewymd: 20261201,
+    },
+  },
 }
 
 window.fetch = async (url) => {
@@ -31,7 +62,7 @@ window.fetch = async (url) => {
   })
 }
 
-const hash = { menu: '', no078: '#/master/no078', no078sel: '#/master/no078' }[page] ?? ''
+const hash = { menu: '', no078: '#/master/no078', no078sel: '#/master/no078' }[page] ?? (/^no0\d\d$/.test(page) ? '#/master/' + page : '')
 history.replaceState(null, '', location.pathname + location.search + hash)
 await import('../src/main.tsx')
 

@@ -14,10 +14,11 @@
 // Web版で変えたところ：現行は一覧が空のとき新規登録しても何も登録されなかった（同じ行かを調べる処理の都合）。Web版は登録する
 // 2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」
 import { useCallback, useEffect, useState } from 'react'
-import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import layout from '../../layouts/no085.json'
 
 const TITLE = '「音注意」規制設定'
 const API = '/master/no085'
@@ -47,7 +48,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No085Kisei({ user, onClose }: Props) {
+export default function No085Kisei({ onClose }: Props) {
   const [sisetsu, setSisetsu] = useState<{ cd: string; nm: string }[]>([])
   const [heya, setHeya] = useState<Heya[]>([])
   const [rows, setRows] = useState<Kisei[]>([])
@@ -173,152 +174,97 @@ export default function No085Kisei({ user, onClose }: Props) {
     })
   }
 
-  const place = (
-    title: string,
-    sise: string,
-    setSise: (v: string) => void,
-    room: string,
-    setRoom: (v: string) => void,
-    checks: boolean[],
-    onCheck: (i: number, v: boolean) => void,
-    other: { ms: string; mh: string; ks: string; kh: string },
-    isMoto: boolean,
-  ) => (
-    <fieldset className="border rounded px-3 pb-2">
-      <legend className="float-none w-auto px-1 fs-6 mb-0">{title}</legend>
-      <div className="d-flex align-items-center gap-2 mb-1">
-        <span style={{ width: 50 }}>施設</span>
-        <select
-          className="win-input"
-          style={{ width: 240, height: 24 }}
-          value={sise}
-          onChange={(e) => {
-            setSise(e.target.value)
-            setRoom('')
-          }}
-          onBlur={() => checkSame(other)}
-        >
-          <option value="" />
-          {sisetsu.map((s) => (
-            <option key={s.cd} value={s.cd}>
-              {s.cd} : {s.nm}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="d-flex align-items-center gap-2 mb-1">
-        <span style={{ width: 50 }}>部屋</span>
-        <select
-          className="win-input"
-          style={{ width: 300, height: 24 }}
-          value={room}
-          onChange={(e) => {
-            setRoom(e.target.value)
-            checkSame(isMoto ? { ...other, mh: e.target.value } : { ...other, kh: e.target.value })
-          }}
-        >
-          <option value="" />
-          {rooms(sise).map((h) => (
-            <option key={h.heyacd} value={h.heyacd}>
-              {h.heyacd} : {h.heyanm ?? ''}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="d-flex align-items-center gap-3">
-        <span style={{ width: 50 }}>時間帯</span>
-        {T.map((t, i) => (
-          <label key={t} className="win-radio">
-            <input type="checkbox" checked={checks[i]} onChange={(e) => onCheck(i, e.target.checked)} />：{TNAME[t]}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
-
   const cur = { ms, mh, ks, kh }
 
-  return (
-    <div className="p-3" style={{ maxWidth: 1584, background: 'tan', minHeight: 861 }}>
-      <div className="d-flex align-items-start mb-3">
-        <h4 className="flex-grow-1 text-center mb-0" style={{ color: 'orangered', fontWeight: 'bold' }}>
-          {TITLE}
-        </h4>
-        <Button className="me-2" style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={clear}>
-          クリア
-        </Button>
-        <Button
-          style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }}
-          onClick={() => setConfirm({ title: '規制', message: '規制画面を閉じてよろしいですか', run: async () => onClose() })}
-        >
-          閉じる
-        </Button>
-      </div>
-
-      <div className="kanri-grid mb-3" style={{ height: 380, background: '#fff' }}>
-        <table style={{ tableLayout: 'fixed' }}>
-          <thead>
-            <tr>
-              {[['', 65], ['規制元施設', 175], ['規制元部屋', 250], ['規制元時間帯', 125], ['規制先施設', 175], ['規制先部屋', 250], ['規制先時間帯', 125]].map(([h, w]) => (
-                <th key={String(h)} style={{ width: Number(w), cursor: 'default' }} className="text-center">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => {
-              const on = sel !== null && (['msisecd', 'mheyacd', 'msiyouh', 'ksisecd', 'kheyacd', 'ksiyouh'] as const).every((c) => sel[c] === r[c])
-              return (
-                <tr key={i} style={{ background: on ? 'lightgreen' : undefined }}>
-                  <td className="text-center">
-                    <button type="button" className="win-btn-cell" onClick={() => choose(r)}>
-                      選択
-                    </button>
-                  </td>
-                  <td className="text-center">{r.msisecd} ： {r.msisenm}</td>
-                  <td className="text-center">{r.mheyacd} ： {r.mheyanm}</td>
-                  <td className="text-center">{TNAME[r.msiyouh] ?? ''}</td>
-                  <td className="text-center">{r.ksisecd} ： {r.ksisenm}</td>
-                  <td className="text-center">{r.kheyacd} ： {r.kheyanm}</td>
-                  <td className="text-center">{TNAME[r.ksiyouh] ?? ''}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <fieldset className="border rounded px-3 pb-2">
-        <legend className="float-none w-auto px-1 fs-6 mb-0">規制情報</legend>
-        <div className="d-flex flex-wrap gap-3 align-items-end">
-          {place('予約する場所（規制元）', ms, setMs, mh, setMh, y, (i, v) => {
+  // 配置・文字・色は現行 Kiseifrm.Designer.vb どおり（layouts/no085.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const siseItems = sisetsu.map((s) => ({ value: s.cd, label: `${s.cd} : ${s.nm}` }))
+  const roomItems = (sise: string) => rooms(sise).map((h) => ({ value: h.heyacd, label: `${h.heyacd} : ${h.heyanm ?? ''}` }))
+  const CHK: Record<string, [boolean[], number, boolean]> = {
+    chbYam: [y, 0, true], chbYpm: [y, 1, true], chbYni: [y, 2, true],
+    chbKam: [k, 0, false], chbKpm: [k, 1, false], chbKni: [k, 2, false],
+  }
+  const field = (c: DCtl): FieldBind | undefined => {
+    switch (c.n) {
+      case 'cmbYshise':
+        return { value: ms, items: siseItems, onChange: (v) => { setMs(v); setMh('') }, onBlur: () => checkSame(cur) }
+      case 'cmbYheya':
+        return { value: mh, items: roomItems(ms), onChange: (v) => { setMh(v); checkSame({ ...cur, mh: v }) } }
+      case 'cmbKshise':
+        return { value: ks, items: siseItems, onChange: (v) => { setKs(v); setKh('') }, onBlur: () => checkSame(cur) }
+      case 'cmbKheya':
+        return { value: kh, items: roomItems(ks), onChange: (v) => { setKh(v); checkSame({ ...cur, kh: v }) } }
+    }
+    const ch = CHK[c.n]
+    if (ch) {
+      const [arr, i, isMoto] = ch
+      return {
+        checked: arr[i],
+        onCheck: (v) => {
+          const n = arr.map((x, j) => (j === i ? v : x))
+          if (isMoto) {
             // 現行 chkChkbox：規制元の時間帯を変えたら規制先も同じにする
-            const ny = y.map((x, j) => (j === i ? v : x))
-            setY(ny)
-            setK(ny)
-          }, cur, true)}
-          {place('規制する場所（規制先）', ks, setKs, kh, setKh, k, (i, v) => setK(k.map((x, j) => (j === i ? v : x))), cur, false)}
-          <div className="d-flex gap-2">
-            <Button variant="light" className="border" disabled={sel !== null || !canWrite} onClick={add}>
-              新規登録
-            </Button>
-            <Button variant="light" className="border" disabled={sel === null || !canWrite} onClick={update}>
-              更新
-            </Button>
-            <Button style={{ background: '#646464', color: '#fff', border: 'none' }} disabled={sel === null || !canWrite} onClick={remove}>
-              削除
-            </Button>
-          </div>
-        </div>
-      </fieldset>
+            setY(n)
+            setK(n)
+          } else {
+            setK(n)
+          }
+        },
+      }
+    }
+    return undefined
+  }
 
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.85</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
+  const grid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            {[['', 65], ['規制元施設', 175], ['規制元部屋', 250], ['規制元時間帯', 125], ['規制先施設', 175], ['規制先部屋', 250], ['規制先時間帯', 125]].map(([h, w]) => (
+              <th key={String(h)} style={{ width: Number(w), cursor: 'default' }} className="text-center">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const on = sel !== null && (['msisecd', 'mheyacd', 'msiyouh', 'ksisecd', 'kheyacd', 'ksiyouh'] as const).every((c) => sel[c] === r[c])
+            return (
+              <tr key={i} style={{ background: on ? 'lightgreen' : undefined }}>
+                <td className="text-center">
+                  <button type="button" className="win-btn-cell" onClick={() => choose(r)}>
+                    選択
+                  </button>
+                </td>
+                <td className="text-center">{r.msisecd} ： {r.msisenm}</td>
+                <td className="text-center">{r.mheyacd} ： {r.mheyanm}</td>
+                <td className="text-center">{TNAME[r.msiyouh] ?? ''}</td>
+                <td className="text-center">{r.ksisecd} ： {r.ksisenm}</td>
+                <td className="text-center">{r.kheyacd} ： {r.kheyanm}</td>
+                <td className="text-center">{TNAME[r.ksiyouh] ?? ''}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
 
+  return (
+    <div className="p-2">
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        render={{ dgvResult: grid }}
+        onButton={(n) => {
+          if (n === 'btnClear') clear()
+          else if (n === 'btnColse') setConfirm({ title: '規制', message: '規制画面を閉じてよろしいですか', run: async () => onClose() })
+          else if (n === 'btnAdd') add()
+          else if (n === 'btnUpdate') update()
+          else if (n === 'btnDelete') remove()
+        }}
+        disabled={(n) => (n === 'btnAdd' ? sel !== null || !canWrite : n === 'btnUpdate' || n === 'btnDelete' ? sel === null || !canWrite : false)}
+      />
       <ConfirmDialog
         title={confirm?.title ?? ''}
         message={confirm?.message ?? null}
