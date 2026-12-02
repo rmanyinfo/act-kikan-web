@@ -67,4 +67,7 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     // No.86 編集中メンテナンス（2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」）
     Route::get('/no086/list', [\App\Http\Controllers\Master\No086DispchkController::class, 'list']);
     Route::delete('/no086/list', [\App\Http\Controllers\Master\No086DispchkController::class, 'destroy']);
+    // No.87 システム採番年度更新（2026-12-02）
+    Route::get('/no087', [\App\Http\Controllers\Master\No087SaibanNendoController::class, 'show']);
+    Route::post('/no087', [\App\Http\Controllers\Master\No087SaibanNendoController::class, 'update']);
 });
