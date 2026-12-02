@@ -316,6 +316,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
 
   const clearResult = () => {
     setEditMode(false)
+    setCreateMode(false)
     setRes(null)
     setRireki(null)
     setRirekiAri(false)
@@ -490,6 +491,76 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     }
   }
 
+  // ── 区切り2b：請求書作成（現行 btnScreate_Click・cmbSKseisyu_SelectedValueChanged・btnSregist_Click の作成）
+  const [createMode, setCreateMode] = useState(false)
+  const [cSeisyu, setCSeisyu] = useState('3')
+  const [cSeikbn, setCSeikbn] = useState(0)
+  const [cDisp, setCDisp] = useState<Record<string, number> | null>(null)
+
+  const calcCreate = async (seisyu: string, seikbn: number, keepSeikbn = false) => {
+    try {
+      const r = await apiSend<{ disp: Record<string, number>; nouki: number | null; seikyusaki: EditForm | null; seikbn: number }>('POST', `${API}/calc`, {
+        yoyano: kyoyano, seisyu, seikbn,
+      })
+      setCDisp(r.disp)
+      setEf((x) => ({
+        ...x,
+        ...(r.seikyusaki ? { ...r.seikyusaki, seikyb: x.seikyb, nouki: x.nouki } : {}),
+        ...(r.nouki ? { nouki: ymdInput(r.nouki) } : {}),
+      }))
+      if (!keepSeikbn) setCSeikbn(r.seikbn)
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  const toggleCreate = async () => {
+    if (createMode) {
+      setConfirm({ title: '請求書作成', message: '入力中の内容は全てクリアされますが、よろしいですか？', then: () => setCreateMode(false) })
+      return
+    }
+    try {
+      const r = await apiGet<{ seikyusaki: EditForm; today: number; messages?: Message[] }>(`${API}/create-init?yoyano=${encodeURIComponent(kyoyano)}`)
+      setEf({ ...r.seikyusaki, seikyb: ymdInput(r.today), nouki: ymdInput(r.today) })
+      if (r.messages?.length) setMessages(r.messages)
+      setCreateMode(true)
+      setCSeisyu('3')
+      setCSeikbn(0)
+      // Web版は選んだ時点（3割）で計算する（現行は種類を選び直すまで計算しない）
+      await calcCreate('3', 0)
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  const saveCreate = async () => {
+    const body = { yoyano: kyoyano, seisyu: cSeisyu, seikbn: cSeikbn, ...ef, seikyb: inputYmd(ef.seikyb), nouki: inputYmd(ef.nouki) }
+    try {
+      const ck = await apiSend<{ ok: boolean; exists: boolean }>('POST', `${API}/seikyu`, { ...body, checkOnly: true })
+      const name = combos?.seisyu.find((c) => c.cd === cSeisyu)?.nihong ?? ''
+      const doSave = async () => {
+        try {
+          const r = await apiSend<{ messages: Message[]; seino: string }>('POST', `${API}/seikyu`, body)
+          setCreateMode(false)
+          await reload(r.seino)
+          setMessages(r.messages)
+        } catch (e) {
+          fail(e)
+        }
+      }
+      setConfirm({
+        title: '請求書登録',
+        message: `"${name}" 請求書を登録します。\n\nよろしいですか？`,
+        then: () =>
+          ck.exists
+            ? setTimeout(() => setConfirm({ title: '請求書登録', message: `${name}は請求済ですが、登録しますか？`, then: () => void doSave() }), 0)
+            : void doSave(),
+      })
+    } catch (e) {
+      fail(e)
+    }
+  }
+
   /** 住所自動入力（現行 btnSseipst_Click：7桁以上のときだけ。見つからなければ何もしない） */
   const autoAddr = async () => {
     if (ef.seipst.length < 7) return
@@ -567,6 +638,57 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   const gridRows = useMemo(() => (rireki ?? rows).map(toKanri), [rireki, rows])
   const seikyu = detail?.seikyu ?? null
   const editing = editName.trim() !== ''
+  const inputting = editMode || createMode
+  /** 作成中は計算した金額、それ以外は選んだ請求の金額 */
+  const dv = (c: string, s: number | undefined) => (createMode ? n0(cDisp?.[c]) : n0(s))
+  const seisyuSel = (
+    <div className="d-flex align-items-center mb-1">
+      <span className="text-end pe-1 nowrap" style={{ width: 100 }}>
+        請求種類 ：
+      </span>
+      <select
+        className="win-input"
+        style={{ width: 110, height: 22 }}
+        value={cSeisyu}
+        aria-label="請求種類"
+        onChange={(e) => {
+          setCSeisyu(e.target.value)
+          void calcCreate(e.target.value, cSeikbn)
+        }}
+      >
+        {/* 現行の作成で選べる種類（3割・7割・市負担・精算・全額） */}
+        {(combos?.seisyu ?? []).filter((c) => ['3', '7', 'C', 'S', 'Z'].includes(c.cd.trim())).map((c) => (
+          <option key={c.cd} value={c.cd.trim()}>
+            {c.nihong}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+  const seikbnSel = (
+    <div className="d-flex align-items-center mb-1">
+      <span className="text-end pe-1 nowrap" style={{ width: 100 }}>
+        請求区分 ：
+      </span>
+      <select
+        className="win-input"
+        style={{ width: 110, height: 22 }}
+        value={cSeikbn}
+        aria-label="請求区分"
+        onChange={(e) => {
+          const v = Number(e.target.value)
+          setCSeikbn(v)
+          void calcCreate(cSeisyu, v, true)
+        }}
+      >
+        {SEIKBN.map((n, i) => (
+          <option key={i} value={i}>
+            {n}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
 
   // ボタンの状態（現行 SubSeikyuNyukinBtnSet ほか）
   const st = sel >= 0 && !rireki && rows[sel] ? sdeleteState(rows, sel) : { sdelete: false, nnyusyo: false }
@@ -692,7 +814,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
           onKeyDown={(e) => e.key === 'Enter' && doSearch()}
           aria-label="顧客CD"
         />
-        <Button size="sm" variant="light" className="border" onClick={doSearch} disabled={busy || editMode}>
+        <Button size="sm" variant="light" className="border" onClick={doSearch} disabled={busy || inputting}>
           検索
         </Button>
         <fieldset className="border rounded px-2 py-1 d-flex align-items-center gap-2 ms-3">
@@ -734,7 +856,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
               selectedKey={rireki ? (rireki[rirekiSel]?.seino ?? null) : (rows[sel]?.seino ?? null)}
               rowStyle={() => (rireki ? { background: 'lightgray', color: 'red' } : undefined)}
               onSelect={(r) => {
-                if (!r || editMode) return // 修正中は一覧を選べない（現行 SubRyoukinResultDispSet(no_used)）
+                if (!r || inputting) return // 修正中・作成中は一覧を選べない（現行 SubRyoukinResultDispSet(no_used)）
                 const row = r._row as ResultRow
                 if (rireki) {
                   // 削除情報表示中：行を選ぶだけ（予約番号・編集中の印・削除情報照会）
@@ -778,7 +900,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
                 <V label="還付済額 ：" value={n0(seikyu?.kanpu)} right />
                 <V label="請求残高 ：" value={n0(seikyu?.seizan)} right />
               </div>
-              {editMode ? (
+              {inputting ? (
                 <>
                   <div>
                     {inp('請求者名 ：', 'seikj', 300)}
@@ -824,10 +946,19 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
               <legend>請求金額情報</legend>
               <div className="d-flex gap-3">
                 <div>
-                  <V label="請求番号 ：" value={seikyu?.seino ?? ''} />
-                  <V label="請求種類 ：" value={seikyu?.seisyunm ?? ''} />
-                  <V label="請求区分 ：" value={seikyu ? (SEIKBN[seikyu.seikbn] ?? '') : ''} />
-                  {editMode ? (
+                  <V label="請求番号 ：" value={createMode ? '' : (seikyu?.seino ?? '')} />
+                  {createMode ? (
+                    <>
+                      {seisyuSel}
+                      {seikbnSel}
+                    </>
+                  ) : (
+                    <>
+                      <V label="請求種類 ：" value={seikyu?.seisyunm ?? ''} />
+                      <V label="請求区分 ：" value={seikyu ? (SEIKBN[seikyu.seikbn] ?? '') : ''} />
+                    </>
+                  )}
+                  {inputting ? (
                     <>
                       {inp('請求日 ：', 'seikyb', 130, 'date')}
                       {inp('納期 ：', 'nouki', 130, 'date')}
@@ -840,34 +971,40 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
                   )}
                 </div>
                 <div>
-                  <V label="使用料金 ：" value={n0(seikyu?.gokeir)} right />
-                  <V label="請求済額 ：" value={n0(seikyu?.seigaku)} right />
-                  <V label="過不足額 ：" value={n0(seikyu?.kabusk)} right />
-                  <V label="今後請求額 ：" value={n0(seikyu?.kongos)} right />
-                  <V label="預り残高 ：" value={n0(seikyu?.azuzan)} right />
+                  <V label="使用料金 ：" value={dv('gokeir', seikyu?.gokeir)} right />
+                  <V label="請求済額 ：" value={dv('seigaku', seikyu?.seigaku)} right />
+                  <V label="過不足額 ：" value={dv('kabusk', seikyu?.kabusk)} right />
+                  <V label="今後請求額 ：" value={dv('kongos', seikyu?.kongos)} right />
+                  <V label="預り残高 ：" value={dv('azuzan', seikyu?.azuzan)} right />
                 </div>
                 <div>
-                  <V label="請求済市負担額 ：" value={n0(seikyu?.sftngSei)} right lw={120} />
-                  <V label="今回請求額 ：" value={n0(seikyu?.konkas)} right lw={120} />
-                  <V label="今回還付額 ：" value={n0(seikyu?.konkak)} right lw={120} />
+                  <V label="請求済市負担額 ：" value={dv('sftng', seikyu?.sftngSei)} right lw={120} />
+                  <V label="今回請求額 ：" value={dv('konkas', seikyu?.konkas)} right lw={120} />
+                  <V label="今回還付額 ：" value={dv('konkak', seikyu?.konkak)} right lw={120} />
                 </div>
                 <div className="d-flex flex-column gap-1 ms-auto">
-                  <Button size="sm" variant="light" className="border" disabled={!btn.screate} onClick={() => notYet('請求書作成')}>
+                  <Button
+                    size="sm"
+                    variant={createMode ? 'warning' : 'light'}
+                    className="border"
+                    disabled={editMode || (!btn.screate && !createMode)}
+                    onClick={() => void toggleCreate()}
+                  >
                     請求書作成
                   </Button>
                   <Button
                     size="sm"
                     variant={editMode ? 'warning' : 'light'}
                     className="border"
-                    disabled={!btn.sedit && !editMode}
+                    disabled={createMode || (!btn.sedit && !editMode)}
                     onClick={toggleEdit}
                   >
                     請求情報修正
                   </Button>
-                  <Button size="sm" variant="light" className="border" disabled={!btn.sdelete || editMode} onClick={() => void deleteSeikyu()}>
+                  <Button size="sm" variant="light" className="border" disabled={!btn.sdelete || inputting} onClick={() => void deleteSeikyu()}>
                     請求書削除
                   </Button>
-                  <Button size="sm" variant="light" className="border" disabled={!editMode} onClick={saveEdit}>
+                  <Button size="sm" variant="light" className="border" disabled={!inputting} onClick={() => (createMode ? void saveCreate() : saveEdit())}>
                     登録/更新
                   </Button>
                   <Button size="sm" variant="light" className="border" disabled={!btn.sseihak} onClick={() => notYet('請求書発行')}>

@@ -68,6 +68,11 @@ Route::prefix('seikyu')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no023/delete-check', [$c, 'deleteCheck']);
     Route::delete('/no023/seikyu', [$c, 'destroy']);
     Route::put('/no023/seikyu', [$c, 'update']);
+    // 区切り2b：請求書作成
+    Route::get('/no023/create-init', [$c, 'createInit']);
+    Route::post('/no023/calc', [$c, 'calc']);
+    Route::get('/no023/create-check', [$c, 'createCheck']);
+    Route::post('/no023/seikyu', [$c, 'store']);
 });
 
 // MS マスタメンテ（ログインが必要）

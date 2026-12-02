@@ -181,6 +181,47 @@ class No023SeikyuJohoRepository extends BaseRepository
         $this->execute(DbException::UPDATE, $this->sql(self::D . 'kyotu_UpdateSeiinf'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'seisum' => $seisum, 'seiinf' => $seiinf]);
     }
 
+    // ── 区切り2b：請求書作成（2026-12-02 古屋さん依頼「No.23 請求情報 区切り2b」）
+
+    /** @return array<string, mixed>|null */
+    public function seikyuj(string $kokcd, int $no): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'seikyuj_Read'), ['kokcd' => $kokcd, 'seikyujno' => $no]);
+    }
+
+    public function sumSftn(int $snendo, int $srenbn): int
+    {
+        return (int) ($this->selectOne($this->sql(self::D . 'seikyu_SumSftn'), ['snendo' => $snendo, 'srenbn' => $srenbn])['goukei'] ?? 0);
+    }
+
+    public function hasSeisyu(int $snendo, int $srenbn, string $seisyu): bool
+    {
+        return $this->select($this->sql(self::D . 'seikyu_ListBySeisyu'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seisyu' => $seisyu]) !== [];
+    }
+
+    /** @return array<string, mixed>|null */
+    public function calendar(string $sisecd, int $taiym): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'calendar_Read'), ['sisecd' => $sisecd, 'taiym' => $taiym]);
+    }
+
+    public function maxEda(int $snendo, int $srenbn): int
+    {
+        return (int) ($this->selectOne($this->sql(self::D . 'seikyu_MaxEda'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'snendo2' => $snendo, 'srenbn2' => $srenbn])['maxeda'] ?? 0);
+    }
+
+    /** @param array<string, mixed> $row */
+    public function seikyuInsert(array $row): void
+    {
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'seikyu_Insert'), $row);
+    }
+
+    /** @param array<string, mixed> $row */
+    public function meisaiInsert(array $row): void
+    {
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'meisai_Insert'), $row);
+    }
+
     // ── 編集中の印（f_dispchk）
 
     public function dispchkOther(int $yoybn, int $cutoff): ?string

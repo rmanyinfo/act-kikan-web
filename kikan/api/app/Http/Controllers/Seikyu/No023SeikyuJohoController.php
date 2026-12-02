@@ -7,6 +7,9 @@ namespace App\Http\Controllers\Seikyu;
 use App\Http\Controllers\Controller;
 use App\Repositories\Common\WriteDisabledException;
 use App\Repositories\Seikyu\No023SeikyuJohoRepository;
+use App\Services\Common\Ryokin\HanteiService;
+use App\Services\Common\Seikyu\SeikyuMeisaiBuilder;
+use App\Services\Common\Seikyu\SeikyuSakusei;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -45,8 +48,11 @@ class No023SeikyuJohoController extends Controller
     /** @var array<string, string>|null 請求種類（コード → 名称）。現行 _seisyuM（m_code SEISYU ＋ K・M・N・E） */
     private ?array $seisyuM = null;
 
-    public function __construct(private readonly No023SeikyuJohoRepository $repo)
-    {
+    public function __construct(
+        private readonly No023SeikyuJohoRepository $repo,
+        private readonly \App\Repositories\Common\RyokinMasterRepository $master,
+        private readonly \App\Repositories\Common\SeikyuMeisaiSourceRepository $src,
+    ) {
     }
 
     public function combos(): JsonResponse
@@ -412,6 +418,274 @@ class No023SeikyuJohoController extends Controller
         });
 
         return response()->json(['messages' => [['title' => '請求書更新', 'message' => '更新しました。']]]);
+    }
+
+    // ── 区切り2b：請求書作成（2026-12-02 古屋さん依頼「No.23 請求情報 区切り2b」）
+
+    /** 市負担の請求者（現行 cmbSKseisyu_SelectedValueChanged で入れる固定の文字） */
+    private const SFTN_SEIKYUSAKI = ['seikj' => '浜松市（軽減負担）', 'seikn' => 'ハママツシ（ケイゲンフタン）', 'seitel' => '', 'seipst' => '430-8652',
+        'addr1' => '静岡県', 'addr2' => '浜松市中区', 'addr3' => '元城町１０３-２', 'addr4' => ''];
+
+    /**
+     * 請求書作成を押したとき（現行 btnScreate_Click）：請求先住所 No.（予約共通の seijno）の請求先を入れる
+     */
+    public function createInit(Request $request): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:20']]);
+        $yoyano = self::valInt($v['yoyano']);
+        $k = $this->repo->kyotu(intdiv($yoyano, 100000), $yoyano % 100000);
+        $no = $k === null ? 1 : (int) ($k['seijno'] ?? 0);
+        $j = $k === null ? null : $this->repo->seikyuj((string) $k['kokcd'], $no);
+        $empty = ['seikj' => '', 'seikn' => '', 'seitel' => '', 'seipst' => '', 'addr1' => '', 'addr2' => '', 'addr3' => '', 'addr4' => ''];
+        if ($j === null) {
+            return response()->json(['seikyusaki' => $empty, 'today' => (int) now()->format('Ymd')]);
+        }
+        if (trim((string) $j['delflg']) !== '0') {
+            return response()->json([
+                'seikyusaki' => $empty, 'today' => (int) now()->format('Ymd'),
+                'messages' => [['title' => '請求書作成', 'message' => "請求先情報が非表示設定となっているため初期セット出来ませんでした。\n請求先選択を行うか請求先情報を手入力してください。"]],
+            ]);
+        }
+
+        return response()->json([
+            'seikyusaki' => [
+                'seikj' => (string) $j['seikj'], 'seikn' => (string) $j['seikn'], 'seitel' => (string) $j['seitel'], 'seipst' => (string) $j['kokpst'],
+                'addr1' => (string) $j['addr1'], 'addr2' => (string) $j['addr2'], 'addr3' => (string) $j['addr3'], 'addr4' => (string) $j['addr4'],
+            ],
+            'today' => (int) now()->format('Ymd'),
+        ]);
+    }
+
+    /**
+     * 請求種類・請求区分を選んだとき（現行 cmbSKseisyu_SelectedValueChanged → SubSeikyuKingakuCalc）
+     *   画面の金額と納期（請求日は現行どおり今日の日付で計算）。市負担なら請求者を市にする。
+     */
+    public function calc(Request $request): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:20'], 'seisyu' => ['required', 'string', 'max:1'], 'seikbn' => ['required', 'integer']]);
+        $yoyano = self::valInt($v['yoyano']);
+        $c = $this->calcFor($yoyano, $v['seisyu'], (int) $v['seikbn']);
+        if ($c === null) {
+            return $this->msg('請求入力', '予約データがありません。', 404);
+        }
+        [$k, $calc] = $c;
+        $today = (int) now()->format('Ymd');
+
+        return response()->json([
+            'disp' => $calc['disp'],
+            'nouki' => SeikyuSakusei::nouki((int) $k['staymd'], (int) $k['endymd'], $today, $v['seisyu']),
+            'seikyusaki' => $v['seisyu'] === 'C' ? self::SFTN_SEIKYUSAKI : null,
+            // 2017.11.07 [863] 今回還付額が 0 でなければ請求区分を「還付」にする
+            'seikbn' => $calc['disp']['konkak'] === 0 ? 0 : 1,
+        ]);
+    }
+
+    /** 同じ種類の請求があるか（現行 btnSregist：「○○は請求済ですが、登録しますか？」） */
+    public function createCheck(Request $request): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:20'], 'seisyu' => ['required', 'string', 'max:1']]);
+        $yoyano = self::valInt($v['yoyano']);
+
+        return response()->json(['exists' => $this->repo->hasSeisyu(intdiv($yoyano, 100000), $yoyano % 100000, $v['seisyu'])]);
+    }
+
+    /**
+     * 請求書の登録（現行 btnSregist_Click の作成：TourokuErrorCheck → FuncAddSeikyuShori → InsertSeikyuMain）
+     *   請求・請求明細を追加し、予約共通の請求済額・請求状態を書く。予約詳細は、現行は読んだ値をそのまま書き戻すだけなので書かない。
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['required', 'string', 'max:20'], 'seisyu' => ['nullable', 'string', 'max:1'], 'seikbn' => ['nullable', 'integer'],
+            'seikj' => ['nullable', 'string', 'max:200'], 'seikn' => ['nullable', 'string', 'max:200'], 'seitel' => ['nullable', 'string', 'max:50'],
+            'seipst' => ['nullable', 'string', 'max:20'], 'addr1' => ['nullable', 'string', 'max:200'], 'addr2' => ['nullable', 'string', 'max:200'],
+            'addr3' => ['nullable', 'string', 'max:200'], 'addr4' => ['nullable', 'string', 'max:200'],
+            'seikyb' => ['required', 'integer'], 'nouki' => ['required', 'integer'],
+        ]);
+        $yoyano = self::valInt($v['yoyano']);
+        $ynendo = intdiv($yoyano, 100000);
+        $yrenbn = $yoyano % 100000;
+        $seisyu = (string) ($v['seisyu'] ?? '');
+        $seikbn = $v['seikbn'] === null ? -1 : (int) $v['seikbn'];
+        $s = fn (string $key) => (string) ($v[$key] ?? '');
+
+        // 現行の順番（チェック → 「登録します。よろしいですか？」→ 登録）のため、チェックだけを先に呼べるようにする
+        if ($request->boolean('checkOnly')) {
+            $c = $this->calcFor($yoyano, $seisyu === '' ? '3' : $seisyu, max(0, $seikbn));
+            if ($c === null) {
+                return $this->msg('請求書登録', '請求データの登録中にエラーが発生し、登録できませんでした。', 404);
+            }
+            $this->tourokuErrorCheck($c[0], $seisyu, $seikbn, $c[1]['disp'], (int) $v['seikyb'], (int) $v['nouki']);
+
+            return response()->json(['ok' => true, 'exists' => $seisyu !== '' && $this->repo->hasSeisyu($ynendo, $yrenbn, $seisyu)]);
+        }
+
+        $result = $this->repo->tx(\App\Exceptions\DbException::INSERT, function () use ($ynendo, $yrenbn, $seisyu, $seikbn, $v, $s) {
+            $c = $this->calcFor($ynendo * 100000 + $yrenbn, $seisyu === '' ? '3' : $seisyu, max(0, $seikbn));
+            if ($c === null) {
+                throw new \App\Exceptions\KikanMessageException('請求書登録', '請求データの登録中にエラーが発生し、登録できませんでした。', 404);
+            }
+            [$k, $calc, $syosai] = $c;
+            $this->tourokuErrorCheck($k, $seisyu, $seikbn, $calc['disp'], (int) $v['seikyb'], (int) $v['nouki']);
+
+            $today = (int) now()->format('Ymd');
+            $svc = new SeikyuSakusei();
+            $built = $svc->row($seisyu, $seikbn, $calc, $k, (int) $v['seikyb'], (int) $v['nouki'], $today);
+            $eda = $this->repo->maxEda($ynendo, $yrenbn) + 1;
+            $row = $built['row'] + [
+                'snendo' => $ynendo, 'srenbn' => $yrenbn, 'seieda' => $eda,
+                'seikj' => $s('seikj'), 'seikn' => $s('seikn'), 'seipst' => $s('seipst'),
+                'addr1' => $s('addr1'), 'addr2' => $s('addr2'), 'addr3' => $s('addr3'), 'addr4' => $s('addr4'), 'seitel' => $s('seitel'),
+            ];
+            $this->repo->seikyuInsert($row);
+            $meisai = (new SeikyuMeisaiBuilder($this->src->sources()))->build($seisyu, $k, $syosai, $today);
+            foreach ($meisai as $m) {
+                $this->repo->meisaiInsert($m + ['snendo' => $ynendo, 'srenbn' => $yrenbn, 'seieda' => $eda]);
+            }
+            $this->repo->kyotuUpdateSeiinf($ynendo, $yrenbn, $built['seisum'], $seisyu);
+
+            return ['eda' => $eda, 'row' => $row, 'konkas' => $calc['disp']['konkas'], 'kyotu' => $k];
+        });
+
+        $messages = [['title' => '請求書登録', 'message' => '登録しました。']];
+        // 2017.08.07 精算でサポートサービス料があり、施設基準の請求額がマイナスになったとき
+        $row = $result['row'];
+        $ssryoDisp = ($seisyu === 'S' && $row['gokeis'] < 0 && $row['ssryo'] > 0) ? 0 : $row['ssryo'];
+        $kijunsDisp = $row['gokeis'] < 0 ? $row['gokeis'] : $row['kijuns'];
+        if ($seisyu === 'S' && (int) $result['kyotu']['ssryo'] > 0 && $result['konkas'] > 0 && $result['konkas'] < $ssryoDisp && $kijunsDisp < 0) {
+            $messages[] = ['title' => '請求書作成', 'message' => '３割・７割または全額請求書の修正が必要な場合があるので確認してください。'];
+        }
+
+        return response()->json(['messages' => $messages, 'seino' => sprintf('%02d%05d-%02d', $ynendo, $yrenbn, $result['eda'])]);
+    }
+
+    /**
+     * 計算に要るものを読んで SeikyuSakusei::calc を呼ぶ
+     *
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>, 2: list<array<string, mixed>>}|null
+     */
+    private function calcFor(int $yoyano, string $seisyu, int $seikbn): ?array
+    {
+        $y = intdiv($yoyano, 100000);
+        $r = $yoyano % 100000;
+        $k = $this->repo->kyotu($y, $r);
+        if ($k === null) {
+            return null;
+        }
+        $syosai = $this->src->syosaiList($y, $r);
+        $calc = (new SeikyuSakusei())->calc($seisyu, $seikbn, $k, $syosai, $this->repo->seikyuList($y, $r), $this->repo->sumSftn($y, $r),
+            fn (string $sc, string $hc) => $this->master->heyashiyoryo($sc, $hc));
+
+        return [$k, $calc, $syosai];
+    }
+
+    /**
+     * 現行 TourokuErrorCheck（作成のとき）。文言・順番は現行どおり。止めるときは KikanMessageException
+     *
+     * @param array<string, mixed> $k
+     * @param array<string, int>   $disp 画面の金額（calc の disp）
+     */
+    private function tourokuErrorCheck(array $k, string $seisyu, int $seikbn, array $disp, int $seikyb, int $nouki): void
+    {
+        $stop = static function (string $m): never {
+            throw new \App\Exceptions\KikanMessageException('請求入力', $m, 422);
+        };
+        $sta = (int) $k['staymd'];
+        if (! checkdate(intdiv($sta, 100) % 100, $sta % 100, intdiv($sta, 10000))) {
+            $stop('使用開始日が日付に変換できません');
+        }
+        $konkas = $disp['konkas'];
+        $konkak = $disp['konkak'];
+        $azuzan = $disp['azuzan'];
+        if ($nouki < $seikyb) {
+            $stop('納期が請求日より前になっています');
+        }
+        foreach ([[$seikyb, '請求日に休館日が指定されています。'], [$nouki, '納期日に休館日が指定されています。']] as [$ymd, $m]) {
+            $h = HanteiService::syukubi($this->repo->calendar('97', intdiv($ymd, 100)), '97', $ymd);
+            if ($h['DAYKBN'] === 3) {
+                $stop($m);
+            }
+        }
+        if ($seikbn < 0) {
+            $stop('請求区分が選択されていません');
+        }
+        if ($seisyu === '') {
+            $stop('請求種類が選択されていません');
+        }
+        $saiji = (int) $k['saiji'];
+        $seiinf = trim((string) $k['seiinf']);
+        $tekiflg = (int) $k['tekiflg'];
+        if ($saiji !== 1 && $saiji !== 2 && $seisyu === '3') {
+            $stop('催事規模「1」「2」以外で３割請求が指定されています');
+        }
+        switch ($seisyu) {
+            case '3':
+                if ($seiinf !== '' && $seiinf !== '3') {
+                    $stop('３割請求できない請求状態です');
+                }
+                if ($seiinf === '3' && $konkas === 0 && $konkak === 0) {
+                    $stop('３割請求書は作成済で今回請求が「0円」です');
+                }
+                break;
+            case '7':
+                if ($seiinf !== '3' && $seiinf !== '7') {
+                    $stop('７割請求できない請求状態です');
+                }
+                if ($seiinf === '7' && $konkas === 0 && $konkak === 0) {
+                    $stop('７割請求書は作成済で今回請求が「0円」です');
+                }
+                break;
+            case 'Z':
+                if ($seiinf !== '' && $seiinf !== 'Z') {
+                    $stop('全額請求できない請求状態です');
+                }
+                if ($seiinf === 'Z' && $konkas === 0 && $konkak === 0) {
+                    $stop('全額請求書は作成済で今回請求が「0円」です');
+                }
+                break;
+            case 'C':
+                if ($seiinf === 'S') {
+                    $stop('市負担請求できない請求状態です');
+                }
+                if ($tekiflg !== 1) {
+                    $stop('市負担請求できない予約です');
+                }
+                if ($seiinf === 'C' && $konkas === 0 && $konkak === 0) {
+                    $stop('市負担請求は作成済で今回請求は「0円」です');
+                }
+                break;
+            case 'S':
+                if ($seiinf === 'S') {
+                    $dankai = trim((string) $k['dankai']);
+                    if ($dankai !== '5' && $dankai !== '7' && (int) $k['gokeir'] === (int) $k['seisum']) {
+                        $stop('精算請求できない請求状態です');
+                    }
+                    if ($konkas === 0 && $konkak === 0) {
+                        $stop('精算請求書は作成済で今回請求が「0円」です');
+                    }
+                } else {
+                    if ($tekiflg === 1 && ! ($seiinf === 'C' || $seiinf === 'Z')) {
+                        $stop('精算請求できない請求状態です');
+                    }
+                    // 市負担額がすべて請求済でない（現行：予約使用料の市負担額と請求済市負担額の文字を比べる）
+                    if ($tekiflg === 1 && (int) $k['sftng'] !== $disp['sftng']) {
+                        $stop('精算請求できない請求状態です');
+                    }
+                }
+                break;
+        }
+        // 還付額のチェック（現行：還付区分は請求区分と同じ）
+        if ($seikbn === 0) {
+            // 請求区分が通常なら還付区分は「非」なので、ここで止まることはない（現行どおり）
+        } elseif ($konkak >= 0) {
+            $stop('今回還付額が正しくありません');
+        }
+        if (in_array($seisyu, ['3', '7', 'Z'], true) && (int) $k['kounou'] === 1) {
+            $stop('後納で市負担または精算請求以外が指定されています');
+        }
+        if ($tekiflg === 1 && $seiinf !== '' && $seiinf !== 'C' && $seisyu === 'S') {
+            $stop('精算請求できない請求状態です');
+        }
     }
 
     /**
