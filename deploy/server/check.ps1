@@ -24,7 +24,7 @@ if (Test-Path $PHP) {
     foreach ($m in @('pdo_pgsql', 'pgsql', 'mbstring', 'openssl', 'fileinfo', 'gd', 'intl', 'zip', 'curl', 'xml', 'dom', 'ctype')) {
         Show "拡張 $m" ($mods -contains $m) $(if ($mods -contains $m) { '有効' } else { '無効' }) "$(Split-Path $PHP)\php.ini の ;extension=$m の ; を消す"
     }
-    Show 'C:\php と別か' ((Split-Path $PHP) -ne 'C:\php') (Split-Path $PHP) '既存の Apache が使う C:\php とは別のフォルダにする'
+    Show '既存の PHP と別か' ((Split-Path $PHP) -notin @('C:\php', 'C:\php8.4.28')) (Split-Path $PHP) '既存の Apache が使う C:\php8.4.28 とは別のフォルダにする（2026-12-02 NASB の調査で判明）'
 } else {
     Show 'PHP' $false 'なし' "PHP 8.5 の ZIP を $(Split-Path $PHP) に展開する（docs\サーバー配置手順.md）"
 }
