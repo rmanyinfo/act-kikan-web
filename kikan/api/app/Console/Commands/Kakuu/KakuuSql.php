@@ -57,10 +57,12 @@ create function pg_temp.k_orgkn(kn text, src text) returns text language sql imm
     from (select case when pg_temp.k_e(src) then kn else src end as s) x) end \$\$;
 create function pg_temp.k_psn(v text) returns text language sql immutable as \$\$
   select case when pg_temp.k_e(v) then v else
-    ({$sk})[pg_temp.k_h('psn', v) % {$ns} + 1] || '　' || ({$mk})[pg_temp.k_h('psn', v) / {$ns} % {$nm} + 1] end \$\$;
+    ({$sk})[pg_temp.k_h('psn', v) % {$ns} + 1] || '　' || ({$mk})[pg_temp.k_h('psn', v) / {$ns} % {$nm} + 1]
+    || translate((pg_temp.k_h('psn', v) / {$ns} / {$nm} % 99 + 1)::text, '0123456789', '０１２３４５６７８９') end \$\$;
 create function pg_temp.k_psnkn(kn text, src text) returns text language sql immutable as \$\$
   select case when pg_temp.k_e(kn) then kn else (select
     ({$sn})[pg_temp.k_h('psn', s) % {$ns} + 1] || '　' || ({$mn})[pg_temp.k_h('psn', s) / {$ns} % {$nm} + 1]
+    || translate((pg_temp.k_h('psn', s) / {$ns} / {$nm} % 99 + 1)::text, '0123456789', '０１２３４５６７８９')
     from (select case when pg_temp.k_e(src) then kn else src end as s) x) end \$\$;
 create function pg_temp.k_tel(v text) returns text language sql immutable as \$\$
   select case when pg_temp.k_e(v) then v else
@@ -74,7 +76,8 @@ create function pg_temp.k_addr4(v text) returns text language sql immutable as \
   select case when pg_temp.k_e(v) then v else 'テストビル' || (pg_temp.k_h('a4', v) % 9 + 1) || '階' end \$\$;
 create function pg_temp.k_ev(v text) returns text language sql immutable as \$\$
   select case when pg_temp.k_e(v) then v else
-    ({$o1k})[pg_temp.k_h('ev', v) % {$n1} + 1] || ' ' || ({$ev})[pg_temp.k_h('ev', v) / {$n1} % {$ne} + 1] end \$\$;
+    ({$o1k})[pg_temp.k_h('ev', v) % {$n1} + 1] || ' ' || ({$ev})[pg_temp.k_h('ev', v) / {$n1} % {$ne} + 1]
+    || translate((pg_temp.k_h('ev', v) / {$n1} / {$ne} % 99 + 1)::text, '0123456789', '０１２３４５６７８９') end \$\$;
 create function pg_temp.k_txt(v text, t text) returns text language sql immutable as \$\$ select case when pg_temp.k_e(v) then v else t end \$\$;
 create function pg_temp.k_nopass(v text) returns text language sql immutable as \$\$ select case when pg_temp.k_e(v) then v else repeat('0', char_length(btrim(v))) end \$\$;
 create function pg_temp.k_oppass(v text) returns text language sql immutable as \$\$ select case when pg_temp.k_e(v) then v else '{$opPass}' end \$\$;
@@ -113,13 +116,13 @@ SQL);
         return match ($kind) {
             'org' => '^' . $alt(KakuuRules::ORG1, 0) . $alt(KakuuRules::ORG2, 0) . '[０-９]+$',
             'orgkn' => '^' . $alt(KakuuRules::ORG1, 1) . $alt(KakuuRules::ORG2, 1) . '[０-９]+$',
-            'psn' => '^' . $alt(KakuuRules::SEI, 0) . '　' . $alt(KakuuRules::MEI, 0) . '$',
-            'psnkn' => '^' . $alt(KakuuRules::SEI, 1) . '　' . $alt(KakuuRules::MEI, 1) . '$',
+            'psn' => '^' . $alt(KakuuRules::SEI, 0) . '　' . $alt(KakuuRules::MEI, 0) . '[０-９]+$',
+            'psnkn' => '^' . $alt(KakuuRules::SEI, 1) . '　' . $alt(KakuuRules::MEI, 1) . '[０-９]+$',
             'tel' => '^000-[0-9]{4}-[0-9]{4}$',
             'mail' => '^test[0-9]{8}@example\.com$',
             'addr3' => '^架空町[0-9]+丁目[0-9]+-[0-9]+$',
             'addr4' => '^テストビル[0-9]階$',
-            'ev' => '^' . $alt(KakuuRules::ORG1, 0) . ' ' . $alt(KakuuRules::EV, 0) . '$',
+            'ev' => '^' . $alt(KakuuRules::ORG1, 0) . ' ' . $alt(KakuuRules::EV, 0) . '[０-９]+$',
             'txt' => '^' . preg_quote($arg, '/') . '$',
             'nopass' => '^0+$',
             default => null,   // rya（略称は先頭15文字なので形が決まらない）・oppass（中身を読まない）

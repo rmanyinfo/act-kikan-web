@@ -82,6 +82,10 @@ class KakuuCheck extends Command
                     $w = $where !== '' ? "and {$where}" : '';
                     foreach ($sc->cursor("select distinct btrim(\"{$col}\") as v from \"{$table}\" where coalesce(btrim(\"{$col}\"), '') <> '' {$w}") as $r) {
                         $v = (string) $r->v;
+                        // 元の値が、もともと架空の電話の形（000-0000-0000 など）なら比べない（架空の値と見分けがつかないため。2026-12-02）
+                        if (preg_match('/^000-[0-9]{4}-[0-9]{4}$/', $v)) {
+                            continue;
+                        }
                         if (in_array($v, KakuuRules::KEEP_VALUES, true) || mb_strlen($v) < 3 || preg_match('/^[0-9０-９\s\-－ー:：\/．.,、。()（）～~]*$/u', $v)) {
                             continue;   // 短い値・数字や記号だけの値（時刻・コードと区別がつかない）は比べない
                         }
