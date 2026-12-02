@@ -17,7 +17,10 @@ import { useEffect, useState } from 'react'
 import { Button, Modal } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { keyOf, type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import { PosLabel } from '../../components/Pos'
+import layout from '../../layouts/no082.json'
 import { downloadFile } from '../Common/download'
 
 const TITLE = '使用料金マスタ メンテナンス'
@@ -66,7 +69,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No082Siyoryo({ user, onClose }: Props) {
+export default function No082Siyoryo({ onClose }: Props) {
   const [sisetsu, setSisetsu] = useState<{ cd: string; nm: string }[]>([])
   const [sisecd, setSisecd] = useState('')
   const [rooms, setRooms] = useState<{ heyacd: string; heyanm: string }[]>([])
@@ -166,172 +169,72 @@ export default function No082Siyoryo({ user, onClose }: Props) {
   }
 
   const set = (k: string, val: string) => setV({ ...v, [k]: val.replace(/[^0-9]/g, '') })
-  const num = (k: string, width = 70, max = 8) => (
-    <input className="win-input text-end" style={{ width, height: 22, fontSize: 12 }} maxLength={max} value={v[k]} disabled={!loaded} onChange={(e) => set(k, e.target.value)} />
-  )
 
-  const table = (t: number) => (
-    <fieldset key={t} className="border rounded px-2 pb-2" style={{ background: 'tan' }}>
-      <legend className="float-none w-auto px-1 fs-6 mb-0">&lt;使用料{t}&gt;</legend>
-      <table style={{ fontSize: 12 }}>
-        <thead>
-          <tr>
-            <th className="text-center">入場料範囲</th>
-            <th className="text-center">午前</th>
-            <th className="text-center">午後</th>
-            <th className="text-center">夜</th>
-            <th className="text-center">全日</th>
-            <th className="text-center">延長(30分)</th>
-          </tr>
-        </thead>
+  // 配置・文字・色は現行 frmMain.Designer.vb どおり（layouts/no082.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const field = (c: DCtl): FieldBind | undefined => {
+    if (c.n === 'cmbSisecd') {
+      return {
+        value: sisecd,
+        items: sisetsu.map((s) => ({ value: s.cd, label: `${s.cd} ${s.nm}` })),
+        onChange: (x) => {
+          setSisecd(x)
+          void loadRooms(x)
+        },
+      }
+    }
+    const k = keyOf(c.n, v)
+    if (!k) return undefined
+    if (c.t === 'DateTimePicker') return { value: v[k], onChange: (x) => x && setV({ ...v, [k]: x }), disabled: !loaded }
+    return { value: v[k], onChange: (x) => set(k, x), disabled: !loaded, align: 'right', maxLength: /^(junbi|riha|tekyo|sueo|kritu|eritu|rihat|hkrit|dkrit)\d$/.test(k) ? 3 : 8 }
+  }
+  const onButton = (n: string) => {
+    if (n === 'btnClose') onClose()
+    else if (n === 'btnExcel') setExcelDlg(true)
+    else if (n === 'btnClear') {
+      setSisecd('')
+      setRooms([])
+      setHeyacd('')
+      setExists(false)
+      setV(emptyValues())
+    } else if (n === 'btnUpdate')
+      setConfirm({ message: `${nameText}　を${exists ? '更新' : '新規登録'}します。\n\nよろしいですか？`, run: () => send(exists ? 'PUT' : 'POST') })
+    else if (n === 'btnDelete') setConfirm({ message: `${nameText}　を削除します。\n\nよろしいですか？`, run: () => send('DELETE') })
+  }
+  const grid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
         <tbody>
-          {BANDS.map((b) => (
-            <tr key={b}>
-              <td>
-                {num(`nyus${t}${b}`, 64)}～{num(`nyue${t}${b}`, 64)}
+          {rooms.map((r) => (
+            <tr key={r.heyacd} className={r.heyacd === heyacd ? 'selected' : undefined}>
+              <td style={{ width: 50 }}>
+                <button type="button" className="win-btn-cell" onClick={() => void select(r.heyacd)}>
+                  選択
+                </button>
               </td>
-              {PRICE.map((f) => (
-                <td key={f}>{num(`${f}${t}${b}`)}</td>
-              ))}
+              <td style={{ width: 50 }}>{r.heyacd}</td>
+              <td style={{ width: 200 }}>{r.heyanm}</td>
             </tr>
           ))}
-          <tr>
-            <td className="text-end">直前割引額：▲</td>
-            {['a', 'p', 'n', 'z'].map((x) => (
-              <td key={x}>{num(`wkingk${t}${x}`)}</td>
-            ))}
-            <td />
-          </tr>
         </tbody>
       </table>
-      <div className="d-flex flex-wrap gap-2 mt-1" style={{ fontSize: 12 }}>
-        <span>形態別利用料金率</span>
-        {RATES.map(([f, label]) => (
-          <span key={f} className="d-inline-flex align-items-center gap-1">
-            {label}
-            {num(`${f}${t}`, 40, 3)}%
-          </span>
-        ))}
-        <span className="d-inline-flex align-items-center gap-1">
-          適用開始日:
-          <input type="date" className="win-input" style={{ width: 140, height: 22, fontSize: 12 }} value={v[`tekib${t}`]} disabled={!loaded} onChange={(e) => e.target.value && setV({ ...v, [`tekib${t}`]: e.target.value })} />
-        </span>
-      </div>
-    </fieldset>
+    </div>
   )
 
   return (
-    <div className="p-3" style={{ maxWidth: 1700, background: 'tan', minHeight: 861 }}>
-      <div className="d-flex align-items-start mb-2">
-        <h4 className="flex-grow-1 text-center mb-0" style={{ color: 'orangered', fontWeight: 'bold' }}>
-          {TITLE}
-        </h4>
-        <Button variant="light" className="border me-2" style={{ width: 100, height: 47, fontSize: 12 }} onClick={() => setExcelDlg(true)}>
-          一覧表Excel
-        </Button>
-        <Button
-          className="me-2"
-          style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }}
-          onClick={() => {
-            setSisecd('')
-            setRooms([])
-            setHeyacd('')
-            setExists(false)
-            setV(emptyValues())
-          }}
-        >
-          クリア
-        </Button>
-        <Button style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={onClose}>
-          閉じる
-        </Button>
-      </div>
-
-      <div className="d-flex gap-3">
-        <div style={{ width: 300 }}>
-          <div className="d-flex align-items-center gap-2 mb-2">
-            <span>施設</span>
-            <select
-              className="win-input"
-              style={{ width: 240, height: 26 }}
-              value={sisecd}
-              aria-label="施設"
-              onChange={(e) => {
-                setSisecd(e.target.value)
-                void loadRooms(e.target.value)
-              }}
-            >
-              <option value="" />
-              {sisetsu.map((s) => (
-                <option key={s.cd} value={s.cd}>
-                  {s.cd} {s.nm}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="kanri-grid" style={{ height: 700, background: '#fff' }}>
-            <table style={{ tableLayout: 'fixed' }}>
-              <tbody>
-                {rooms.map((r) => (
-                  <tr key={r.heyacd} className={r.heyacd === heyacd ? 'selected' : undefined}>
-                    <td style={{ width: 50 }}>
-                      <button type="button" className="win-btn-cell" onClick={() => void select(r.heyacd)}>
-                        選択
-                      </button>
-                    </td>
-                    <td style={{ width: 50 }}>{r.heyacd}</td>
-                    <td>{r.heyanm}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="flex-grow-1">
-          <div className="d-flex align-items-center gap-2 mb-2">
-            <span className="fw-bold">{loaded ? `${heyacd} ${roomName}` : ''}</span>
-            <span style={{ color: '#0078d7' }}>{loaded ? (exists ? '更新' : '新規') : ''}</span>
-            <span className="ms-auto" />
-            <Button
-              variant="light"
-              className="border"
-              disabled={!loaded}
-              onClick={() =>
-                setConfirm({
-                  message: `${nameText}　を${exists ? '更新' : '新規登録'}します。\n\nよろしいですか？`,
-                  run: () => send(exists ? 'PUT' : 'POST'),
-                })
-              }
-            >
-              登録/更新
-            </Button>
-            <Button
-              style={{ background: '#646464', color: '#fff', border: 'none' }}
-              disabled={!loaded || !exists}
-              onClick={() => setConfirm({ message: `${nameText}　を削除します。\n\nよろしいですか？`, run: () => send('DELETE') })}
-            >
-              削除
-            </Button>
-          </div>
-          <div className="d-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            {TABLES.map(table)}
-          </div>
-          <div className="d-flex align-items-center gap-2 mt-2">
-            <span>登録年月日</span>
-            <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={v.entymd} disabled={!loaded} onChange={(e) => e.target.value && setV({ ...v, entymd: e.target.value })} />
-            <span className="ms-3">最終更新日</span>
-            <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={v.rewymd} disabled={!loaded} onChange={(e) => e.target.value && setV({ ...v, rewymd: e.target.value })} />
-          </div>
-        </div>
-      </div>
-
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.82</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
+    <div className="p-2">
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        onButton={onButton}
+        disabled={(n) => (n === 'btnUpdate' ? !loaded : n === 'btnDelete' ? !loaded || !exists : false)}
+        render={{ dgvList: grid }}
+      >
+        {/* Web 版だけ：選んだ部屋と、新規か更新か */}
+        <PosLabel x={348} y={60} pt={11.25}>
+          <span className="fw-bold">{loaded ? `${heyacd} ${roomName}` : ''}</span>
+          <span className="ms-3" style={{ color: '#0078d7' }}>{loaded ? (exists ? '更新' : '新規') : ''}</span>
+        </PosLabel>
+      </DesignerForm>
       {/* 現行 Form1「Excel出力選択」 */}
       <Modal show={excelDlg} onHide={() => setExcelDlg(false)} centered backdrop="static" size="sm">
         <Modal.Header className="py-2">

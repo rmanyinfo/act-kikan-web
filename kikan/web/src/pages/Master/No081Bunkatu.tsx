@@ -11,10 +11,12 @@
 // Web版で変えたところ：一覧の「*」（新規の行）はない（部屋を選んで、設定がなければ新規になる）
 // 2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」
 import { useCallback, useEffect, useState } from 'react'
-import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import { PosLabel } from '../../components/Pos'
+import layout from '../../layouts/no081.json'
 
 const TITLE = '分割部屋マスタ メンテナンス'
 const API = '/master/no081'
@@ -44,7 +46,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No081Bunkatu({ user, sisecd: argSise, heyacd: argHeya, onClose }: Props) {
+export default function No081Bunkatu({ sisecd: argSise, heyacd: argHeya, onClose }: Props) {
   const fixed = argSise !== '' && argHeya !== ''
   const [sisetsu, setSisetsu] = useState<{ cd: string; nm: string }[]>([])
   const [sisecd, setSisecd] = useState(argSise)
@@ -138,159 +140,99 @@ export default function No081Bunkatu({ user, sisecd: argSise, heyacd: argHeya, o
 
   const ro = !loaded
 
-  return (
-    <div className="p-3" style={{ maxWidth: 1400, background: 'tan', minHeight: 700 }}>
-      <div className="d-flex align-items-start mb-3">
-        <h4 className="flex-grow-1 text-center mb-0" style={{ color: 'orangered', fontWeight: 'bold' }}>
-          {TITLE}
-        </h4>
-        <Button
-          className="me-2"
-          style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }}
-          onClick={() => {
-            if (!fixed) {
-              setSisecd('')
-              setRooms([])
-              setHeyacd('')
-              setLoaded(false)
-            }
+  // 配置・文字・色は現行 bnktHeyaMst.Designer.vb どおり（layouts/no081.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const roomItems = rooms.map((r) => ({ value: r.heyacd, label: `${r.heyacd} ${r.heyanm}` }))
+  const field = (c: DCtl): FieldBind | undefined => {
+    const m = /^cmbBuncd(\d\d)$/.exec(c.n)
+    if (m) {
+      const i = Number(m[1]) - 1
+      return { value: buncd[i], items: roomItems, disabled: ro, onChange: (x) => setBuncd(buncd.map((b, k) => (k === i ? x : b))) }
+    }
+    switch (c.n) {
+      case 'cmbSisecd':
+        return {
+          value: sisecd,
+          items: sisetsu.map((s) => ({ value: s.cd, label: `${s.cd} ${s.nm}` })),
+          disabled: fixed,
+          onChange: (x) => {
+            setSisecd(x)
+            setHeyacd('')
+            setLoaded(false)
             clearInput()
-          }}
-        >
-          クリア
-        </Button>
-        <Button style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={onClose}>
-          閉じる
-        </Button>
-      </div>
-
-      <div className="d-flex gap-4">
-        <div style={{ width: 360 }}>
-          <div className="d-flex align-items-center gap-2 mb-2">
-            <span>施設</span>
-            <select
-              className="win-input"
-              style={{ width: 240, height: 26 }}
-              value={sisecd}
-              disabled={fixed}
-              aria-label="施設"
-              onChange={(e) => {
-                setSisecd(e.target.value)
-                setHeyacd('')
-                setLoaded(false)
-                clearInput()
-                void loadRooms(e.target.value)
+            void loadRooms(x)
+          },
+        }
+      case 'txtBiko':
+        return { value: biko, onChange: setBiko, readOnly: ro, maxLength: 20 }
+      case 'dtpEntymd':
+        return { value: entymd, onChange: (x) => x && setEntymd(x), disabled: ro }
+      case 'dtpRewymd':
+        return { value: rewymd, onChange: (x) => x && setRewymd(x), disabled: ro }
+    }
+    return undefined
+  }
+  const onButton = (n: string) => {
+    if (n === 'btnClose') onClose()
+    else if (n === 'btnClear') {
+      if (!fixed) {
+        setSisecd('')
+        setRooms([])
+        setHeyacd('')
+        setLoaded(false)
+      }
+      clearInput()
+    } else if (n === 'btnUpdate')
+      setConfirm(
+        exists
+          ? { title: '更新', message: `${label} の部屋構成を更新しますか？`, run: () => send('PUT') }
+          : { title: '新規登録', message: `${label} の部屋構成を新規登録しますか？`, run: () => send('POST') },
+      )
+    else if (n === 'btnDelete') setConfirm({ title: '削除', message: `${label} の部屋構成を削除しますか？`, run: () => send('DELETE') })
+  }
+  const grid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            <th style={{ width: 80, cursor: 'default' }}>コード</th>
+            <th style={{ width: 240, cursor: 'default' }}>部屋名</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rooms.map((r) => (
+            <tr
+              key={r.heyacd}
+              className={r.heyacd === heyacd ? 'selected' : undefined}
+              onClick={() => {
+                if (fixed) return
+                setHeyacd(r.heyacd)
+                void loadBunkatu(sisecd, r.heyacd)
               }}
             >
-              <option value="" />
-              {sisetsu.map((s) => (
-                <option key={s.cd} value={s.cd}>
-                  {s.cd} {s.nm}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="kanri-grid" style={{ height: 560, background: '#fff' }}>
-            <table style={{ tableLayout: 'fixed' }}>
-              <thead>
-                <tr>
-                  <th style={{ width: 80, cursor: 'default' }}>コード</th>
-                  <th style={{ cursor: 'default' }}>部屋名</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rooms.map((r) => (
-                  <tr
-                    key={r.heyacd}
-                    className={r.heyacd === heyacd ? 'selected' : undefined}
-                    onClick={() => {
-                      if (fixed) return
-                      setHeyacd(r.heyacd)
-                      void loadBunkatu(sisecd, r.heyacd)
-                    }}
-                  >
-                    <td>{r.heyacd}</td>
-                    <td>{r.heyanm}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              <td>{r.heyacd}</td>
+              <td>{r.heyanm}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
 
-        <div className="flex-grow-1">
-          <div className="d-flex align-items-center gap-2 mb-2">
-            <span className="fw-bold">部屋構成</span>
-            <span className="ms-2">{heyacd !== '' ? `${heyacd} ${roomName}` : ''}</span>
-            <span className="ms-2" style={{ color: '#0078d7' }}>{loaded ? (exists ? '更新' : '新規') : ''}</span>
-          </div>
-          <div className="d-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px 16px' }}>
-            {[0, 10, 20].map((col) => (
-              <div key={col}>
-                {NOS.slice(col, col + 10).map((n, j) => (
-                  <div key={n} className="d-flex align-items-center gap-2 mb-1">
-                    <span style={{ width: 24 }}>{n}</span>
-                    <select
-                      className="win-input"
-                      style={{ width: 230, height: 24 }}
-                      value={buncd[col + j]}
-                      disabled={ro}
-                      onChange={(e) => setBuncd(buncd.map((b, k) => (k === col + j ? e.target.value : b)))}
-                    >
-                      <option value="" />
-                      {rooms.map((r) => (
-                        <option key={r.heyacd} value={r.heyacd}>
-                          {r.heyacd} {r.heyanm}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-          <div className="d-flex align-items-center gap-2 mt-3">
-            <span style={{ width: 80 }}>備考</span>
-            <input className="win-input" style={{ width: 300, height: 24 }} maxLength={20} value={biko} readOnly={ro} onChange={(e) => setBiko(e.target.value)} />
-          </div>
-          <div className="d-flex align-items-center gap-2 mt-2">
-            <span style={{ width: 80 }}>登録年月日</span>
-            <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={entymd} disabled={ro} onChange={(e) => e.target.value && setEntymd(e.target.value)} />
-            <span className="ms-4" style={{ width: 80 }}>最終更新日</span>
-            <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={rewymd} disabled={ro} onChange={(e) => e.target.value && setRewymd(e.target.value)} />
-          </div>
-          <div className="d-flex gap-2 mt-3">
-            <Button
-              variant="light"
-              className="border"
-              disabled={!loaded}
-              onClick={() =>
-                setConfirm(
-                  exists
-                    ? { title: '更新', message: `${label} の部屋構成を更新しますか？`, run: () => send('PUT') }
-                    : { title: '新規登録', message: `${label} の部屋構成を新規登録しますか？`, run: () => send('POST') },
-                )
-              }
-            >
-              登録/更新
-            </Button>
-            <Button
-              style={{ background: '#646464', color: '#fff', border: 'none' }}
-              disabled={!loaded || !exists}
-              onClick={() => setConfirm({ title: '削除', message: `${label} の部屋構成を削除しますか？`, run: () => send('DELETE') })}
-            >
-              削除
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.81</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
+  return (
+    <div className="p-2">
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        onButton={onButton}
+        disabled={(n) => (n === 'btnUpdate' ? !loaded : n === 'btnDelete' ? !loaded || !exists : false)}
+        render={{ dgvList: grid }}
+      >
+        {/* Web 版だけ：選んだ部屋と、新規か更新か（現行は一覧の選択とボタンの文字で分かる） */}
+        <PosLabel x={544} y={168} pt={11.25}>
+          {heyacd !== '' ? `${heyacd} ${roomName}` : ''}
+          <span className="ms-3" style={{ color: '#0078d7' }}>{loaded ? (exists ? '更新' : '新規') : ''}</span>
+        </PosLabel>
+      </DesignerForm>
       <ConfirmDialog
         title={confirm?.title ?? ''}
         message={confirm?.message ?? null}

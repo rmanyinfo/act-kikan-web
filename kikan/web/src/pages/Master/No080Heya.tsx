@@ -16,7 +16,10 @@ import { useEffect, useState } from 'react'
 import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { keyOf, type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import { Pos } from '../../components/Pos'
+import layout from '../../layouts/no080.json'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 
 const TITLE = '部屋マスタ メンテナンス'
@@ -92,7 +95,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No080Heya({ user, onNavigate, onClose }: Props) {
+export default function No080Heya({ onNavigate, onClose }: Props) {
   const [combos, setCombos] = useState<Combos | null>(null)
   const [sisecd, setSisecd] = useState('')
   const [rows, setRows] = useState<KanriRow[]>([])
@@ -204,219 +207,86 @@ export default function No080Heya({ user, onNavigate, onClose }: Props) {
   const set = (k: string, val: string) => setV({ ...v, [k]: val })
   const digits = (s: string) => s.replace(/[^0-9]/g, '')
 
-  const txt = (label: string, k: string, max: number, width: number, opts: { num?: boolean; readOnly?: boolean; suffix?: string } = {}) => (
-    <div className="d-flex align-items-center gap-2 mb-1">
-      <span style={{ width: 140 }}>{label}</span>
-      <input
-        className="win-input"
-        style={{ width, height: 24 }}
-        maxLength={max}
-        value={v[k]}
-        readOnly={ro || opts.readOnly}
-        onChange={(e) => set(k, opts.num ? digits(e.target.value) : e.target.value)}
-      />
-      {opts.suffix && <span>{opts.suffix}</span>}
-    </div>
-  )
-  const sel = (label: string, k: string, items: string[], width = 180) => (
-    <div className="d-flex align-items-center gap-2 mb-1">
-      <span style={{ width: 140 }}>{label}</span>
-      <select className="win-input" style={{ width, height: 24 }} value={v[k]} disabled={ro} onChange={(e) => set(k, e.target.value)}>
-        <option value="-1" />
-        {items.map((t, i) =>
-          t === '' ? null : (
-            <option key={i} value={i}>
-              {t}
-            </option>
-          ),
-        )}
-      </select>
-    </div>
-  )
-  const date = (label: string, k: string) => (
-    <div className="d-flex align-items-center gap-2 mb-1">
-      <span style={{ width: 140 }}>{label}</span>
-      <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={v[k]} disabled={ro} onChange={(e) => e.target.value && set(k, e.target.value)} />
-    </div>
-  )
-  const nameRow = (n: 1 | 2 | 3 | 4) => {
-    const k = n === 1 ? 'heyanm' : `heyanm${n}`
-    return (
-      <div className="d-flex align-items-center gap-2 mb-1">
-        <span style={{ width: 140 }}>部屋名 &lt;{n}&gt;</span>
-        <input className="win-input" style={{ width: 300, height: 24 }} maxLength={30} value={v[k]} readOnly={ro || (mode === 'new' && n > 1)} onChange={(e) => set(k, e.target.value)} />
-        <span className="ms-3">適用開始日</span>
-        <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={v[`hntekib${n}`]} disabled={ro} onChange={(e) => e.target.value && set(`hntekib${n}`, e.target.value)} />
-      </div>
-    )
+  // 配置・文字・色は現行 frmMain.Designer.vb どおり（layouts/no080.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const LIST: Record<string, string[]> = {
+    kaskbn: KASKBN, bunkbn: BUNKBN, okukbn: OKUKBN, saikbn: SAIKBN, teikbn: TEIKBN, syukbn: SYUKBN, syukb2: SYUKBN,
+    heyakbn: HEYAKBN, reikbn: REIKBN, gaikbn: GAIKBN, syucd: syuItems,
   }
+  const listOf = (k: string) => LIST[k] ?? (/^timkbn/.test(k) ? TIMKBN : /^mokucd/.test(k) ? mokuItems : /^keitai/.test(k) ? keitaiItems : [])
+  const NUM = /^(bunsu|reiryo\d|telno\d|mensek|ninzu\d)$/
+  const field = (c: DCtl): FieldBind | undefined => {
+    if (c.n === 'cmbSisecd') {
+      return {
+        value: sisecd,
+        items: (combos?.sisetsu ?? []).map((s) => ({ value: s.cd, label: `${s.cd} ${s.nm}` })),
+        onChange: (x) => {
+          setSisecd(x)
+          void load(x)
+        },
+      }
+    }
+    if (c.n === 'txtBheyacd') return { value: heyacd, onChange: setHeyacd, readOnly: mode !== 'new', maxLength: 4 }
+    // 時間帯区分 <1> の列名は timkbn（2〜4 は timkbn2〜4）
+    const k = c.n === 'cmbBtimkbn1' ? 'timkbn' : keyOf(c.n, v)
+    if (!k) return undefined
+    if (c.t === 'ComboBox') {
+      const items = [{ value: '-1', label: '' }, ...listOf(k).flatMap((t, i) => (t === '' ? [] : [{ value: String(i), label: t }]))]
+      return { value: v[k], onChange: (x) => set(k, x), items, noBlank: true, disabled: ro }
+    }
+    if (c.t === 'DateTimePicker') return { value: v[k], onChange: (x) => x && set(k, x), disabled: ro }
+    return {
+      value: v[k],
+      onChange: (x) => set(k, NUM.test(k) ? digits(x) : x),
+      readOnly: ro || (mode === 'new' && /^heyanm[234]$/.test(k)),
+    }
+  }
+  const onButton = (n: string) => {
+    if (n === 'btnClose') onClose()
+    else if (n === 'btnClear') {
+      setSisecd('')
+      setRows([])
+      clearInput()
+    } else if (n === 'btnAddNew') addNew()
+    else if (n === 'btnUpdate') setConfirm({ message: `${nameText()}　を更新します。\n\nよろしいですか？`, run: () => send('PUT') })
+    else if (n === 'btnDelete')
+      setConfirm({
+        message: `${nameText()}　を削除します。\n\n${Number(v.bunkbn) > 0 ? '※合わせて分割部屋設定も削除します。\n\n' : ''}よろしいですか？`,
+        run: () => send('DELETE'),
+      })
+    else if (n === 'btnBunHeya') onNavigate(`#/master/no081?sisecd=${encodeURIComponent(sisecd)}&heyacd=${encodeURIComponent(heyacd)}&from=no080`)
+  }
+  const disabled = (n: string) =>
+    n === 'btnAddNew' ? mode !== 'new' : n === 'btnUpdate' || n === 'btnDelete' ? mode !== 'edit' : n === 'btnBunHeya' ? mode !== 'edit' || Number(v.bunkbn) <= 0 : false
 
   return (
-    <div className="p-3" style={{ maxWidth: 1600, background: 'tan', minHeight: 861 }}>
-      <div className="d-flex align-items-start mb-3">
-        <h4 className="flex-grow-1 text-center mb-0" style={{ color: 'orangered', fontWeight: 'bold' }}>
-          {TITLE}
-        </h4>
-        <Button className="me-2" style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={() => { setSisecd(''); setRows([]); clearInput() }}>
-          クリア
-        </Button>
-        <Button style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={onClose}>
-          閉じる
-        </Button>
-      </div>
-
-      <div className="d-flex gap-3">
-        <div style={{ width: 420 }}>
-          <div className="d-flex align-items-center gap-2 mb-2">
-            <span>施設</span>
-            <select
-              className="win-input"
-              style={{ width: 240, height: 26 }}
-              value={sisecd}
-              onChange={(e) => {
-                setSisecd(e.target.value)
-                void load(e.target.value)
-              }}
-              aria-label="施設"
-            >
-              <option value="" />
-              {combos?.sisetsu.map((s) => (
-                <option key={s.cd} value={s.cd}>
-                  {s.cd} {s.nm}
-                </option>
-              ))}
-            </select>
-            <Button size="sm" variant="light" className="border ms-auto" disabled={sisecd === ''} onClick={newRow} title="現行の一覧の最後の行「*」">
-              ＊ 新規
-            </Button>
-          </div>
-          <KanriList
-            columns={COLUMNS}
-            rows={rows}
-            rowKey={(r) => str(r.heyacd)}
-            storageKey="No080Heya"
-            startEmpty={false}
-            hideToolbar
-            onOpen={select}
-            onMessage={(title, message) => setMessages([{ title: title || TITLE, message }])}
-            height={640}
-          />
-        </div>
-
-        <div className="flex-grow-1">
-          <fieldset className="border rounded px-3 pb-2 mb-2">
-            <legend className="float-none w-auto px-1 fs-6 mb-0">部屋基本情報</legend>
-            <div className="d-flex align-items-center gap-2 mb-1">
-              <span style={{ width: 140 }}>部屋コード</span>
-              <input className="win-input" style={{ width: 70, height: 24 }} maxLength={4} value={heyacd} readOnly={mode !== 'new'} onChange={(e) => setHeyacd(e.target.value)} />
-              <span className="ms-auto" />
-              <Button size="sm" variant="light" className="border" disabled={mode !== 'new'} onClick={addNew}>
-                新規登録
-              </Button>
-              <Button size="sm" variant="light" className="border" disabled={mode !== 'edit'} onClick={() => setConfirm({ message: `${nameText()}　を更新します。\n\nよろしいですか？`, run: () => send('PUT') })}>
-                更新
-              </Button>
-              <Button
-                size="sm"
-                style={{ background: '#646464', color: '#fff', border: 'none' }}
-                disabled={mode !== 'edit'}
-                onClick={() =>
-                  setConfirm({
-                    message: `${nameText()}　を削除します。\n\n${Number(v.bunkbn) > 0 ? '※合わせて分割部屋設定も削除します。\n\n' : ''}よろしいですか？`,
-                    run: () => send('DELETE'),
-                  })
-                }
-              >
-                削除
-              </Button>
-            </div>
-            {nameRow(1)}
-            {nameRow(2)}
-            {nameRow(3)}
-            {nameRow(4)}
-            <div className="d-flex flex-wrap gap-4">
-              <div>
-                {txt('規格', 'kikaku', 20, 200)}
-                {sel('貸出対象', 'kaskbn', KASKBN)}
-                <div className="d-flex align-items-center gap-2">
-                  {sel('部屋分割区分', 'bunkbn', BUNKBN)}
-                  <Button size="sm" variant="light" className="border mb-1" disabled={mode !== 'edit' || Number(v.bunkbn) <= 0} onClick={() => onNavigate(`#/master/no081?sisecd=${encodeURIComponent(sisecd)}&heyacd=${encodeURIComponent(heyacd)}&from=no080`)}>
-                    分割部屋設定
-                  </Button>
-                </div>
-                {txt('分割個数', 'bunsu', 3, 60, { num: true })}
-                {txt('階', 'kai', 2, 50)}
-                {sel('屋内外区分', 'okukbn', OKUKBN)}
-                {sel('催事規模区分', 'saikbn', SAIKBN)}
-                {sel('ｻﾎﾟｰﾄｻｰﾋﾞｽ提供区分', 'teikbn', TEIKBN)}
-                {sel('主室区分', 'syukbn', SYUKBN)}
-                {sel('所属主室コード', 'syucd', syuItems, 240)}
-                {sel('諸室部屋区分', 'heyakbn', HEYAKBN)}
-                {sel('主室区分2', 'syukb2', SYUKBN)}
-              </div>
-              <div>
-                {[1, 2, 3, 4].map((n) => (
-                  <div key={n} className="d-flex align-items-center gap-2">
-                    {sel(`時間帯区分 <${n}>`, n === 1 ? 'timkbn' : `timkbn${n}`, TIMKBN, 140)}
-                    {date('適用開始日', `btekib${n}`)}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </fieldset>
-
-          <div className="d-flex flex-wrap gap-3">
-            <fieldset className="border rounded px-3 pb-2">
-              <legend className="float-none w-auto px-1 fs-6 mb-0">冷暖房料金情報</legend>
-              {sel('冷暖房料金', 'reikbn', REIKBN, 100)}
-              {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="d-flex align-items-center gap-2">
-                  {txt(`冷暖房料 <${n}>`, `reiryo${n}`, 7, 90, { num: true, suffix: '円／時' })}
-                  {date('適用開始日', `tekib${n}`)}
-                </div>
-              ))}
-            </fieldset>
-
-            <fieldset className="border rounded px-3 pb-2">
-              <legend className="float-none w-auto px-1 fs-6 mb-0">付帯情報</legend>
-              <div className="d-flex gap-4">
-                <div>
-                  {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <div key={n}>{sel(n === 1 ? '使用目的コード' : '', `mokucd${n}`, mokuItems, 220)}</div>
-                  ))}
-                </div>
-                <div>
-                  {[1, 2, 3, 4].map((n) => (
-                    <div key={n} className="d-flex align-items-center gap-2">
-                      {sel(n === 1 ? '収容人数' : '', `keitai${n}`, keitaiItems, 160)}
-                      <input className="win-input mb-1" style={{ width: 70, height: 24 }} maxLength={5} value={v[`ninzu${n}`]} readOnly={ro} onChange={(e) => set(`ninzu${n}`, digits(e.target.value))} />
-                      <span>人</span>
-                    </div>
-                  ))}
-                  {sel('外線有無', 'gaikbn', GAIKBN, 80)}
-                  {txt('外線番号', 'telgai', 9, 110)}
-                  {txt('内線番号(1)', 'telno1', 4, 60, { num: true })}
-                  {txt('内線番号(2)', 'telno2', 4, 60, { num: true })}
-                  {txt('面積', 'mensek', 5, 70, { num: true, suffix: '㎡' })}
-                  {txt('備考', 'biko', 40, 320)}
-                </div>
-              </div>
-            </fieldset>
-
-            <div>
-              {date('登録年月日', 'entymd')}
-              {date('最終更新日', 'rewymd')}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.80</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
+    <div className="p-2">
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        onButton={onButton}
+        disabled={disabled}
+        render={{
+          dgvList: (
+            <KanriList
+              columns={COLUMNS}
+              rows={rows}
+              rowKey={(r) => str(r.heyacd)}
+              storageKey="No080Heya"
+              startEmpty={false}
+              hideToolbar
+              onOpen={select}
+              onMessage={(title, message) => setMessages([{ title: title || TITLE, message }])}
+            />
+          ),
+        }}
+      >
+        {/* 現行は一覧の最後の行「*」。Web 版はボタン（施設の右の空き） */}
+        <Pos x={23} y={10} w={80} h={24}>
+          <Button size="sm" variant="light" disabled={sisecd === ''} onClick={newRow} title="現行の一覧の最後の行「*」">
+            ＊ 新規
+          </Button>
+        </Pos>
+      </DesignerForm>
       <ConfirmDialog
         title={TITLE}
         message={confirm?.message ?? null}
