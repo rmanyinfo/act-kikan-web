@@ -101,3 +101,11 @@ npm run build
 ```
 
 API の疎通確認：http://127.0.0.1:8000/api/health
+
+## 社内サーバー用の道具（deploy\）との違い
+
+このフォルダの `1_APIを起動.bat`・`2_画面を起動.bat` は **開発用**（vite の開発サーバーと `php artisan serve`。ソースを直すとすぐ反映）。
+社内サーバー（NASB）では使いません。サーバーには、ふるやさんの PC の `deploy\リリース作成.bat` で作ったビルド済みの zip を置き、
+サーバーの `サーバー更新.bat`（`deploy\server\`）で入れ替えます。手順は `docs\サーバー配置手順.md`。
+
+メンバーの PC から NASB の共用 DB（架空データ版 act_kikan）に繋ぐときの .env の書き方も、`docs\サーバー配置手順.md` の「8.」にあります。

@@ -30,3 +30,5 @@ DbConnection.xml
 
 # サーバー環境調査の出力（PC名・IPなどが入る。2026-12-02）
 deploy/server_env/server_env_*.txt
+# 社内サーバーの道具の記録（2026-12-02）
+deploy/server/db_reload.log

@@ -1,0 +1,76 @@
+﻿# ============================================================
+#  社内サーバー（NASB）の初回セットアップの確認（読むだけ。何も変えない・何も入れない）
+#    初回確認.bat から呼ぶ。足りないものを一覧にする。値（パスワードなど）は出さない。
+#  2026-12-02 古屋さん依頼「社内サーバーに Web 版を載せて太田さんが見られるようにする」（NASB 向けに作り直し）
+# ============================================================
+$ErrorActionPreference = 'Continue'
+. "$PSScriptRoot\server.config.ps1"
+
+$ng = 0
+function Show([string]$label, [bool]$ok, [string]$value, [string]$hint = '') {
+    $mark = if ($ok) { 'OK    ' } else { '要確認' }
+    $color = if ($ok) { 'Gray' } else { 'Yellow' }
+    Write-Host ("  [{0}] {1,-24} {2}" -f $mark, $label, $value) -ForegroundColor $color
+    if (-not $ok -and $hint) { Write-Host "           → $hint" -ForegroundColor Yellow }
+    if (-not $ok) { $script:ng++ }
+}
+
+Write-Host ''
+Write-Host "=== 1. Web 版専用の PHP（$PHP） ===" -ForegroundColor Cyan
+if (Test-Path $PHP) {
+    $v = (& $PHP -r 'echo PHP_VERSION;')
+    Show 'PHP の版' ([version]($v -replace '[^0-9\.].*$', '') -ge [version]'8.2.0') $v '8.5 系を置く'
+    $mods = (& $PHP -m) | ForEach-Object { $_.Trim().ToLower() }
+    foreach ($m in @('pdo_pgsql', 'pgsql', 'mbstring', 'openssl', 'fileinfo', 'gd', 'intl', 'zip', 'curl', 'xml', 'dom', 'ctype')) {
+        Show "拡張 $m" ($mods -contains $m) $(if ($mods -contains $m) { '有効' } else { '無効' }) "$(Split-Path $PHP)\php.ini の ;extension=$m の ; を消す"
+    }
+    Show 'C:\php と別か' ((Split-Path $PHP) -ne 'C:\php') (Split-Path $PHP) '既存の Apache が使う C:\php とは別のフォルダにする'
+} else {
+    Show 'PHP' $false 'なし' "PHP 8.5 の ZIP を $(Split-Path $PHP) に展開する（docs\サーバー配置手順.md）"
+}
+
+Write-Host ''
+Write-Host '=== 2. フォルダと .env ===' -ForegroundColor Cyan
+Show 'incoming' (Test-Path $INCOMING) $INCOMING 'フォルダを作り、リリース zip を置く'
+Show 'shared' (Test-Path $SHARED) $SHARED 'フォルダを作る'
+if (Test-Path $ENV_FILE) {
+    # 値は出さない。決まった項目があるかと、サーバー向けの値かだけを見る
+    $lines = Get-Content $ENV_FILE
+    $get = { param($k) ($lines | Where-Object { $_ -match "^$k=" } | Select-Object -First 1) -replace "^$k=", '' }
+    Show 'APP_ENV' ((& $get 'APP_ENV') -eq 'production') (& $get 'APP_ENV') 'production にする'
+    Show 'APP_DEBUG' ((& $get 'APP_DEBUG') -eq 'false') (& $get 'APP_DEBUG') 'false にする'
+    Show 'APP_KEY' ((& $get 'APP_KEY') -match '^base64:') $(if ((& $get 'APP_KEY') -match '^base64:') { '設定あり' } else { 'なし' }) 'docs の「.env を作る」の key:generate'
+    Show 'DB_DATABASE' ((& $get 'DB_DATABASE') -ne '') (& $get 'DB_DATABASE') '共用 DB の名前（act_kikan）'
+    Show 'DB_PASSWORD' ((& $get 'DB_PASSWORD') -ne '') $(if ((& $get 'DB_PASSWORD') -ne '') { '設定あり（値は出しません）' } else { 'なし' }) 'DB の準備のあとで書く'
+    $w = (& $get 'KIKAN_ALLOW_WRITE')
+    Show 'KIKAN_ALLOW_WRITE' ($w -ne 'true') $(if ($w) { $w } else { '（行なし＝false）' }) '閲覧用なので false（確認事項 No.20）'
+} else {
+    Show '.env' $false 'なし' "docs\サーバー配置手順.md の「.env を作る」で $ENV_FILE を作る"
+}
+
+Write-Host ''
+Write-Host '=== 3. ポート・ファイアウォール・常駐 ===' -ForegroundColor Cyan
+$used = Get-NetTCPConnection -LocalPort $PORT -State Listen -ErrorAction SilentlyContinue
+$mine = $false
+if ($used) { $pp = (Get-Process -Id $used[0].OwningProcess -ErrorAction SilentlyContinue).Path; $mine = ($pp -and (Test-Path $PHP) -and ($pp -eq (Resolve-Path $PHP).Path)) }
+Show "ポート $PORT" ((-not $used) -or $mine) $(if (-not $used) { '空き' } elseif ($mine) { 'この Web 版が配信中' } else { "別のソフトが使用中（プロセス $($used[0].OwningProcess)）" }) 'server.config.ps1 の $PORT を変える'
+$fw = Get-NetFirewallPortFilter -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq "$PORT" } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' -and $_.Action -eq 'Allow' }
+Show "受信規則（$PORT）" ($null -ne $fw) $(if ($fw) { ($fw | Select-Object -First 1).DisplayName } else { 'なし' }) 'docs の「ファイアウォール」'
+$task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
+Show "タスク $TASK_NAME" ($null -ne $task) $(if ($task) { "$($task.State)" } else { 'なし' }) '常駐登録.bat（管理者で実行）'
+
+Write-Host ''
+Write-Host '=== 4. 配信している版 ===' -ForegroundColor Cyan
+$cur = $null
+if (Test-Path $CURRENT) { $cur = (Get-Item $CURRENT).Target; if ($cur -is [array]) { $cur = $cur[0] } }
+Show 'current' ($null -ne $cur) $(if ($cur) { Split-Path $cur -Leaf } else { 'なし' }) 'サーバー更新.bat を実行する'
+if ($cur -and (Test-Path $PHP)) {
+    Push-Location (Join-Path $CURRENT 'kikan\api')
+    if ($DB_READY) { & $PHP artisan kikan:server-check } else { & $PHP artisan kikan:server-check --no-db }
+    if ($LASTEXITCODE -ne 0) { $ng++ }
+    Pop-Location
+}
+
+Write-Host ''
+if ($ng -eq 0) { Write-Host 'すべて OK です。' -ForegroundColor Green }
+else { Write-Host "要確認が $ng 件あります。上の → の通りに直してから、もう一度実行してください。" -ForegroundColor Yellow }

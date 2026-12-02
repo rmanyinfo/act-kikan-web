@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 class KikanServerCheck extends Command
 {
-    protected $signature = 'kikan:server-check';
+    protected $signature = 'kikan:server-check {--no-db : DB への接続は確かめない（架空データ版の DB を置く前。2026-12-02）}';
 
     protected $description = '社内サーバーの設定（本番向けか・DB に繋がるか）を確かめる（読むだけ）';
 
@@ -38,7 +38,9 @@ class KikanServerCheck extends Command
         $write = (bool) config('kikan.allow_write');
         $show('KIKAN_ALLOW_WRITE', ! $write, $write ? 'true（書き込みできる）' : 'false（見るだけ）', '見るだけの運用なら false');
 
-        try {
+        if ($this->option('no-db')) {
+            $this->line('  [--] DB 接続                      確かめていません（--no-db）');
+        } else try {
             $r = DB::selectOne("select current_setting('server_version') as v, current_database() as d");
             $show('DB 接続', true, "PostgreSQL {$r->v} / {$r->d}");
             $c = DB::selectOne('select count(*) as c from m_code');
