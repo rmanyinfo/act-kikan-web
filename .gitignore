@@ -24,3 +24,6 @@ DbConnection.xml
 .env
 # Office temp
 ~$*
+
+# DLL比較などの作業用（2026-12-02）
+/作業/

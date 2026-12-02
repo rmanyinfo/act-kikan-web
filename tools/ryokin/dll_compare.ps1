@@ -22,15 +22,18 @@ $ErrorActionPreference = 'Stop'
 $conn = $env:KIKAN_PG_CONN
 if ([string]::IsNullOrEmpty($conn)) { Write-Host '環境変数 KIKAN_PG_CONN に接続文字列を入れてください。'; exit 1 }
 
-# 同じフォルダの DLL を読めるようにする
-$resolver = [System.ResolveEventHandler] {
-    param($sender, $e)
-    $name = (New-Object System.Reflection.AssemblyName($e.Name)).Name
-    $p = Join-Path $ActDir ($name + '.dll')
-    if (Test-Path $p) { return [System.Reflection.Assembly]::LoadFrom($p) }
-    return $null
+# 同じフォルダの DLL は LoadFrom で読むと自動で見つかる（AssemblyResolve を使うと再帰して止まるため使わない）
+[Environment]::CurrentDirectory = $ActDir
+# 先に接続できるか確かめる（現行の DLL は DB に接続できないと画面にエラーのダイアログを出して止まるため）
+[void][System.Reflection.Assembly]::LoadFrom((Join-Path $ActDir 'Npgsql.dll'))
+try {
+    $test = New-Object Npgsql.NpgsqlConnection($conn)
+    $test.Open()
+    $test.Close()
+} catch {
+    Write-Host 'データベースに接続できませんでした。サーバ・ポート・ユーザー・パスワード・データベースを確かめてください。'
+    exit 2
 }
-[System.AppDomain]::CurrentDomain.add_AssemblyResolve($resolver)
 $asm = [System.Reflection.Assembly]::LoadFrom((Join-Path $ActDir 'Act.Yoyaku.SubModule.dll'))
 $type = $asm.GetType('Act.Yoyaku.SubModule.ModuleSiyouryoCalc', $true)
 $main = $type.GetMethod('MAIN_SEC')
