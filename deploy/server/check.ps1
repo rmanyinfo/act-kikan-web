@@ -49,20 +49,26 @@ if (Test-Path $ENV_FILE) {
 }
 
 Write-Host ''
-Write-Host '=== 3. ポート・ファイアウォール・常駐 ===' -ForegroundColor Cyan
-$used = Get-NetTCPConnection -LocalPort $PORT -State Listen -ErrorAction SilentlyContinue
-$mine = $false
-if ($used) { $pp = (Get-Process -Id $used[0].OwningProcess -ErrorAction SilentlyContinue).Path; $mine = ($pp -and (Test-Path $PHP) -and ($pp -eq (Resolve-Path $PHP).Path)) }
-Show "ポート $PORT" ((-not $used) -or $mine) $(if (-not $used) { '空き' } elseif ($mine) { 'この Web 版が配信中' } else { "別のソフトが使用中（プロセス $($used[0].OwningProcess)）" }) 'server.config.ps1 の $PORT を変える'
-$fw = Get-NetFirewallPortFilter -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq "$PORT" } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' -and $_.Action -eq 'Allow' }
-Show "受信規則（$PORT）" ($null -ne $fw) $(if ($fw) { ($fw | Select-Object -First 1).DisplayName } else { 'なし' }) 'docs の「ファイアウォール」'
-$task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
-Show "タスク $TASK_NAME" ($null -ne $task) $(if ($task) { "$($task.State)" } else { 'なし' }) '常駐登録.bat（管理者で実行）'
-# 既存の Apache（既存のテスト用 Web 予約サイトなど）に Web 版の設定が入っていないこと（触らない決まり。2026-12-02 ふるやさん決定）
-if (Test-Path $HTTPD_CONF) {
-    $touched = (Get-Content $HTTPD_CONF) | Where-Object { $_ -match 'act-kikan' }
-    Show '既存の Apache に触っていない' (-not $touched) $(if ($touched) { 'httpd.conf に act-kikan の行がある' } else { 'OK（httpd.conf に Web 版の行なし）' }) 'Apache には触らない決まり。ふるやさんに相談'
+Write-Host '=== 3. Apache・PHP 8.5 の FastCGI・ポート・ファイアウォール ===' -ForegroundColor Cyan
+Show 'httpd.exe' (Test-Path $HTTPD) $HTTPD 'server.config.ps1 の $APACHE_ROOT を直す'
+foreach ($m in 'mod_proxy.so', 'mod_proxy_fcgi.so', 'mod_rewrite.so') {
+    $so = Join-Path $APACHE_ROOT "modules\$m"
+    Show $m (Test-Path $so) $so 'Apache 2.4 に標準で入っているもの。無ければ版を確かめる'
 }
+Show 'php-cgi.exe（PHP 8.5）' (Test-Path $PHP_CGI) $PHP_CGI 'PHP 8.5 の NTS の ZIP を展開する'
+$task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
+Show "タスク $TASK_NAME（FastCGI）" ($null -ne $task) $(if ($task) { "$($task.State)" } else { 'なし' }) '常駐登録.bat（管理者で実行）'
+$fc = Get-NetTCPConnection -LocalPort $FCGI_PORT -State Listen -ErrorAction SilentlyContinue
+$fcp = if ($fc) { (Get-Process -Id $fc[0].OwningProcess -ErrorAction SilentlyContinue).Path } else { '' }
+Show "FastCGI 127.0.0.1:$FCGI_PORT" ($fc -and (Test-Path $PHP_CGI) -and $fcp -eq (Resolve-Path $PHP_CGI).Path) $(if (-not $fc) { '動いていない' } else { $fcp }) '常駐登録.bat（管理者で実行）'
+Show 'Web 版の設定ファイル' (Test-Path $ACT_CONF) $ACT_CONF 'Apache設定.bat（管理者で実行）'
+$inc = (Test-Path $HTTPD_CONF) -and ((Get-Content $HTTPD_CONF) | Where-Object { $_.Trim() -eq $ACT_INCLUDE })
+Show 'httpd.conf の Include' ([bool]$inc) $(if ($inc) { 'あり' } else { 'なし' }) 'Apache設定.bat（管理者で実行）'
+$used = Get-NetTCPConnection -LocalPort $PORT -State Listen -ErrorAction SilentlyContinue
+$pn = if ($used) { (Get-Process -Id $used[0].OwningProcess -ErrorAction SilentlyContinue).ProcessName } else { '' }
+Show "ポート $PORT" ($pn -eq 'httpd') $(if (-not $used) { '開いていない' } elseif ($pn -eq 'httpd') { 'Apache が待ち受け中' } else { "別のソフトが使用中（$pn）" }) 'Apache設定.bat のあと Apache を再起動する'
+$fw = Get-NetFirewallPortFilter -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq "$PORT" } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' -and $_.Action -eq 'Allow' }
+Show "受信規則（$PORT）" ($null -ne $fw) $(if ($fw) { ($fw | Select-Object -First 1).DisplayName } else { 'なし' }) 'docs の 4章（ファイアウォール）'
 Write-Host ''
 Write-Host '=== 4. 配信している版 ===' -ForegroundColor Cyan
 $cur = $null

@@ -1,8 +1,10 @@
 ﻿# ============================================================
-#  Web 版の配信をタスクスケジューラに登録する（サーバーを再起動しても自動で動くように）
+#  PHP 8.5 の FastCGI（php-cgi.exe -b 127.0.0.1:$FCGI_PORT）をタスクスケジューラに登録して常駐させる
 #    常駐登録.bat から呼ぶ。管理者で実行する。既にあるときは聞いてから登録し直す。
-#    パスワードはこの画面で入力するだけで、ファイルには書かない。
-#  2026-12-02 古屋さん依頼「社内サーバーに Web 版を載せて太田さんが見られるようにする」
+#    Apache（既存）は、Web 版の VirtualHost の .php をこの FastCGI に渡す（mod_proxy_fcgi）。
+#    SYSTEM で動かす（既存の Apache のサービスと同じ LocalSystem。パスワードの入力は要らない）。
+#    PHP_FCGI_MAX_REQUESTS=0：既定（500 回）で php-cgi が終わってしまうのを止める。
+#  2026-12-02 ふるやさん決定「Apache に載せる形で」
 # ============================================================
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\server.config.ps1"
@@ -10,10 +12,12 @@ $ErrorActionPreference = 'Stop'
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) { Fail '管理者として実行してください（常駐登録.bat を右クリック →「管理者として実行」）' }
-if (-not (Test-Path $PHP)) { Fail "PHP が見つかりません：$PHP" }
-
-$public = Join-Path $CURRENT 'kikan\api\public'
-$router = Join-Path $CURRENT 'kikan\api\vendor\laravel\framework\src\Illuminate\Foundation\resources\server.php'
+if (-not (Test-Path $PHP_CGI)) { Fail "PHP 8.5 の php-cgi.exe が見つかりません：$PHP_CGI" }
+$used = Get-NetTCPConnection -LocalPort $FCGI_PORT -State Listen -ErrorAction SilentlyContinue
+if ($used) {
+    $pp = (Get-Process -Id $used[0].OwningProcess -ErrorAction SilentlyContinue).Path
+    if ($pp -ne (Resolve-Path $PHP_CGI).Path) { Fail "ポート $FCGI_PORT は別のソフトが使っています（$pp）。server.config.ps1 の `$FCGI_PORT を変えてください" }
+}
 
 if (Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue) {
     $ans = Read-Host "タスク $TASK_NAME は登録済みです。登録し直しますか？（y で実行）"
@@ -22,18 +26,17 @@ if (Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue) {
     Unregister-ScheduledTask -TaskName $TASK_NAME -Confirm:$false
 }
 
-Write-Host '配信を動かすユーザーを入力してください（例：NASB\actweb。管理者でないユーザーがおすすめ）'
-$cred = Get-Credential -Message "タスク $TASK_NAME を動かすユーザー"
-# php.exe を直接動かす（止めるときにタスクの停止で確実に止まるように）
-$act = New-ScheduledTaskAction -Execute $PHP -Argument "-S 0.0.0.0:$PORT `"$router`"" -WorkingDirectory $public
+$arg = "/c set PHP_FCGI_MAX_REQUESTS=0&& `"$PHP_CGI`" -b 127.0.0.1:$FCGI_PORT"
+$act = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument $arg -WorkingDirectory (Split-Path $PHP_CGI)
 $trg = New-ScheduledTaskTrigger -AtStartup
-$set = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-Register-ScheduledTask -TaskName $TASK_NAME -Action $act -Trigger $trg -Settings $set -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Limited | Out-Null
-Write-Log "register task $TASK_NAME as $($cred.UserName)"
+$set = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+$pri = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Limited
+Register-ScheduledTask -TaskName $TASK_NAME -Action $act -Trigger $trg -Settings $set -Principal $pri | Out-Null
+Write-Log "register task $TASK_NAME (php-cgi FastCGI 127.0.0.1:$FCGI_PORT)"
 Start-ScheduledTask -TaskName $TASK_NAME
 Start-Sleep -Seconds 3
-if (Get-NetTCPConnection -LocalPort $PORT -State Listen -ErrorAction SilentlyContinue) {
-    Write-Host "登録して起動しました。http://（このサーバーの IP）:$PORT/" -ForegroundColor Green
+if (Get-NetTCPConnection -LocalPort $FCGI_PORT -State Listen -ErrorAction SilentlyContinue) {
+    Write-Host "登録して起動しました（PHP 8.5 FastCGI 127.0.0.1:$FCGI_PORT）。" -ForegroundColor Green
 } else {
-    Write-Host "登録しましたが、ポート $PORT が開いていません。タスクスケジューラの $TASK_NAME の履歴と、ユーザーが $BASE を読めるかを確かめてください。" -ForegroundColor Yellow
+    Write-Host "登録しましたが、ポート $FCGI_PORT が開いていません。タスクスケジューラの $TASK_NAME の履歴を確かめてください。" -ForegroundColor Yellow
 }

@@ -1,36 +1,47 @@
 ﻿# ============================================================
-#  社内サーバー（NASB）用の設定。サーバーの E:\act-kikan\ に置き、他の ps1 から読み込む。
+#  社内サーバー（NASB。テストサーバー）用の設定。サーバーの E:\act-kikan\ に置き、他の ps1 から読み込む。
 #  サーバーに合わせて、ここだけ書き換える。パスワードは書かない（DB のパスワードは shared\.env にだけ書く）。
 #  サーバー更新.bat はこのファイルを上書きしない（最初の1回だけ写す）。
 #
 #  2026-12-02 古屋さん依頼「社内サーバーに Web 版を載せて太田さんが見られるようにする」
-#    NASB の調査結果に合わせて作り直し：Node・Composer・Git はサーバーに入れない。
-#    ふるやさんの PC で作ったリリース zip（ビルド済みの画面と vendor 入り）を置いて更新する。
-#    既存の Apache（既存のテスト用 Web 予約サイトなど）・C:\php・C:\php8.4.28・C:\php8.5.13・htdocs には一切触らない。
-#    E:\act-kikan\php に Web 版専用の PHP 8.5 を置き、組み込みサーバーで 8081 番に常駐させる（2026-12-02 ふるやさん決定）。
+#    Node・Composer・Git はサーバーに入れない。ふるやさんの PC で作ったリリース zip（ビルド済み・vendor 入り）を置いて更新する。
+#  2026-12-02 ふるやさん決定「Apache に載せる形で」（PHP は A案）：
+#    既存の Apache（C:\Apache24）に Listen 8081 と VirtualHost を足す（conf\extra\httpd-act-kikan.conf と Include 1行）。
+#    既存のサイト・VirtualHost・mod_php（C:\php）・C:\php8.4.28・C:\php8.5.13・htdocs には触らない。
+#    Web 版の PHP 8.5 は E:\act-kikan\php に別に置き、php-cgi.exe を FastCGI（127.0.0.1:$FCGI_PORT）で常駐させ、
+#    Apache から mod_proxy_fcgi で渡す。
 # ============================================================
 
 # この Web 版の置き場所（このファイルがあるフォルダ。ふつうは E:\act-kikan）
 $BASE = $PSScriptRoot
 
-# Web 版専用の PHP 8.5（既存の C:\php・C:\php8.4.28・C:\php8.5.13 とは別。NTS の ZIP を展開して置く）
+# Web 版専用の PHP 8.5（NTS の ZIP を展開して置く。既存の C:\php・C:\php8.4.28・C:\php8.5.13 とは別）
 $PHP = Join-Path $BASE 'php\php.exe'
 
-# 配信のポート（既存の Apache に Listen を足す。80・443 は既存のサイトが使っている）
+# Web 版のポート（既存の Apache に Listen を足す。80・443 は既存のサイトが使っている）
 $PORT = 8081
 
-# 配信の方式：'builtin'（PHP の組み込みサーバーを 8081 で常駐。今の方式）。
-#   2026-12-02 ふるやさん決定：NASB の Apache は既存のテスト用 Web 予約サイトなどを配信しているので触らない。'apache' の方式は使わない（道具は deploy\unused）
-$SERVE_MODE = 'builtin'
+# PHP 8.5（php-cgi.exe）が FastCGI で待つポート（このサーバーの中だけ。127.0.0.1）
+$FCGI_PORT = 9085
 
-# 既存の Apache（'builtin' の方式では使わない。初回確認で触っていないことを見るためだけに使う）
+# 既存の Apache
 $APACHE_ROOT = 'C:\Apache24'
 $APACHE_SERVICE = 'Apache2.4'
 
 # Web 版を開いてよい社内 LAN の範囲（Apache の Require ip とファイアウォールに使う）
 $LAN = '192.168.11.0/24'
 
-# 常駐させるタスクの名前（常駐登録.bat で登録する名前）
+# Apache の再起動の前後で応答を比べる既存のサイト（apache_env の VirtualHost から。名前のサイトは 127.0.0.1 に Host を付けて聞く）
+$CHECK_SITES = @(
+    'http://yoyaku.actcity-reserve.jp/', 'https://yoyaku.actcity-reserve.jp/',
+    'http://responsive.actcity-reserve.jp/', 'https://responsive.actcity-reserve.jp/',
+    'http://192.168.0.204/'
+)
+
+# 配信の方式：'apache'（既存の Apache ＋ PHP 8.5 の FastCGI 常駐）。'builtin'（組み込みサーバー）は使わない
+$SERVE_MODE = 'apache'
+
+# PHP 8.5 の FastCGI を常駐させるタスクの名前（常駐登録.bat で登録する）
 $TASK_NAME = 'ActKikanWeb'
 
 # DB の準備ができたか。架空データ版の DB を置くまでは $false（DB への接続の確認を飛ばす）

@@ -44,37 +44,47 @@ function Set-CurrentRelease([string]$dir) {
     if (-not (Test-Path (Join-Path $CURRENT 'kikan\api\artisan'))) { Fail "切り替えに失敗しました：$CURRENT → $dir" }
 }
 
-# この Web 版の PHP（$PHP）で動いているものだけを止める。既存の Apache が使う C:\php のものは止めない
+# この Web 版の PHP（$PHP・$PHP_CGI）で動いているものだけを止める。既存の Apache が使う C:\php のものは止めない
 function Stop-Serve {
     $task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
     if ($task) { Stop-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue }
-    $full = (Resolve-Path $PHP).Path
-    Get-Process php -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $full } | ForEach-Object {
-        Write-Host "  止めます：php（プロセス $($_.Id)）"
+    $paths = @($PHP, $PHP_CGI) | Where-Object { Test-Path $_ } | ForEach-Object { (Resolve-Path $_).Path }
+    Get-Process php, php-cgi -ErrorAction SilentlyContinue | Where-Object { $paths -contains $_.Path } | ForEach-Object {
+        Write-Host "  止めます：$($_.ProcessName)（プロセス $($_.Id)）"
         Stop-Process -Id $_.Id -Force
     }
 }
 
+# 配信の再起動：PHP 8.5 の FastCGI（タスク）だけを起動し直す。Apache は再起動しない（既存のサイトを止めないため）
 function Restart-Serve {
-    if ($SERVE_MODE -eq 'apache') {
-        # Apache の方式：Apache は再起動しない（既存のサイトを止めないため）。Web 版の PHP（php-cgi.exe）だけを止めると、
-        # 次の要求で mod_fcgid が新しい版で起動し直す。既存のサイトの PHP（C:\php8.4.28）は止めない
-        $full = (Resolve-Path $PHP_CGI -ErrorAction SilentlyContinue).Path
-        $n = 0
-        Get-Process php-cgi -ErrorAction SilentlyContinue | Where-Object { $full -and $_.Path -eq $full } | ForEach-Object { Stop-Process -Id $_.Id -Force; $n++ }
-        Write-Host "Web 版の PHP（php-cgi.exe）を $n 個止めました。次に開いたときに新しい版で動きます（Apache は再起動していません）"
-        return
-    }
     $task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
     if (-not $task) {
-        Write-Host "タスク $TASK_NAME が登録されていません。常駐登録.bat で登録するか、サーバー起動.bat を開き直してください。" -ForegroundColor Yellow
+        Write-Host "タスク $TASK_NAME が登録されていません。常駐登録.bat（管理者で実行）で登録してください。" -ForegroundColor Yellow
         return
     }
     Stop-Serve
     Start-Sleep -Seconds 2
     Start-ScheduledTask -TaskName $TASK_NAME
     Start-Sleep -Seconds 3
-    $ok = Get-NetTCPConnection -LocalPort $PORT -State Listen -ErrorAction SilentlyContinue
-    if ($ok) { Write-Host "タスク $TASK_NAME を再起動しました（ポート $PORT で待ち受け中）" }
-    else { Write-Host "タスク $TASK_NAME を起動しましたが、ポート $PORT がまだ開いていません。タスクスケジューラの履歴を確かめてください。" -ForegroundColor Yellow }
+    $p = if ($SERVE_MODE -eq 'apache') { $FCGI_PORT } else { $PORT }
+    if (Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue) { Write-Host "タスク $TASK_NAME を起動し直しました（ポート $p で待ち受け中。Apache は再起動していません）" }
+    else { Write-Host "タスク $TASK_NAME を起動しましたが、ポート $p がまだ開いていません。タスクスケジューラの履歴を確かめてください。" -ForegroundColor Yellow }
+}
+
+# 既存のサイトの応答（Apache の再起動の前後で比べる）。名前のサイトは 127.0.0.1 に Host を付けて聞く。証明書は見ない（応答だけ確かめる）
+function Get-SiteStatus([string[]]$urls) {
+    [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11 -bor [Net.SecurityProtocolType]::Tls
+    $out = [ordered]@{}
+    foreach ($u in $urls) {
+        $uri = [Uri]$u
+        $ip = if ($uri.HostNameType -eq 'IPv4') { $uri.Host } else { '127.0.0.1' }
+        $req = [Net.HttpWebRequest]::Create("$($uri.Scheme)://${ip}:$($uri.Port)$($uri.PathAndQuery)")
+        $req.Host = $uri.Host
+        $req.Timeout = 10000
+        $req.AllowAutoRedirect = $false
+        try { $r = $req.GetResponse(); $out[$u] = [string][int]$r.StatusCode; $r.Close() }
+        catch [Net.WebException] { $out[$u] = if ($_.Exception.Response) { [string][int]$_.Exception.Response.StatusCode } else { "エラー：$($_.Exception.Status)" } }
+    }
+    return $out
 }
