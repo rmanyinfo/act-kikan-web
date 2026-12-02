@@ -76,5 +76,5 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
 Write-Host ''
 Write-Host "できました：$zip（$mb MB）" -ForegroundColor Green
-Write-Host "この zip をサーバー（NASB）の E:\act-kikan\incoming に写して、サーバーで サーバー更新.bat を実行してください。"
+Write-Host "この zip をサーバー（NASB）の C:\act-kikan\incoming に写して、サーバーで サーバー更新.bat を実行してください。"
 Write-Host "（一時フォルダ $work はそのまま残しています）"

@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#  社内サーバー（NASB。テストサーバー）用の設定。サーバーの E:\act-kikan\ に置き、他の ps1 から読み込む。
+#  社内サーバー（NASB。テストサーバー）用の設定。サーバーの C:\act-kikan\ に置き、他の ps1 から読み込む。
 #  サーバーに合わせて、ここだけ書き換える。パスワードは書かない（DB のパスワードは shared\.env にだけ書く）。
 #  サーバー更新.bat はこのファイルを上書きしない（最初の1回だけ写す）。
 #
@@ -8,11 +8,11 @@
 #  2026-12-02 ふるやさん決定「Apache に載せる形で」（PHP は A案）：
 #    既存の Apache（C:\Apache24）に Listen 8081 と VirtualHost を足す（conf\extra\httpd-act-kikan.conf と Include 1行）。
 #    既存のサイト・VirtualHost・mod_php（C:\php）・C:\php8.4.28・C:\php8.5.13・htdocs には触らない。
-#    Web 版の PHP 8.5 は E:\act-kikan\php に別に置き、php-cgi.exe を FastCGI（127.0.0.1:$FCGI_PORT）で常駐させ、
+#    Web 版の PHP 8.5 は C:\act-kikan\php に別に置き、php-cgi.exe を FastCGI（127.0.0.1:$FCGI_PORT）で常駐させ、
 #    Apache から mod_proxy_fcgi で渡す。
 # ============================================================
 
-# この Web 版の置き場所（このファイルがあるフォルダ。ふつうは E:\act-kikan）
+# この Web 版の置き場所（このファイルがあるフォルダ。ふつうは C:\act-kikan）
 $BASE = $PSScriptRoot
 
 # Web 版専用の PHP 8.5（NTS の ZIP を展開して置く。既存の C:\php・C:\php8.4.28・C:\php8.5.13 とは別）
