@@ -29,7 +29,7 @@ $APACHE_ROOT = 'C:\Apache24'
 $APACHE_SERVICE = 'Apache2.4'
 
 # Web 版を開いてよい社内 LAN の範囲（Apache の Require ip とファイアウォールに使う）
-$LAN = '192.168.11.0/24'
+$LAN = '192.168.12.0/24'   # 2026-12-02 NASB は NIC2 192.168.12.31（仮。メンバーの PC の範囲で確かめる）
 
 # Apache の再起動の前後で応答を比べる既存のサイト（apache_env の VirtualHost から。名前のサイトは 127.0.0.1 に Host を付けて聞く）
 $CHECK_SITES = @(
