@@ -9,10 +9,12 @@
 //   ・「クリア」：事故コード・登録日（今日）・違反内容を戻す
 // 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」
 import { useEffect, useState } from 'react'
-import { Button, Modal } from 'react-bootstrap'
 import type { Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import WinDialog from '../../components/WinDialog'
+import layout from '../../layouts/no014ihan.json'
 import { todayNum, type Code, type Ihan } from './No014Types'
 
 const TITLE = '違反データ入力'
@@ -74,66 +76,35 @@ export default function No014IhanDialog({ show, mode, row, jiko, loginName, onCl
     onClose({ jikocd, entymd, biko, entname, updname })
   }
 
+  // 配置・文字・色は現行 FormKokyakuTourokuIhan.Designer.vb どおり（layouts/no014ihan.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const field = (c: DCtl): FieldBind | undefined => {
+    switch (c.n) {
+      case 'cmbJikocd':
+        return { value: jikocd, onChange: changeJiko, items: jiko.map((j) => ({ value: j.cd, label: `${j.cd} : ${j.nihong ?? ''}` })) }
+      case 'dtpEntymd':
+        return { value: toInput(entymd), onChange: (v) => setEntymd(fromInput(v)) }
+      case 'txtBiko':
+        return { value: biko, onChange: setBiko, maxLength: 140 }
+      case 'txtEntname':
+        return { value: entname }
+      case 'txtUpdname':
+        return { value: updname }
+    }
+    return undefined
+  }
+  const onButton = (n: string) => {
+    if (n === 'btnUpd') ok()
+    else if (n === 'btnClr') {
+      setJikocd('')
+      setEntymd(todayNum())
+      setBiko('')
+    } else if (n === 'btnDel') setConfirmDel(true)
+    else if (n === 'btnClose') onClose(null)
+  }
+
   return (
-    <Modal show={show} onHide={() => onClose(null)} centered backdrop="static" size="lg">
-      <Modal.Header className="py-2">
-        <Modal.Title as="h6" className="mb-0">
-          {TITLE}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
-        <div className="d-flex align-items-center mb-2">
-          <span className="no014-label">事故コード ：</span>
-          <select className="win-input" style={{ width: 260, height: 24 }} value={jikocd} onChange={(e) => changeJiko(e.target.value)} autoFocus>
-            <option value="" />
-            {jiko.map((j) => (
-              <option key={j.cd} value={j.cd}>
-                {j.cd} : {j.nihong ?? ''}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="d-flex align-items-center mb-2">
-          <span className="no014-label">登録日 ：</span>
-          <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={toInput(entymd)} onChange={(e) => setEntymd(fromInput(e.target.value))} />
-        </div>
-        <div className="d-flex align-items-start mb-2">
-          <span className="no014-label">違反内容 ：</span>
-          <textarea className="win-input" style={{ width: 520, height: 90 }} maxLength={140} value={biko} onChange={(e) => setBiko(e.target.value)} />
-        </div>
-        <div className="d-flex align-items-center gap-4">
-          <span>
-            登録担当者：<span className="win-input no014-value d-inline-block" style={{ width: 160 }}>{entname}</span>
-          </span>
-          <span>
-            編集担当者：<span className="win-input no014-value d-inline-block" style={{ width: 160 }}>{updname}</span>
-          </span>
-        </div>
-      </Modal.Body>
-      <Modal.Footer className="py-1">
-        <Button size="sm" variant="light" className="border" onClick={ok}>
-          登録/更新
-        </Button>
-        <Button
-          size="sm"
-          variant="light"
-          className="border"
-          onClick={() => {
-            setJikocd('')
-            setEntymd(todayNum())
-            setBiko('')
-          }}
-        >
-          クリア
-        </Button>
-        <Button size="sm" variant="light" className="border" disabled={mode === 'add'} onClick={() => setConfirmDel(true)}>
-          削除
-        </Button>
-        <Button size="sm" variant="light" className="border" onClick={() => onClose(null)}>
-          閉じる
-        </Button>
-      </Modal.Footer>
-      <MessageDialog messages={messages} onClose={setMessages} />
+    <WinDialog show={show} layout={layout as DLayout} title={TITLE} onHide={() => onClose(null)}>
+      <DesignerForm layout={layout as DLayout} field={field} onButton={onButton} disabled={(n) => n === 'btnDel' && mode === 'add'} />      <MessageDialog messages={messages} onClose={setMessages} />
       <ConfirmDialog
         title="警告"
         message={confirmDel ? '削除しますか。' : null}
@@ -143,6 +114,6 @@ export default function No014IhanDialog({ show, mode, row, jiko, loginName, onCl
           if (yes) onClose('delete')
         }}
       />
-    </Modal>
+    </WinDialog>
   )
 }

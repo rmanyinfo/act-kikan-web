@@ -13,9 +13,10 @@
 //   ・一覧は共通の KanriList（簡易絞込・並替が付く）
 // 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」
 import { useEffect, useRef, useState } from 'react'
-import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import layout from '../../layouts/no015.json'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 import { useEnterNext } from '../Common/useEnterNext'
 
@@ -84,7 +85,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No015KokyakuSyokai({ user, onNavigate, onClose }: Props) {
+export default function No015KokyakuSyokai({ onNavigate, onClose }: Props) {
   const [ryuList, setRyuList] = useState<RyuRow[]>([])
   const [tantoList, setTantoList] = useState<TantoRow[]>([])
   const [kokcd, setKokcd] = useState('')
@@ -185,129 +186,92 @@ export default function No015KokyakuSyokai({ user, onNavigate, onClose }: Props)
 
   const count = rows.length.toLocaleString('ja-JP')
 
+  // 配置・文字・色は現行 FormKokyakuSyokai.Designer.vb どおり（layouts/no015.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const field = (c: DCtl): FieldBind | undefined => {
+    switch (c.n) {
+      case 'txtKokcd':
+        return { value: kokcd, onChange: setKokcd, inputMode: 'numeric', inputRef: kokcdRef }
+      case 'txtKokpst':
+        return { value: kokpst, onChange: setKokpst, disabled: lock }
+      case 'txtKokkj':
+        return { value: kokkj, onChange: setKokkj, disabled: lock, maxLength: 60 }
+      case 'cmbRyucd':
+        return {
+          value: ryu,
+          onChange: setRyu,
+          disabled: lock,
+          noBlank: true,
+          items: [{ value: '', label: '00 : 全て' }, ...ryuList.map((r) => ({ value: r.留意区分, label: `${r.留意区分} : ${r.留意内容}` }))],
+        }
+      case 'cmbTanto':
+        return {
+          value: tanto,
+          onChange: setTanto,
+          disabled: lock,
+          noBlank: true,
+          items: [{ value: '', label: '00000 : 全て' }, ...tantoList.map((x) => ({ value: x.担当者コード, label: `${x.担当者コード} : ${x.担当者名}` }))],
+        }
+      case 'chkJiko':
+        return { checked: jiko, onCheck: setJiko, disabled: lock }
+      case 'RadioButton1':
+        return { checked: mode === 'dai', onCheck: () => setMode('dai') }
+      case 'RadioButton2':
+        return { checked: mode === 'ren', onCheck: () => setMode('ren') }
+      case 'txtDaikj':
+        return { value: name, onChange: setName, maxLength: 20 }
+      case 'txtTelFaxKei':
+        return { value: tel, onChange: setTel, inputMode: 'numeric' }
+    }
+    return undefined
+  }
+  const onButton = (n: string) => {
+    switch (n) {
+      case 'btnClose':
+        return onClose()
+      case 'btnClear':
+        return clear()
+      case 'btnSearch':
+        return void search()
+      case 'btnMoveShisetsuYoyaku':
+        return notYet('施設予約', 8)
+      case 'btnMoveMitumoriTouroku':
+        return notYet('見積のみ登録', 16)
+      case 'btnMoveKokyakuTouroku':
+        return toTouroku()
+      case 'btnMoveCancelMTouroku':
+        return notYet('キャンセル待ち登録', 19)
+      // 現行の btnBunkatuSTouroku_Click は中身がなく、押しても何も起きない
+    }
+  }
+  const MOVE = ['btnMoveShisetsuYoyaku', 'btnMoveMitumoriTouroku', 'btnMoveKokyakuTouroku', 'btnMoveCancelMTouroku', 'btnBunkatuSTouroku']
+
   return (
-    <div className="p-3" ref={formRef} style={{ maxWidth: 1600 }}>
-      <div className="d-flex align-items-start mb-2">
-        <h4 className="flex-grow-1 mb-0">{TITLE}</h4>
-        <Button variant="light" className="border" style={{ width: 88, height: 40 }} onClick={onClose}>
-          閉じる
-        </Button>
-      </div>
-
-      <fieldset className="border rounded px-3 pb-2 mb-2">
-        <legend className="float-none w-auto px-1 fs-6 mb-0">検索条件設定</legend>
-        <div className="d-flex flex-wrap align-items-center gap-3">
-          <label>
-            顧客CD：
-            <input ref={kokcdRef} className="win-input ms-1" style={{ width: 110, height: 24 }} value={kokcd} onChange={(e) => setKokcd(e.target.value)} inputMode="numeric" />
-          </label>
-          <label>
-            郵便番号 ：
-            <input className="win-input ms-1" style={{ width: 100, height: 24 }} value={kokpst} disabled={lock} onChange={(e) => setKokpst(e.target.value)} />
-          </label>
-          <label>
-            顧客名 ：
-            <input className="win-input ms-1" style={{ width: 260, height: 24 }} maxLength={60} value={kokkj} disabled={lock} onChange={(e) => setKokkj(e.target.value)} />
-          </label>
-          <label>
-            留意区分 ：
-            <select className="win-input ms-1" style={{ height: 24 }} value={ryu} disabled={lock} onChange={(e) => setRyu(e.target.value)}>
-              <option value="">00 : 全て</option>
-              {ryuList.map((r) => (
-                <option key={r.留意区分} value={r.留意区分}>
-                  {r.留意区分} : {r.留意内容}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            担当者 ：
-            <select className="win-input ms-1" style={{ height: 24 }} value={tanto} disabled={lock} onChange={(e) => setTanto(e.target.value)}>
-              <option value="">00000 : 全て</option>
-              {tantoList.map((t) => (
-                <option key={t.担当者コード} value={t.担当者コード}>
-                  {t.担当者コード} : {t.担当者名}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="win-radio">
-            <input type="checkbox" checked={jiko} disabled={lock} onChange={(e) => setJiko(e.target.checked)} />
-            事故暦あり
-          </label>
-        </div>
-        <div className="d-flex flex-wrap align-items-center gap-3 mt-2">
-          <label className="win-radio">
-            <input type="radio" name="no015mode" checked={mode === 'dai'} onChange={() => setMode('dai')} />
-            代表者
-          </label>
-          <label className="win-radio">
-            <input type="radio" name="no015mode" checked={mode === 'ren'} onChange={() => setMode('ren')} />
-            連絡者
-          </label>
-          <label>
-            氏名 ：
-            <input className="win-input ms-1" style={{ width: 200, height: 24 }} maxLength={20} value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label>
-            TEL＆FAX＆携帯 ：
-            <input className="win-input ms-1" style={{ width: 160, height: 24 }} value={tel} onChange={(e) => setTel(e.target.value)} inputMode="tel" />
-          </label>
-          <span className="flex-grow-1" />
-          <Button variant="light" className="border" onClick={() => void search()} disabled={busy}>
-            検索開始
-          </Button>
-          <Button variant="light" className="border" onClick={clear}>
-            クリア
-          </Button>
-        </div>
-      </fieldset>
-
-      <div className="d-flex align-items-center gap-3 mb-1">
-        <strong>顧客照会結果</strong>
-        <span>{count}件</span>
-      </div>
-
-      <KanriList
-        columns={columnsFor(shownMode)}
-        rows={rows}
-        rowKey={(r) => `${String(r['顧客cd'])}-${String(r['連絡者no'] ?? '')}`}
-        storageKey={`No015KokyakuSyokai-${shownMode}`}
-        startEmpty={false}
-        onSelect={(r) => {
-          setSelected(r)
-          // 現行 dgvKokyaku_CellClick：一覧をクリックすると下のボタンが押せるようになる（単独で開いたときは全部）
-          if (r) setEnabled(true)
+    <div className="p-2" ref={formRef}>
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        onButton={onButton}
+        disabled={(n) => (MOVE.includes(n) ? !enabled : n === 'btnSearch' ? busy : false)}
+        text={(c) => (c.n === 'lblDataCount' ? `${count}件` : undefined)}
+        render={{
+          dgvKokyaku: (
+            <KanriList
+              columns={columnsFor(shownMode)}
+              rows={rows}
+              rowKey={(r) => `${String(r['顧客cd'])}-${String(r['連絡者no'] ?? '')}`}
+              storageKey={`No015KokyakuSyokai-${shownMode}`}
+              startEmpty={false}
+              hideToolbar
+              onSelect={(r) => {
+                setSelected(r)
+                // 現行 dgvKokyaku_CellClick：一覧をクリックすると上のボタンが押せるようになる（単独で開いたときは全部）
+                if (r) setEnabled(true)
+              }}
+              onMessage={(title, message) => setMessages([{ title: title || TITLE, message }])}
+            />
+          ),
         }}
-        onMessage={(title, message) => setMessages([{ title: title || TITLE, message }])}
-        height={420}
       />
-
-      <div className="d-flex flex-wrap gap-2 mt-2">
-        <Button variant="light" className="border" disabled={!enabled} onClick={() => notYet('施設予約', 8)}>
-          施設予約
-        </Button>
-        <Button variant="light" className="border" disabled={!enabled} onClick={() => notYet('見積のみ登録', 16)}>
-          見積のみ登録
-        </Button>
-        <Button variant="light" className="border" disabled={!enabled} onClick={toTouroku}>
-          顧客登録
-        </Button>
-        <Button variant="light" className="border" disabled={!enabled} onClick={() => notYet('キャンセル待ち登録', 19)}>
-          キャンセル待ち登録
-        </Button>
-        {/* 現行の btnBunkatuSTouroku_Click は中身がなく、押しても何も起きない */}
-        <Button variant="light" className="border" disabled={!enabled} onClick={() => undefined}>
-          分割請求登録
-        </Button>
-      </div>
-
-      <div className="win-status mt-2 border">
-        <span className="win-status-item">No.15</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
       <MessageDialog messages={messages} onClose={setMessages} />
     </div>
   )

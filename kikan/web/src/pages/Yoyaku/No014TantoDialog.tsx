@@ -10,9 +10,11 @@
 //   そのため、現行の「Web予約申込の登録済顧客です。連絡者№1のメールアドレス1は必ず登録してください。」のチェックもしない。
 // 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」
 import { useEffect, useRef, useState } from 'react'
-import { Button, Modal } from 'react-bootstrap'
 import { ApiError, apiGet, type Message } from '../../api'
+import DesignerForm, { keyOf, type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import WinDialog from '../../components/WinDialog'
+import layout from '../../layouts/no014sub.json'
 import { s, todayNum, type Tanto } from './No014Types'
 
 const TITLE = '連絡者情報入力'
@@ -103,9 +105,6 @@ export default function No014TantoDialog({ show, mode, row, count, kokcd, kokkj,
   }, [show, mode, row, count, kokcd])
 
   const nos = Array.from({ length: mode === 'add' ? count + 1 : count }, (_, i) => String(i + 1))
-  const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    // 現行 ClipDEL：貼り付けた改行は取る
-    setF({ ...f, [k]: e.target.value.replace(/[\r\n]/g, '') })
   const warn = (m: string) => setMessages([{ title: '警告', message: m }])
   const checkMail = (n: 1 | 2) => {
     const m = mailError(n === 1 ? f.mail1 : f.mail2, n)
@@ -131,100 +130,77 @@ export default function No014TantoDialog({ show, mode, row, count, kokcd, kokkj,
     })
   }
 
-  const input = (label: string, k: keyof Fields, max: number, width = 300, onBlur?: () => void) => (
-    <div className="d-flex align-items-center mb-1">
-      <span className="no014-label">{label}</span>
-      <input className="win-input" style={{ width, height: 24 }} maxLength={max} value={f[k]} onChange={set(k)} onBlur={onBlur} ref={k === 'renkj' ? renkjRef : undefined} />
+  // 配置・文字・色は現行 FormKokyakuTourokuSub.Designer.vb どおり（layouts/no014sub.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const MAX: Partial<Record<keyof Fields, number>> = { renkj: 20, renkn: 20, rensyo: 40, rentel: 13, renfax: 13, renkei: 13, mail1: 60, mail2: 60 }
+  const field = (c: DCtl): FieldBind | undefined => {
+    switch (c.n) {
+      case 'txtKokcd':
+        return { value: kokcd, align: 'center' }
+      case 'txtKokkj':
+        return { value: kokkj }
+      case 'txtCnt':
+        return { value: String(count), align: 'right' }
+      case 'cmbNo':
+        return { value: no, onChange: setNo, items: nos.map((n) => ({ value: n, label: n })) }
+      case 'chkDel':
+        return { checked: del, onCheck: setDel }
+    }
+    const k = keyOf(c.n, f) as keyof Fields | undefined
+    if (!k) return undefined
+    return {
+      value: f[k],
+      maxLength: MAX[k],
+      // 現行 ClipDEL：貼り付けた改行は取る
+      onChange: (v) => setF({ ...f, [k]: v.replace(/[\r\n]/g, '') }),
+      onBlur: k === 'mail1' ? () => void checkMail(1) : k === 'mail2' ? () => void checkMail(2) : undefined,
+      inputRef: k === 'renkj' ? renkjRef : undefined,
+    }
+  }
+  const grid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            <th style={{ width: 60, cursor: 'default' }}>住所No</th>
+            <th style={{ width: 90, cursor: 'default' }}>郵便番号</th>
+            <th style={{ width: 90, cursor: 'default' }}>県</th>
+            <th style={{ width: 160, cursor: 'default' }}>市区</th>
+            <th style={{ width: 200, cursor: 'default' }}>町村番地</th>
+            <th style={{ width: 150, cursor: 'default' }}>方書き</th>
+          </tr>
+        </thead>
+        <tbody>
+          {jlist.map((j) => (
+            <tr key={j.seikyujno} className={jno === j.seikyujno ? 'selected' : undefined} onClick={() => setJno(j.seikyujno)}>
+              <td className="text-center">{j.seikyujno}</td>
+              <td className="text-center">{s(j.kokpst)}</td>
+              <td>{s(j.addr1)}</td>
+              <td>{s(j.addr2)}</td>
+              <td>{s(j.addr3)}</td>
+              <td>{s(j.addr4)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 
   return (
-    <Modal show={show} onHide={() => onClose(null)} centered backdrop="static" size="xl">
-      <Modal.Header className="py-2">
-        <Modal.Title as="h6" className="mb-0">
-          {TITLE}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
-        <fieldset className="border rounded px-3 pb-2 mb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">対象顧客</legend>
-          <div className="d-flex gap-4">
-            <span>顧客CD ：{kokcd}</span>
-            <span>顧客名 ：{kokkj}</span>
-            <span>登録済数 {count}</span>
-          </div>
-        </fieldset>
-        <div className="d-flex align-items-center mb-1">
-          <span className="no014-label">連絡者№ ：</span>
-          <select className="win-input" style={{ width: 70, height: 24 }} value={no} onChange={(e) => setNo(e.target.value)}>
-            <option value="" />
-            {nos.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-          <label className="win-radio ms-4">
-            <input type="checkbox" checked={del} onChange={(e) => setDel(e.target.checked)} />
-            非表示
-          </label>
-        </div>
-        {input('氏名 ：', 'renkj', 20)}
-        {input('氏名カナ ：', 'renkn', 20)}
-        {input('所属名 ：', 'rensyo', 40, 400)}
-        {input('TEL ：', 'rentel', 13, 160)}
-        {input('FAX ：', 'renfax', 13, 160)}
-        {input('携帯 ：', 'renkei', 13, 160)}
-        {input('メールアドレス１ ：', 'mail1', 60, 420, () => checkMail(1))}
-        {input('メールアドレス２ ：', 'mail2', 60, 420, () => checkMail(2))}
-        <div className="mt-2">請求先住所 ：</div>
-        <div className="kanri-grid" style={{ maxHeight: 150 }}>
-          <table style={{ tableLayout: 'fixed' }}>
-            <thead>
-              <tr>
-                <th style={{ width: 60, cursor: 'default' }}>住所No</th>
-                <th style={{ width: 90, cursor: 'default' }}>郵便番号</th>
-                <th style={{ width: 90, cursor: 'default' }}>県</th>
-                <th style={{ width: 160, cursor: 'default' }}>市区</th>
-                <th style={{ width: 260, cursor: 'default' }}>町村番地</th>
-                <th style={{ cursor: 'default' }}>方書き</th>
-              </tr>
-            </thead>
-            <tbody>
-              {jlist.map((j) => (
-                <tr key={j.seikyujno} className={jno === j.seikyujno ? 'selected' : undefined} onClick={() => setJno(j.seikyujno)}>
-                  <td className="text-center">{j.seikyujno}</td>
-                  <td className="text-center">{s(j.kokpst)}</td>
-                  <td>{s(j.addr1)}</td>
-                  <td>{s(j.addr2)}</td>
-                  <td>{s(j.addr3)}</td>
-                  <td>{s(j.addr4)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Modal.Body>
-      <Modal.Footer className="py-1">
-        <Button size="sm" variant="light" className="border" onClick={ok}>
-          登録/更新
-        </Button>
-        <Button
-          size="sm"
-          variant="light"
-          className="border"
-          onClick={() => {
+    <WinDialog show={show} layout={layout as DLayout} title={TITLE} onHide={() => onClose(null)}>
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        render={{ dgvSeikyuJ: grid }}
+        // WEB申込パスワードは Web 版では出さない（パスワードを画面に出さない決まり。確認事項）
+        show={{ txtWebPass: false, Label12: false }}
+        onButton={(n) => {
+          if (n === 'btnUpd') ok()
+          else if (n === 'btnClr') {
             setF(EMPTY)
             setDel(false)
-          }}
-        >
-          クリア
-        </Button>
-        <Button size="sm" variant="light" className="border" onClick={() => onClose(null)}>
-          閉じる
-        </Button>
-      </Modal.Footer>
-      <MessageDialog messages={messages} onClose={setMessages} />
-    </Modal>
+          } else if (n === 'btnClose') onClose(null)
+        }}
+      />      <MessageDialog messages={messages} onClose={setMessages} />
+    </WinDialog>
   )
 }

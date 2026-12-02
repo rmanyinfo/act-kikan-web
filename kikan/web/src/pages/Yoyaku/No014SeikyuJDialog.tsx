@@ -13,10 +13,12 @@
 //   ・電話番号は数字とハイフンだけ
 // 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」
 import { useCallback, useEffect, useState } from 'react'
-import { Button, Modal } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { keyOf, type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import WinDialog from '../../components/WinDialog'
+import layout from '../../layouts/no014seikyuj.json'
 import { s, todayNum } from './No014Types'
 
 const TITLE = '請求先情報入力'
@@ -136,127 +138,91 @@ export default function No014SeikyuJDialog({ show, kokcd, kokkj, onClose }: Prop
     await load()
   }
 
-  const input = (label: string, k: keyof Fields, max: number, width = 300) => (
-    <div className="d-flex align-items-center mb-1">
-      <span className="no014-label">{label}</span>
-      <input className="win-input" style={{ width, height: 24 }} maxLength={max} value={f[k]} onChange={(e) => change(k, e.target.value)} />
+  // 配置・文字・色は現行 FormSeikyuJyusyoTourokuSub.Designer.vb どおり（layouts/no014seikyuj.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const MAX: Record<string, number> = { kokpst: 10, addr1: 8, addr2: 10, addr3: 42, addr4: 40, seikj: 60, seikn: 60, seitel: 13 }
+  const field = (c: DCtl): FieldBind | undefined => {
+    switch (c.n) {
+      case 'txtKokcd':
+        return { value: kokcd, align: 'center' }
+      case 'txtKokkj':
+        return { value: kokkj }
+      case 'txtCnt':
+        return { value: String(count), align: 'right' }
+      case 'cmbNo':
+        return {
+          value: no,
+          items: Array.from({ length: count + 1 }, (_, i) => String(i + 1)).map((n) => ({ value: n, label: n })),
+          onChange: (v) => {
+            setNo(v)
+            setCanSave(true)
+          },
+        }
+      case 'chkDel':
+        return { checked: del, onCheck: setDel }
+      case 'chkSDisp':
+        return { checked: showAll, onCheck: setShowAll }
+    }
+    const k = keyOf(c.n, f) as keyof Fields | undefined
+    if (!k) return undefined
+    return { value: f[k], maxLength: MAX[k], onChange: (v) => change(k, v) }
+  }
+  const grid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            {[['', 50], ['住所No', 60], ['郵便番号', 90], ['県', 90], ['市区', 140], ['町村番地', 250], ['方書き', 200], ['請求先名', 200], ['請求先カナ', 180], ['請求先電話番号', 120]].map(([h, w]) => (
+              <th key={String(h)} style={{ width: Number(w), cursor: 'default' }}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {view.map((r) => (
+            <tr key={r.seikyujno} style={{ background: s(r.delflg) === '1' ? 'rgb(175,175,175)' : undefined }}>
+              <td>
+                <button type="button" className="win-btn-cell" onClick={() => edit(r)}>
+                  編集
+                </button>
+              </td>
+              <td className="text-center">{r.seikyujno}</td>
+              <td className="text-center">{s(r.kokpst)}</td>
+              <td>{s(r.addr1)}</td>
+              <td>{s(r.addr2)}</td>
+              <td>{s(r.addr3)}</td>
+              <td>{s(r.addr4)}</td>
+              <td>{s(r.seikj)}</td>
+              <td>{s(r.seikn)}</td>
+              <td>{s(r.seitel)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 
   return (
-    <Modal show={show} onHide={onClose} centered backdrop="static" size="xl">
-      <Modal.Header className="py-2">
-        <Modal.Title as="h6" className="mb-0">
-          請求先住所登録
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
-        <fieldset className="border rounded px-3 pb-2 mb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">対象顧客</legend>
-          <div className="d-flex gap-4">
-            <span>顧客CD ：{kokcd}</span>
-            <span>顧客名 ：{kokkj}</span>
-            <span>登録済数 {count}</span>
-          </div>
-        </fieldset>
-        <label className="win-radio mb-1">
-          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
-          {/* 現行：チェックなし＝非表示を出さない（文言「全表示」）、チェック＝全部出す（文言「非表示除く」） */}
-          {showAll ? '非表示除く' : '全表示'}
-        </label>
-        <div className="kanri-grid" style={{ maxHeight: 180 }}>
-          <table style={{ tableLayout: 'fixed' }}>
-            <thead>
-              <tr>
-                {['', '住所No', '郵便番号', '県', '市区', '町村番地', '方書き', '請求先名', '請求先カナ', '請求先電話番号'].map((h) => (
-                  <th key={h} style={{ cursor: 'default' }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {view.map((r) => (
-                <tr key={r.seikyujno} style={{ background: s(r.delflg) === '1' ? 'rgb(175,175,175)' : undefined }}>
-                  <td>
-                    <button type="button" className="win-btn-cell" onClick={() => edit(r)}>
-                      編集
-                    </button>
-                  </td>
-                  <td className="text-center">{r.seikyujno}</td>
-                  <td className="text-center">{s(r.kokpst)}</td>
-                  <td>{s(r.addr1)}</td>
-                  <td>{s(r.addr2)}</td>
-                  <td>{s(r.addr3)}</td>
-                  <td>{s(r.addr4)}</td>
-                  <td>{s(r.seikj)}</td>
-                  <td>{s(r.seikn)}</td>
-                  <td>{s(r.seitel)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="d-flex align-items-center mt-2 mb-1">
-          <span className="no014-label">請求先登録№ ：</span>
-          <select
-            className="win-input"
-            style={{ width: 70, height: 24 }}
-            value={no}
-            onChange={(e) => {
-              setNo(e.target.value)
-              setCanSave(true)
-            }}
-          >
-            <option value="" />
-            {Array.from({ length: count + 1 }, (_, i) => String(i + 1)).map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-          <label className="win-radio ms-4">
-            <input type="checkbox" checked={del} onChange={(e) => setDel(e.target.checked)} />
-            非表示
-          </label>
-        </div>
-        <div className="d-flex align-items-center mb-1">
-          <span className="no014-label">郵便番号 ：</span>
-          <input className="win-input" style={{ width: 110, height: 24 }} maxLength={10} value={f.kokpst} onChange={(e) => change('kokpst', e.target.value)} />
-          <Button size="sm" variant="light" className="border ms-2" onClick={() => void post()}>
-            住所自動入力
-          </Button>
-        </div>
-        {input('県 ：', 'addr1', 8, 110)}
-        {input('市区 ：', 'addr2', 10, 260)}
-        {input('町村番地 ：', 'addr3', 42, 360)}
-        {input('方書き ：', 'addr4', 40, 360)}
-        {input('請求先名 ：', 'seikj', 60, 420)}
-        {input('請求先カナ ：', 'seikn', 60, 420)}
-        {input('請求先電話番号 ：', 'seitel', 13, 160)}
-      </Modal.Body>
-      <Modal.Footer className="py-1">
-        <Button size="sm" variant="light" className="border" disabled={!canSave} style={canSave ? { color: 'fuchsia' } : undefined} onClick={ask}>
-          登録/更新
-        </Button>
-        <Button
-          size="sm"
-          variant="light"
-          className="border"
-          onClick={() => {
+    <WinDialog show={show} layout={layout as DLayout} title="請求先住所登録" onHide={onClose}>
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        render={{ dgvSeikyuJ: grid }}
+        // 現行：チェックなし＝非表示を出さない（文言「全表示」）、チェック＝全部出す（文言「非表示除く」）
+        text={(c) => (c.n === 'chkSDisp' ? (showAll ? '非表示除く' : '全表示') : undefined)}
+        buttonClass={(n) => (n === 'btnUpd' && canSave ? 'win-magenta' : undefined)}
+        disabled={(n) => n === 'btnUpd' && !canSave}
+        onButton={(n) => {
+          if (n === 'btnUpd') ask()
+          else if (n === 'btnPost') void post()
+          else if (n === 'btnClr') {
             setNo(String(count + 1))
             setF(EMPTY)
             setDel(false)
             setCanSave(false)
-          }}
-        >
-          クリア
-        </Button>
-        <Button size="sm" variant="light" className="border" onClick={onClose}>
-          閉じる
-        </Button>
-      </Modal.Footer>
-      <ConfirmDialog
+          } else if (n === 'btnClose') onClose()
+        }}
+      />      <ConfirmDialog
         title="請求登録"
         message={confirm}
         defaultCancel
@@ -268,6 +234,6 @@ export default function No014SeikyuJDialog({ show, kokcd, kokkj, onClose }: Prop
         }}
       />
       <MessageDialog messages={messages} onClose={setMessages} />
-    </Modal>
+    </WinDialog>
   )
 }

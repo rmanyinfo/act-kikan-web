@@ -21,10 +21,11 @@
 // Web 予約側の会員（web_kokyaku）のパスワードは読まない・書かない（確認事項 4。docs/画面/No014_顧客登録.md）
 // 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」「No.14 顧客登録の残りを作る」
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import layout from '../../layouts/no014.json'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 import { useEnterNext } from '../Common/useEnterNext'
 import No014IhanDialog from './No014IhanDialog'
@@ -295,15 +296,8 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
     if (mode !== 'none') setDirty(true)
   }
   /** テキスト。現行 ClipDEL：貼り付けた改行は取る */
-  const txt = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) => edit({ [k]: e.target.value.replace(/[\r\n]/g, '') } as Partial<Form>)
   const locked = mode === 'none' // 現行 pnlDetail.Enabled = False
 
-  const field = (label: string, k: keyof Form, max: number, width = 260, extra?: Partial<React.InputHTMLAttributes<HTMLInputElement>>) => (
-    <div className="d-flex align-items-center mb-1">
-      <span className="no014-label">{label}</span>
-      <input className="win-input" style={{ width, height: 24 }} maxLength={max} value={String(f[k])} onChange={txt(k)} disabled={locked} {...extra} />
-    </div>
-  )
 
   // ── 上のボタン
   const saiban = async () => {
@@ -369,388 +363,263 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
 
   const visibleTanto = tanto.filter((t) => !hideDel || t.delflg !== '1')
 
-  return (
-    <div className="p-3" ref={formRef} style={{ maxWidth: 1600 }}>
-      <div className="d-flex align-items-start mb-2 gap-2">
-        <h4 className="flex-grow-1 mb-0">{TITLE}</h4>
-        <Button variant="light" className="border" onClick={() => onNavigate('#/yoyaku/no015')} disabled={dirty}>
-          顧客照会
-        </Button>
-        <Button variant="light" className="border" onClick={() => notYet('施設予約')} disabled={mode !== 'modify' || dirty}>
-          施設予約
-        </Button>
-        <Button variant="light" className="border" onClick={() => void save()} disabled={!dirty || busy} style={dirty ? { color: 'fuchsia' } : undefined}>
-          登録/更新
-        </Button>
-        <Button variant="light" className="border" onClick={clear}>
-          クリア
-        </Button>
-        <Button variant="light" className="border" onClick={() => askIfDirty('編集中ですが閉じてもよろしいですか。', onClose)}>
-          閉じる
-        </Button>
-      </div>
+  // 配置・文字・色は現行 FormKokyakuTouroku.Designer.vb どおり（layouts/no014.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  // 部品の名前 → 画面の値（現行の名前と列名が違うものだけ書く。ほかは txt＋列名）
+  const TXT: Record<string, [keyof Form, number]> = {
+    txtKokkn: ['kokkn', 40], txtKokrs: ['kokrya', 15], txtKokpst: ['kokpst', 10],
+    txtAddr1: ['addr1', 8], txtAddr2: ['addr2', 10], txtAddr3: ['addr3', 42], txtAddr4: ['addr4', 40],
+    txtDaikj: ['daikj', 20], txtDaikn: ['daikn', 20], txtDaiyak: ['daiyak', 40], txtDaikin: ['daikin', 40], txtDaitel: ['daitel', 13], txtDaifax: ['daifax', 13],
+  }
+  const CHK: Record<string, keyof Form> = { ChkOto: 'otoflg', ChkSyu: 'syuflg', chkDelflg: 'delflg' }
+  const fieldOf = (c: DCtl): FieldBind | undefined => {
+    const tx = TXT[c.n]
+    if (tx) {
+      const [k, max] = tx
+      return { value: String(f[k]), maxLength: max, disabled: locked, onChange: (v) => edit({ [k]: v.replace(/[\r\n]/g, '') } as Partial<Form>) }
+    }
+    const ck = CHK[c.n]
+    if (ck) return { checked: Boolean(f[ck]), disabled: locked, onCheck: (v) => edit({ [ck]: v } as Partial<Form>) }
+    switch (c.n) {
+      case 'txtKokcd':
+        return { value: kokcd, onChange: setKokcd, readOnly: mode !== 'none', inputMode: 'numeric', inputRef: kokcdRef }
+      case 'cmbGyocd':
+        return {
+          value: f.gyocd,
+          disabled: mode !== 'none',
+          onChange: (v) => setF({ ...f, gyocd: v }),
+          items: (combos?.gyo ?? []).map((g) => ({ value: g.cd, label: `${g.cd} : ${g.nihong ?? ''}` })),
+        }
+      case 'txtKokkj':
+        return {
+          value: f.kokkj,
+          maxLength: 60,
+          disabled: locked,
+          inputRef: kokkjRef,
+          onChange: (v) => edit({ kokkj: v.replace(/[\r\n]/g, '') }),
+          // 現行 txtKokkj_Leave：略称が空なら、顧客名の先頭15文字を入れる
+          onBlur: () => {
+            if (f.kokrya === '' && f.kokkj !== '') edit({ kokrya: f.kokkj.substring(0, 15) })
+          },
+        }
+      case 'cmbTanto':
+        return {
+          value: f.tantcd,
+          disabled: locked,
+          onChange: (v) => edit({ tantcd: v }),
+          items: (combos?.tanto ?? []).map((x) => ({ value: String(x.担当者コード), label: `${x.担当者コード} : ${x.担当者名 ?? ''}` })),
+        }
+      case 'cmbRyucd':
+        return {
+          value: f.ryucd,
+          disabled: locked,
+          onChange: (v) => edit({ ryucd: v }),
+          items: (combos?.ryu ?? []).map((r) => ({ value: String(r.留意区分), label: `${r.留意区分} : ${r.留意内容 ?? ''}` })),
+        }
+      // 現行も押せない（ChkSftn.Enabled = False）
+      case 'ChkSftn':
+        return { checked: f.sftnflg, disabled: true }
+      case 'cmbGenmcd':
+        return {
+          value: f.genmcd,
+          disabled: locked,
+          onChange: (v) => edit({ genmcd: v }),
+          items: (combos?.genm ?? []).map((g) => ({ value: g.cd, label: `${g.cd} : ${g.nihong ?? ''}` })),
+        }
+      case 'numGenmri':
+        return {
+          value: f.genmri,
+          disabled: locked,
+          align: 'right',
+          inputMode: 'numeric',
+          onChange: (v) => edit({ genmri: v.replace(/[^0-9]/g, '') }),
+          onBlur: () => {
+            // 現行 numGenmri_Validating（タイトルも現行のまま「備品予約」）
+            const n = Math.min(100, Math.max(0, Math.trunc(Number(f.genmri) || 0)))
+            if (n > 0 && f.genmcd === '') {
+              setMessages([{ title: '備品予約', message: '減免理由を選択してください。' }])
+              edit({ genmri: '0' })
+            } else if (String(n) !== f.genmri) {
+              edit({ genmri: String(n) })
+            }
+          },
+        }
+      case 'txtBiko':
+        return { value: f.biko, disabled: locked, onChange: (v) => edit({ biko: v }) }
+      case 'txtEntymd':
+        return { value: mode === 'modify' ? ymdSlash(f.entymd) : '' }
+      case 'txtRewtmd':
+        return { value: mode === 'modify' ? ymdSlash(f.rewtmd) : '' }
+      case 'chkTDisp':
+        return { checked: hideDel, onCheck: setHideDel }
+      case 'chkTDispY':
+        return { checked: hideTorikeshi, onCheck: setHideTorikeshi }
+      case 'chkTDispYM':
+        return { checked: hideMitumori, onCheck: setHideMitumori }
+    }
+    return undefined
+  }
+  const onButton = (n: string) => {
+    switch (n) {
+      case 'btnKokyakuSyokai':
+        return onNavigate('#/yoyaku/no015')
+      case 'btnShisetuYoyaku':
+        return notYet('施設予約')
+      case 'btnComplete':
+        return void save()
+      case 'btnClear':
+        return clear()
+      case 'btnClose':
+        return askIfDirty('編集中ですが閉じてもよろしいですか。', onClose)
+      case 'btnRead':
+        return void read(kokcd)
+      case 'btnSaiban':
+        return void saiban()
+      case 'btnPost':
+        return void post()
+      case 'btnSeiAdd':
+        return setSeikyujDlg(true)
+      case 'btnRenAdd':
+        return setTantoDlg({ mode: 'add', row: null })
+      case 'btnIhanAdd':
+        return setIhanDlg({ mode: 'add', row: null })
+      case 'btnYoyakuRireki':
+        return selRireki
+          ? notYet(s(selRireki['予約段階']) === 'M' ? '見積のみ作成（No.16）' : '施設予約（No.8）')
+          : setMessages([{ title: '', message: '行を選択してください' }])
+      case 'btnRyokinJyoho':
+        return selSeikyu
+          ? // 2026-12-02 No.23 請求情報（表示）ができたので開く。請求番号を渡す（現行と同じ）
+            onNavigate(`#/seikyu/no023?seino=${encodeURIComponent(s(selSeikyu['請求番号']))}&from=no014&kokcd=${encodeURIComponent(kokcd)}`)
+          : setMessages([{ title: '', message: '行を選択してください' }])
+    }
+  }
+  const disabled = (n: string) =>
+    (
+      ({
+        btnKokyakuSyokai: dirty,
+        btnShisetuYoyaku: mode !== 'modify' || dirty,
+        btnComplete: !dirty || busy,
+        btnRead: mode !== 'none',
+        btnSaiban: mode === 'modify',
+        btnPost: locked,
+        // 現行：新規（登録前）は請求先住所がまだないので押せない
+        btnSeiAdd: mode !== 'modify',
+        btnRenAdd: mode !== 'modify',
+        btnIhanAdd: locked,
+        btnYoyakuRireki: !selRireki || dirty,
+        btnRyokinJyoho: !selSeikyu || dirty,
+      }) as Record<string, boolean>
+    )[n] ?? false
 
-      <div className="d-flex align-items-center gap-2 mb-2">
-        <span>顧客CD</span>
-        <input
-          ref={kokcdRef}
-          className="win-input"
-          style={{ width: 110, height: 24 }}
-          value={kokcd}
-          onChange={(e) => setKokcd(e.target.value)}
-          readOnly={mode !== 'none'}
-          inputMode="numeric"
-        />
-        <Button size="sm" variant="light" className="border" onClick={() => void read(kokcd)} disabled={mode !== 'none'}>
-          読込
-        </Button>
-        <Button size="sm" variant="light" className="border" onClick={() => void saiban()} disabled={mode === 'modify'}>
-          採番
-        </Button>
-        <span className="ms-3">業種：</span>
-        <select
-          className="win-input"
-          style={{ width: 240, height: 24 }}
-          value={f.gyocd}
-          onChange={(e) => setF({ ...f, gyocd: e.target.value })}
-          disabled={mode !== 'none'}
-          aria-label="業種"
-        >
-          <option value="" />
-          {combos?.gyo.map((g) => (
-            <option key={g.cd} value={g.cd}>
-              {g.cd} : {g.nihong ?? ''}
-            </option>
+  const tantoGrid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            {/* 現行：更新日・登録日は非表示、先頭に「編集」ボタン */}
+            {[['', 50], ['No.', 40], ['氏名', 150], ['氏名カナ', 150], ['所属', 150], ['TEL', 110], ['FAX', 110], ['携帯', 110], ['メール1', 170], ['メール2', 170], ['住所No', 60], ['非表示', 50]].map(([h, w]) => (
+              <th key={String(h)} style={{ width: Number(w), cursor: 'default' }}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {visibleTanto.map((x) => (
+            // 現行：削除フラグ 1 の行はグレー（175,175,175）
+            <tr key={x.no} style={{ background: x.delflg === '1' ? 'rgb(175,175,175)' : undefined }}>
+              <td>
+                <button type="button" className="win-btn-cell" disabled={locked} onClick={() => setTantoDlg({ mode: 'edit', row: x })}>
+                  編集
+                </button>
+              </td>
+              <td>{x.no}</td>
+              <td>{x.renkj}</td>
+              <td>{x.renkn}</td>
+              <td>{x.rensyo}</td>
+              <td>{x.rentel}</td>
+              <td>{x.renfax}</td>
+              <td>{x.renkei}</td>
+              <td>{x.mail1}</td>
+              <td>{x.mail2}</td>
+              <td>{x.seikyujno}</td>
+              <td>{x.delflg}</td>
+            </tr>
           ))}
-        </select>
-      </div>
+        </tbody>
+      </table>
+    </div>
+  )
+  const ihanGrid = (
+    <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+      <table style={{ tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            <th style={{ width: 50, cursor: 'default' }} />
+            <th style={{ width: 80, cursor: 'default' }}>事故ｺｰﾄﾞ</th>
+            <th style={{ width: 100, cursor: 'default' }}>登録日</th>
+            <th style={{ width: 900, cursor: 'default' }}>違反内容</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ihan.map((r) => (
+            <tr key={r.key}>
+              <td>
+                <button type="button" className="win-btn-cell" disabled={locked} onClick={() => setIhanDlg({ mode: 'edit', row: r })}>
+                  編集
+                </button>
+              </td>
+              <td className="text-center">{r.jikocd}</td>
+              <td className="text-center">{ymdSlash(r.entymd)}</td>
+              <td>{r.biko}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
 
-      <div className="d-flex flex-wrap gap-4">
-        <fieldset className="border rounded px-3 pb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">顧客情報</legend>
-          <div className="d-flex align-items-center mb-1">
-            <span className="no014-label">顧客名 ：</span>
-            <input
-              ref={kokkjRef}
-              className="win-input"
-              style={{ width: 360, height: 24 }}
-              maxLength={60}
-              value={f.kokkj}
-              onChange={txt('kokkj')}
-              disabled={locked}
-              onBlur={() => {
-                // 現行 txtKokkj_Leave：略称が空なら、顧客名の先頭15文字を入れる
-                if (f.kokrya === '' && f.kokkj !== '') edit({ kokrya: f.kokkj.substring(0, 15) })
-              }}
+  return (
+    <div className="p-2" ref={formRef}>
+      <DesignerForm
+        layout={layout as DLayout}
+        field={fieldOf}
+        onButton={onButton}
+        disabled={disabled}
+        buttonClass={(n) => (n === 'btnComplete' && dirty ? 'win-magenta' : undefined)}
+        text={(c) =>
+          c.n === 'lblAlert' ? alert : c.n === 'lblAzkin' ? azukin : c.n === 'chkTDisp' ? (hideDel ? '全表示' : '非表示除く') : undefined
+        }
+        render={{
+          dgvTanto: tantoGrid,
+          dgvIhan: ihanGrid,
+          dgvRireki: (
+            <KanriList
+              columns={RIREKI_COLS}
+              rows={rirekiView}
+              rowKey={(r) => s(r['予約番号'])}
+              storageKey="no014.rireki"
+              onSelect={setSelRireki}
+              rowStyle={rirekiStyle}
+              hideToolbar
+              startEmpty={false}
+              onMessage={(title, message) => setMessages([{ title, message }])}
             />
-          </div>
-          {field('顧客名カナ ：', 'kokkn', 40, 360)}
-          {field('顧客名略称 ：', 'kokrya', 15, 360)}
-          <div className="d-flex align-items-center mb-1">
-            <span className="no014-label">郵便番号 ：</span>
-            <input className="win-input" style={{ width: 110, height: 24 }} maxLength={10} value={f.kokpst} onChange={txt('kokpst')} disabled={locked} />
-            <Button size="sm" variant="light" className="border ms-2" onClick={() => void post()} disabled={locked}>
-              郵便番号検索
-            </Button>
-          </div>
-          {field('県 ：', 'addr1', 8, 110)}
-          {field('市区 ：', 'addr2', 10, 260)}
-          {field('町村番地 ：', 'addr3', 42, 360)}
-          {field('方書き ：', 'addr4', 40, 360)}
-          <div className="d-flex align-items-center mb-1">
-            <span className="no014-label">担当者 ：</span>
-            <select className="win-input" style={{ width: 240, height: 24 }} value={f.tantcd} onChange={(e) => edit({ tantcd: e.target.value })} disabled={locked}>
-              <option value="" />
-              {combos?.tanto.map((t) => (
-                <option key={t.担当者コード} value={t.担当者コード}>
-                  {t.担当者コード} : {t.担当者名 ?? ''}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="d-flex align-items-center mb-1">
-            <span className="no014-label">留意区分 ：</span>
-            <select className="win-input" style={{ width: 240, height: 24 }} value={f.ryucd} onChange={(e) => edit({ ryucd: e.target.value })} disabled={locked}>
-              <option value="" />
-              {combos?.ryu.map((r) => (
-                <option key={r.留意区分} value={r.留意区分}>
-                  {r.留意区分} : {r.留意内容 ?? ''}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="d-flex gap-3 mt-1">
-            <label className="win-radio">
-              <input type="checkbox" checked={f.otoflg} onChange={(e) => edit({ otoflg: e.target.checked })} disabled={locked} />
-              音注意顧客
-            </label>
-            <label className="win-radio">
-              <input type="checkbox" checked={f.syuflg} onChange={(e) => edit({ syuflg: e.target.checked })} disabled={locked} />
-              収益団体
-            </label>
-            <label className="win-radio">
-              {/* 現行も押せない（ChkSftn.Enabled = False） */}
-              <input type="checkbox" checked={f.sftnflg} readOnly disabled />
-              市負担可
-            </label>
-          </div>
-        </fieldset>
-
-        <fieldset className="border rounded px-3 pb-2">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">代表者情報</legend>
-          {field('氏名 ：', 'daikj', 20)}
-          {field('氏名カナ ：', 'daikn', 20)}
-          {field('役職名 ：', 'daiyak', 40)}
-          {field('勤務先 ：', 'daikin', 40)}
-          {field('TEL ：', 'daitel', 13, 160)}
-          {field('FAX ：', 'daifax', 13, 160)}
-        </fieldset>
-      </div>
-
-      <fieldset className="border rounded px-3 pb-2 mt-2">
-        <legend className="float-none w-auto px-1 fs-6 mb-0">連絡者情報</legend>
-        <label className="win-radio mb-1">
-          <input type="checkbox" checked={hideDel} onChange={(e) => setHideDel(e.target.checked)} />
-          {/* 現行：チェックすると文言が「全表示」に変わる */}
-          {hideDel ? '全表示' : '非表示除く'}
-        </label>
-        <div className="kanri-grid" style={{ maxHeight: 200 }}>
-          <table style={{ tableLayout: 'fixed' }}>
-            <thead>
-              <tr>
-                {/* 現行：更新日・登録日は非表示、先頭に「編集」ボタン */}
-                {['', 'No.', '氏名', '氏名カナ', '所属', 'TEL', 'FAX', '携帯', 'メール1', 'メール2', '住所No', '非表示'].map((h) => (
-                  <th key={h} style={{ cursor: 'default' }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {visibleTanto.map((t) => (
-                // 現行：削除フラグ 1 の行はグレー（175,175,175）
-                <tr key={t.no} style={{ background: t.delflg === '1' ? 'rgb(175,175,175)' : undefined }}>
-                  <td>
-                    <button type="button" className="win-btn-cell" disabled={locked} onClick={() => setTantoDlg({ mode: 'edit', row: t })}>
-                      編集
-                    </button>
-                  </td>
-                  <td>{t.no}</td>
-                  <td>{t.renkj}</td>
-                  <td>{t.renkn}</td>
-                  <td>{t.rensyo}</td>
-                  <td>{t.rentel}</td>
-                  <td>{t.renfax}</td>
-                  <td>{t.renkei}</td>
-                  <td>{t.mail1}</td>
-                  <td>{t.mail2}</td>
-                  <td>{t.seikyujno}</td>
-                  <td>{t.delflg}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="d-flex gap-2 mt-1">
-          {/* 現行：新規（登録前）は請求先住所がまだないので押せない */}
-          <Button size="sm" variant="light" className="border" disabled={mode !== 'modify'} onClick={() => setTantoDlg({ mode: 'add', row: null })}>
-            連絡者追加
-          </Button>
-        </div>
-      </fieldset>
-
-      <div className="d-flex flex-wrap gap-4 mt-2">
-        <div>
-          <div className="d-flex align-items-center mb-1">
-            <span className="no014-label">減免理由 ：</span>
-            <select className="win-input" style={{ width: 240, height: 24 }} value={f.genmcd} onChange={(e) => edit({ genmcd: e.target.value })} disabled={locked}>
-              <option value="" />
-              {combos?.genm.map((g) => (
-                <option key={g.cd} value={g.cd}>
-                  {g.cd} : {g.nihong ?? ''}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="d-flex align-items-center mb-1">
-            <span className="no014-label">減免率 ：</span>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              className="win-input"
-              style={{ width: 80, height: 24 }}
-              value={f.genmri}
-              onChange={(e) => edit({ genmri: e.target.value })}
-              disabled={locked}
-              onBlur={() => {
-                // 現行 numGenmri_Validating（タイトルも現行のまま「備品予約」）
-                const n = Math.min(100, Math.max(0, Math.trunc(Number(f.genmri) || 0)))
-                if (n > 0 && f.genmcd === '') {
-                  setMessages([{ title: '備品予約', message: '減免理由を選択してください。' }])
-                  edit({ genmri: '0' })
-                } else if (String(n) !== f.genmri) {
-                  edit({ genmri: String(n) })
-                }
-              }}
+          ),
+          dgvSeikyu: (
+            <KanriList
+              columns={SEIKYU_COLS}
+              rows={seikyu}
+              rowKey={(r) => s(r['請求番号'])}
+              storageKey="no014.seikyu"
+              onSelect={setSelSeikyu}
+              hideToolbar
+              startEmpty={false}
+              onMessage={(title, message) => setMessages([{ title, message }])}
             />
-            <span className="ms-1">％</span>
-          </div>
-          <div className="d-flex align-items-start mb-1">
-            <span className="no014-label">顧客備考 ：</span>
-            <textarea className="win-input" style={{ width: 480, height: 80 }} value={f.biko} onChange={(e) => edit({ biko: e.target.value })} disabled={locked} />
-          </div>
-          <label className="win-radio mt-1">
-            <input type="checkbox" checked={f.delflg} onChange={(e) => edit({ delflg: e.target.checked })} disabled={locked} />
-            照会対象外にする
-          </label>
-        </div>
-        <div>
-          {/* 現行：最終利用日・次回利用日は非表示 */}
-          <div className="d-flex align-items-center mb-1">
-            <span className="no014-label">登録年月日 ：</span>
-            <span className="win-input no014-value" style={{ width: 110 }}>
-              {mode === 'modify' ? ymdSlash(f.entymd) : ''}
-            </span>
-          </div>
-          <div className="d-flex align-items-center mb-1">
-            <span className="no014-label">更新年月日 ：</span>
-            <span className="win-input no014-value" style={{ width: 110 }}>
-              {mode === 'modify' ? ymdSlash(f.rewtmd) : ''}
-            </span>
-          </div>
-        </div>
-        <div>
-          {/* 現行 Label31「規約違反履歴」と dgvIhan（事故ｺｰﾄﾞ・登録日・違反内容、先頭に「編集」） */}
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span>規約違反履歴</span>
-            <Button size="sm" variant="light" className="border" disabled={locked} onClick={() => setIhanDlg({ mode: 'add', row: null })}>
-              違反データ追加
-            </Button>
-          </div>
-          <div className="kanri-grid" style={{ maxHeight: 120, width: 520 }}>
-            <table style={{ tableLayout: 'fixed' }}>
-              <thead>
-                <tr>
-                  <th style={{ width: 50, cursor: 'default' }} />
-                  <th style={{ width: 60, cursor: 'default' }}>事故ｺｰﾄﾞ</th>
-                  <th style={{ width: 90, cursor: 'default' }}>登録日</th>
-                  <th style={{ cursor: 'default' }}>違反内容</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ihan.map((r) => (
-                  <tr key={r.key}>
-                    <td>
-                      <button type="button" className="win-btn-cell" disabled={locked} onClick={() => setIhanDlg({ mode: 'edit', row: r })}>
-                        編集
-                      </button>
-                    </td>
-                    <td className="text-center">{r.jikocd}</td>
-                    <td className="text-center">{ymdSlash(r.entymd)}</td>
-                    <td>{r.biko}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="d-flex align-items-center gap-2 mt-2">
-            <span>請求者住所：</span>
-            {/* 現行：新規（登録前）は押せない */}
-            <Button size="sm" variant="light" className="border" disabled={mode !== 'modify'} onClick={() => setSeikyujDlg(true)}>
-              表示編集
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* 現行：アラート（未納・一部・過納）と預り金（返金予定／なし） */}
-      <div className="d-flex gap-4 mt-2">
-        <span>
-          アラート：<span style={{ color: 'red', fontWeight: 'bold' }}>{alert}</span>
-        </span>
-        <span>
-          預り金 ：<span style={{ color: azukin === '返金予定' ? 'red' : undefined, fontWeight: 'bold' }}>{azukin}</span>
-        </span>
-      </div>
-
-      <div className="d-flex flex-wrap gap-4 mt-2">
-        <div style={{ width: 640 }}>
-          <div className="d-flex align-items-center gap-3 mb-1">
-            <span>予約履歴</span>
-            <label className="win-radio">
-              <input type="checkbox" checked={hideTorikeshi} onChange={(e) => setHideTorikeshi(e.target.checked)} />
-              取消済非表示
-            </label>
-            <label className="win-radio">
-              <input type="checkbox" checked={hideMitumori} onChange={(e) => setHideMitumori(e.target.checked)} />
-              見積のみ登録非表示
-            </label>
-            <Button
-              size="sm"
-              variant="light"
-              className="border ms-auto"
-              disabled={!selRireki || dirty}
-              onClick={() =>
-                selRireki
-                  ? notYet(s(selRireki['予約段階']) === 'M' ? '見積のみ作成（No.16）' : '施設予約（No.8）')
-                  : setMessages([{ title: '', message: '行を選択してください' }])
-              }
-            >
-              選択した予約を表示
-            </Button>
-          </div>
-          <KanriList
-            columns={RIREKI_COLS}
-            rows={rirekiView}
-            rowKey={(r) => s(r['予約番号'])}
-            storageKey="no014.rireki"
-            onSelect={setSelRireki}
-            rowStyle={rirekiStyle}
-            hideToolbar
-            startEmpty={false}
-            height={220}
-            onMessage={(title, message) => setMessages([{ title, message }])}
-          />
-        </div>
-        <div style={{ width: 640 }}>
-          <div className="d-flex align-items-center gap-3 mb-1">
-            <span>料金履歴</span>
-            <Button
-              size="sm"
-              variant="light"
-              className="border ms-auto"
-              disabled={!selSeikyu || dirty}
-              onClick={() =>
-                selSeikyu
-                  ? // 2026-12-02 No.23 請求情報（表示）ができたので開く。請求番号を渡す（現行と同じ）
-                    onNavigate(`#/seikyu/no023?seino=${encodeURIComponent(s(selSeikyu['請求番号']))}&from=no014&kokcd=${encodeURIComponent(kokcd)}`)
-                  : setMessages([{ title: '', message: '行を選択してください' }])
-              }
-            >
-              選択した料金情報を表示
-            </Button>
-          </div>
-          <KanriList
-            columns={SEIKYU_COLS}
-            rows={seikyu}
-            rowKey={(r) => s(r['請求番号'])}
-            storageKey="no014.seikyu"
-            onSelect={setSelSeikyu}
-            hideToolbar
-            startEmpty={false}
-            height={220}
-            onMessage={(title, message) => setMessages([{ title, message }])}
-          />
-        </div>
-      </div>
-
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.14 {mode === 'add' ? '（新規）' : mode === 'modify' ? '（更新）' : ''}</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
+          ),
+        }}
+      />
       <No014TantoDialog
         show={tantoDlg !== null}
         mode={tantoDlg?.mode ?? 'add'}

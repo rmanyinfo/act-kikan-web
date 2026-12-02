@@ -26,6 +26,8 @@ const fx = {
     bihkbn: [{ cd: '1', nm: 'テスト区分' }, { cd: '9', nm: '' }], tani: [{ cd: '1', nm: '個' }], shisetu: [{ cd: '01', nm: 'テスト施設' }],
   },
   '/master/no084/combos': { daibun: [{ cd: '10', nm: 'テスト大分類', kn: '' }], tani: [{ cd: '1', nm: '個' }], tkigyo: [{ cd: '001', nm: 'テスト企業', fax: '' }] },
+  '/yoyaku/no015/combos': { ryu: [{ 留意区分: '01', 留意内容: 'テスト留意' }], tanto: [{ 担当者コード: '00001', 担当者名: 'テスト担当' }] },
+  '/yoyaku/no014/combos': { gyo: [], tanto: [], ryu: [], genm: [], jiko: [] },
   '/master/no087': {
     rows: [
       { saisyu: 'NYUNO', siyouy: 2026, newno: 3464 },
@@ -70,7 +72,7 @@ window.fetch = async (url) => {
   })
 }
 
-const hash = { menu: '', no078: '#/master/no078', no078sel: '#/master/no078' }[page] ?? (/^no0\d\d$/.test(page) ? '#/master/' + page : '')
+const hash = { menu: '', no078: '#/master/no078', no078sel: '#/master/no078', no014: '#/yoyaku/no014', no015: '#/yoyaku/no015', no023: '#/seikyu/no023' }[page] ?? (/^no0\d\d$/.test(page) ? '#/master/' + page : '')
 history.replaceState(null, '', location.pathname + location.search + hash)
 await import('../src/main.tsx')
 
