@@ -9,7 +9,7 @@
 //   削除は、分割部屋設定がある部屋（部屋分割区分＝分割有）なら「※合わせて分割部屋設定も削除します。」も出す
 //   コンボの値：区分は「0 …」「1 …」の先頭の数字。所属主室コードは一覧の何番目かで選び（現行どおり）、保存は先頭の4桁
 //   分割個数・収容人数・面積・冷暖房料・内線番号は数字だけ
-//   「分割部屋設定」（部屋分割区分＝分割有のとき押せる）は No.81 の画面（まだ作っていないので準備中）
+//   「分割部屋設定」（部屋分割区分＝分割有のとき押せる）は No.81 の画面へ（施設・部屋コードを渡す）
 // Web版で変えたところ（No.78 と同じ）：一覧は共通の KanriList（「選択」は行の Enter／ダブルクリック、「*」は「新規」ボタン）
 // 2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」
 import { useEffect, useState } from 'react'
@@ -88,10 +88,11 @@ const INDEX_KEYS = ['kaskbn', 'bunkbn', 'okukbn', 'timkbn', 'timkbn2', 'timkbn3'
 
 interface Props {
   user: LoginUser
+  onNavigate: (hash: string) => void
   onClose: () => void
 }
 
-export default function No080Heya({ user, onClose }: Props) {
+export default function No080Heya({ user, onNavigate, onClose }: Props) {
   const [combos, setCombos] = useState<Combos | null>(null)
   const [sisecd, setSisecd] = useState('')
   const [rows, setRows] = useState<KanriRow[]>([])
@@ -339,7 +340,7 @@ export default function No080Heya({ user, onClose }: Props) {
                 {sel('貸出対象', 'kaskbn', KASKBN)}
                 <div className="d-flex align-items-center gap-2">
                   {sel('部屋分割区分', 'bunkbn', BUNKBN)}
-                  <Button size="sm" variant="light" className="border mb-1" disabled={mode !== 'edit' || Number(v.bunkbn) <= 0} onClick={() => setMessages([{ title: TITLE, message: '「分割部屋設定」（No.81）は準備中です。' }])}>
+                  <Button size="sm" variant="light" className="border mb-1" disabled={mode !== 'edit' || Number(v.bunkbn) <= 0} onClick={() => onNavigate(`#/master/no081?sisecd=${encodeURIComponent(sisecd)}&heyacd=${encodeURIComponent(heyacd)}&from=no080`)}>
                     分割部屋設定
                   </Button>
                 </div>

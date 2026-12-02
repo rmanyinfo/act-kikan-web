@@ -12,6 +12,7 @@ import No075KanriMenu from './pages/Master/No075KanriMenu'
 import No077Calendar from './pages/Master/No077Calendar'
 import No079Shisetu from './pages/Master/No079Shisetu'
 import No080Heya from './pages/Master/No080Heya'
+import No081Bunkatu from './pages/Master/No081Bunkatu'
 import No086Dispchk from './pages/Master/No086Dispchk'
 import No087SaibanNendo from './pages/Master/No087SaibanNendo'
 import No015KokyakuSyokai from './pages/Yoyaku/No015KokyakuSyokai'
@@ -69,7 +70,16 @@ export default function App() {
         <No079Shisetu user={user} onClose={() => setHash('#/kanri')} />
       ) : path === '#/master/no080' ? (
         // No.80 部屋マスタ（2026-12-02）。閉じるとシステム管理メニューへ
-        <No080Heya user={user} onClose={() => setHash('#/kanri')} />
+        <No080Heya user={user} onNavigate={setHash} onClose={() => setHash('#/kanri')} />
+      ) : path === '#/master/no081' ? (
+        // No.81 分割部屋マスタ（2026-12-02）。部屋マスタの「分割部屋設定」から ?sisecd=&heyacd= で開き、閉じると部屋マスタへ
+        <No081Bunkatu
+          key={(params.get('sisecd') ?? '') + (params.get('heyacd') ?? '')}
+          user={user}
+          sisecd={params.get('sisecd') ?? ''}
+          heyacd={params.get('heyacd') ?? ''}
+          onClose={() => setHash(params.get('from') === 'no080' ? '#/master/no080' : '#/kanri')}
+        />
       ) : path === '#/master/no086' ? (
         // No.86 編集中メンテナンス（2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」）。閉じるとシステム管理メニューへ
         <No086Dispchk user={user} onClose={() => setHash('#/kanri')} />
