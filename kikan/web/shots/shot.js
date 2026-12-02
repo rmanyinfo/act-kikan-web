@@ -92,7 +92,7 @@ window.fetch = async (url) => {
   })
 }
 
-const hash = { menu: '', no078: '#/master/no078', no078sel: '#/master/no078', no014: '#/yoyaku/no014', no015: '#/yoyaku/no015', no023: '#/seikyu/no023?yoyano=2500018&seino=2500018-02' }[page] ?? (/^no0\d\d$/.test(page) ? '#/master/' + page : '')
+const hash = { menu: '', no078: '#/master/no078', no078sel: '#/master/no078', no014: '#/yoyaku/no014', no015: '#/yoyaku/no015', no023: '#/seikyu/no023?yoyano=2500018&seino=2500018-02', sample: '#/sample/codes' }[page] ?? (/^no0\d\d$/.test(page) ? '#/master/' + page : '')
 history.replaceState(null, '', location.pathname + location.search + hash)
 await import('../src/main.tsx')
 

@@ -13,7 +13,10 @@
 // 現行の「絞込」（5条件のダイアログ）・「列固定」・列の並び替えは、共通部品の次の段階で足す（docs/共通部品_計画.md）。
 // 2026-12-01 古屋さん依頼「共通部品②」
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
-import { Button, Modal } from 'react-bootstrap'
+import { Button } from 'react-bootstrap'
+import DesignerForm, { type DLayout } from '../../components/DesignerForm'
+import WinDialog from '../../components/WinDialog'
+import sortLayout from '../../layouts/narabekae.json'
 
 export interface KanriColumn {
   /** 行データのキー */
@@ -410,47 +413,35 @@ function SortDialog({
     if (show) setKeys([0, 1, 2].map((i) => current[i] ?? { key: '', desc: false }))
   }, [show, current])
 
-  const titles = ['最優先されるキー', '２番目に優先されるキー', '３番目に優先されるキー']
+  // 配置・文字は現行 FormNarabekae.Designer.vb どおり（layouts/narabekae.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  // 「実行」「解除」は現行ではボタンの見た目のラジオボタン。押したら閉じる（「実行後にパネルを閉じる」は Web 版ではいつも閉じる）
+  const items = columns.map((c) => ({ value: c.key, label: c.caption }))
   return (
-    <Modal show={show} onHide={() => onClose(null)} centered size="sm">
-      <Modal.Header closeButton className="py-2">
-        <Modal.Title as="h6" className="mb-0">
-          並替
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
-        {keys.map((k, i) => (
-          <fieldset key={i} className="border rounded px-2 pb-2 mb-2">
-            <legend className="float-none w-auto px-1 fs-6 mb-0">{titles[i]}</legend>
-            <select
-              className="form-select form-select-sm mb-1"
-              value={k.key}
-              onChange={(e) => setKeys(keys.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))}
-            >
-              <option value=""></option>
-              {columns.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.caption}
-                </option>
-              ))}
-            </select>
-            <label className="me-3">
-              <input type="radio" checked={!k.desc} onChange={() => setKeys(keys.map((x, j) => (j === i ? { ...x, desc: false } : x)))} /> 昇順
-            </label>
-            <label>
-              <input type="radio" checked={k.desc} onChange={() => setKeys(keys.map((x, j) => (j === i ? { ...x, desc: true } : x)))} /> 降順
-            </label>
-          </fieldset>
-        ))}
-      </Modal.Body>
-      <Modal.Footer className="py-1">
-        <Button size="sm" variant="light" className="border" onClick={() => onClose(keys.filter((k) => k.key !== ''))}>
-          実行
-        </Button>
-        <Button size="sm" variant="light" className="border" onClick={() => onClose([])}>
-          解除
-        </Button>
-      </Modal.Footer>
-    </Modal>
+    <WinDialog show={show} layout={sortLayout as DLayout} onHide={() => onClose(null)}>
+      <DesignerForm
+        layout={sortLayout as DLayout}
+        field={(c) => {
+          const m = /^(Field|Asc|Desc)(\d)$/.exec(c.n)
+          if (!m) return c.n === 'chkClose' ? { checked: true, disabled: true } : undefined
+          const i = Number(m[2]) - 1
+          const k = keys[i] ?? { key: '', desc: false }
+          const set = (patch: Partial<SortKey>) => setKeys(keys.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+          if (m[1] === 'Field') return { value: k.key, items, onChange: (v) => set({ key: v }) }
+          return { checked: m[1] === 'Desc' ? k.desc : !k.desc, onCheck: () => set({ desc: m[1] === 'Desc' }) }
+        }}
+        render={{
+          btnJikko: (
+            <Button size="sm" variant="light" onClick={() => onClose(keys.filter((k) => k.key !== ''))}>
+              実行
+            </Button>
+          ),
+          btnKaijo: (
+            <Button size="sm" variant="light" onClick={() => onClose([])}>
+              解除
+            </Button>
+          ),
+        }}
+      />
+    </WinDialog>
   )
 }

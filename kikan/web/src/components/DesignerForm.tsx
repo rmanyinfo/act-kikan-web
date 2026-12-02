@@ -185,6 +185,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
               className={`${bc} ${buttonClass?.(c.n) ?? ''}`}
               style={{ ...style, color: winColor(c.fc), whiteSpace: 'pre-line' }}
               disabled={disabled?.(c.n) ?? !onButton}
+              data-name={c.n}
               onClick={() => onButton?.(c.n)}
             >
               {caption}
