@@ -27,3 +27,6 @@ DbConnection.xml
 
 # DLL比較などの作業用（2026-12-02）
 /作業/
+
+# サーバー環境調査の出力（PC名・IPなどが入る。2026-12-02）
+deploy/server_env/server_env_*.txt
