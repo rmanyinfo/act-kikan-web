@@ -12,7 +12,8 @@
 # ・15 側は読むだけ（pg_dump・pg_dumpall・SELECT だけ）。何も変えない。
 # ・ダンプファイルは 作業\pg18（Git に入らない）に置く。
 # 2026-12-02 古屋さん依頼「PostgreSQL 18.7 を並べて入れ、開発DBを 18 に移す」
-$ErrorActionPreference = 'Stop'
+# psql などが stderr に WARNING を出しても止まらないよう、Continue にして終了コードで判定する（2026-12-02 修正：MD5 の WARNING で止まった）
+$ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $OutputEncoding = [Text.Encoding]::UTF8
 
@@ -64,18 +65,26 @@ try {
     # ── ロール（globals）
     Say '[2/5] ロールを写す（postgres は写さない）'
     $env:PGCLIENTENCODING = 'UTF8'
-    $cmd = """$bin\pg_dumpall.exe"" -h localhost -p 5432 -U postgres --globals-only --no-tablespaces | findstr /V /C:""ROLE postgres"" > ""$work\globals.tmp"""
-    # パスワードは環境変数で子のプロセスに渡す（コマンドの文字には入れない）。
-    # globals.tmp はロールの定義（パスワードのハッシュを含む）なので、18 に流したらすぐ空にする
-    $env:PGPASSWORD = $pw15
-    cmd /c $cmd | Out-Null
-    Remove-Item Env:PGPASSWORD
-    $env:PGPASSWORD = $pw18
-    $g = & $psql -h localhost -p 5433 -U postgres -d postgres -X -q -f "$work\globals.tmp" 2>&1
-    Remove-Item Env:PGPASSWORD
-    [IO.File]::WriteAllText("$work\globals.tmp", '')
-    $gErr = @($g | Where-Object { "$_" -match 'ERROR' -and "$_" -notmatch 'already exists' })
-    if ($gErr.Count -gt 0) { Say "  ロールでエラー：$($gErr -join ' / ')" 'Yellow' } else { Say '  ロール：OK' }
+    # 再実行のとき：act_app が 18 に既にあれば、ロールは写し終わっているので飛ばす（既にあるロールを作り直さない）
+    $hasApp = (Q '5433' 'postgres' "select count(*) from pg_roles where rolname = 'act_app'")[0]
+    if ($hasApp -ne '0') {
+        Say '  ロール：18 に既にあるので飛ばします。'
+    } else {
+        $tmp = Join-Path $work 'globals.tmp'
+        $cmd = """$bin\pg_dumpall.exe"" -h localhost -p 5432 -U postgres --globals-only --no-tablespaces | findstr /V /C:""ROLE postgres"" > ""$tmp"""
+        # パスワードは環境変数で子のプロセスに渡す（コマンドの文字には入れない）。
+        # globals.tmp はロールの定義（パスワードのハッシュを含む）なので、18 に流したらすぐ消す（作業フォルダの中だけ。Git には入らない）
+        $env:PGPASSWORD = $pw15
+        cmd /c $cmd 2>&1 | Out-Null
+        Remove-Item Env:PGPASSWORD
+        $env:PGPASSWORD = $pw18
+        # 15 のパスワードが MD5 のため「MD5暗号化パスワードを設定しています」の WARNING が出るが、失敗ではない（act_app は [5/5] で SCRAM に設定し直す）
+        $g = & $psql -h localhost -p 5433 -U postgres -d postgres -X -q -f $tmp 2>&1 | ForEach-Object { "$_" }
+        Remove-Item Env:PGPASSWORD
+        Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+        $gErr = @($g | Where-Object { ($_ -match 'ERROR|エラー') -and ($_ -notmatch 'already exists|既に存在') })
+        if ($gErr.Count -gt 0) { Say "  ロールでエラー：$($gErr -join ' / ')" 'Yellow' } else { Say '  ロール：OK' }
+    }
 
     # ── DB ごとに取り出して戻す
     Say '[3/5] DB を写す（1つ数分かかります）'
@@ -156,5 +165,6 @@ order by t.table_name
     $pw15 = $null; $pw18 = $null
     Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
     Remove-Item Env:PW15 -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $work 'globals.tmp') -Force -ErrorAction SilentlyContinue
     [IO.File]::WriteAllLines($result, $log, (New-Object Text.UTF8Encoding($true)))
 }
