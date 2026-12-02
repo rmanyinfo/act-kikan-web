@@ -77,4 +77,9 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::put('/no079/shisetu', [\App\Http\Controllers\Master\No079ShisetuController::class, 'update']);
     Route::delete('/no079/shisetu', [\App\Http\Controllers\Master\No079ShisetuController::class, 'destroy']);
     Route::put('/no079/kyukan', [\App\Http\Controllers\Master\No079ShisetuController::class, 'kyukan']);
+    // No.77 カレンダマスタ（2026-12-02）
+    Route::get('/no077/sisetsu', [\App\Http\Controllers\Master\No077CalendarController::class, 'sisetsu']);
+    Route::get('/no077/calendar', [\App\Http\Controllers\Master\No077CalendarController::class, 'show']);
+    Route::post('/no077/calendar', [\App\Http\Controllers\Master\No077CalendarController::class, 'store']);
+    Route::post('/no077/yoyakujyokyo', [\App\Http\Controllers\Master\No077CalendarController::class, 'yoyakujyokyo']);
 });

@@ -107,8 +107,10 @@ abstract class BaseRepository
         }
 
         return DB::transaction(function () use ($kind, $fn) {
-            // 現行は IsolationLevel.Serializable で開いていた
-            $this->run($kind, fn () => DB::statement('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE'));
+            // 現行は IsolationLevel.Serializable で開いていた（外側のトランザクションの中で呼ばれたときは、外側に合わせる）
+            if (DB::transactionLevel() === 1) {
+                $this->run($kind, fn () => DB::statement('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE'));
+            }
 
             return $fn();
         });
