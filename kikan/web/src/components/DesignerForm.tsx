@@ -31,6 +31,8 @@ export interface DCtl {
   max?: number
   dock?: string
   auto?: boolean
+  /** BorderStyle（'1'＝FixedSingle、'3d'＝Fixed3D） */
+  bs?: string
 }
 
 export interface DLayout {
@@ -169,7 +171,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
     switch (c.t) {
       case 'Label':
         return (
-          <Pos key={c.n} {...box} noFill className="label" style={{ ...font, background: winColor(c.bc), display: 'flex', ...(c.ta ? ALIGN[c.ta] : {}), whiteSpace: c.auto ? 'nowrap' : 'normal' }}>
+          <Pos key={c.n} {...box} noFill className="label" style={{ ...font, background: winColor(c.bc), display: 'flex', ...(c.ta ? ALIGN[c.ta] : {}), whiteSpace: c.auto ? 'nowrap' : 'normal', border: c.bs ? (c.bs === '3d' ? '2px inset #a0a0a0' : '1px solid #000') : undefined }}>
             <span>{lines(caption)}</span>
           </Pos>
         )
@@ -257,13 +259,13 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
         )
       case 'GroupBox':
         return (
-          <PosGroup key={c.n} {...box} text={caption} style={{ ...font, background: winColor(c.bc) }}>
+          <PosGroup key={c.n} {...box} text={caption} style={{ ...font, ...(c.bc ? { background: winColor(c.bc) } : {}) }}>
             {kids(c.n).map(draw)}
           </PosGroup>
         )
       case 'Panel':
         return (
-          <Pos key={c.n} {...box} noFill style={{ background: winColor(c.bc) }}>
+          <Pos key={c.n} {...box} noFill style={{ background: winColor(c.bc), border: c.bs ? (c.bs === '3d' ? '2px inset #a0a0a0' : '1px solid #000') : undefined }}>
             {kids(c.n).map(draw)}
           </Pos>
         )

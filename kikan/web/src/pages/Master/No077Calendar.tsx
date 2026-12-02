@@ -12,10 +12,11 @@
 // Web版で変えたところ：主要施設の10施設の書き込みを1つのトランザクションにした（現行は途中で失敗するとそこまでが残る）
 // 2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」
 import { useCallback, useEffect, useState } from 'react'
-import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { type DLayout } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import layout from '../../layouts/no077.json'
 
 const TITLE = 'カレンダマスタ メンテナンス'
 const API = '/master/no077'
@@ -36,15 +37,6 @@ const MARKS = [
   { mark: '&', small: '他', legend: 'その他', bg: 'yellowgreen', fg: 'black' },
 ]
 const colorOf = (sitei: string) => MARKS.find((m) => m.mark === sitei) ?? MARKS[0]
-const WEEK = [
-  { t: '日', c: 'red' },
-  { t: '月', c: 'black' },
-  { t: '火', c: 'black' },
-  { t: '水', c: 'black' },
-  { t: '木', c: 'black' },
-  { t: '金', c: 'black' },
-  { t: '土', c: 'blue' },
-]
 
 const thisMonth = () => {
   const d = new Date()
@@ -56,7 +48,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No077Calendar({ user, onClose }: Props) {
+export default function No077Calendar({ onClose }: Props) {
   const [sisetsu, setSisetsu] = useState<{ cd: string; nm: string }[]>([])
   const [sisecd, setSisecd] = useState('')
   const [month, setMonth] = useState(thisMonth()) // yyyy-MM
@@ -142,91 +134,59 @@ export default function No077Calendar({ user, onClose }: Props) {
   // 日曜始まりのマス目（前の空き＋日数）
   const cells: (number | null)[] = [...Array(firstWeek).fill(null), ...Array.from({ length: lastDay }, (_, i) => i + 1)]
 
-  return (
-    <div className="p-3" style={{ maxWidth: 1584, minHeight: 861, background: 'tan' }}>
-      <div className="d-flex align-items-start mb-3">
-        <h4 className="flex-grow-1 text-center mb-0" style={{ color: 'orangered', fontWeight: 'bold' }}>
-          {TITLE}
-        </h4>
-        <Button variant="light" className="border me-2" style={{ width: 88, height: 47, fontSize: 12 }} disabled={sisecd === '' || busy} onClick={() => setConfirm(mode === 'add' ? `${ymText} のカレンダーを新規登録しますか？` : `${ymText} のカレンダーを更新しますか？`)}>
-          登録/更新
-        </Button>
-        <Button style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={onClose}>
-          閉じる
-        </Button>
-      </div>
-
-      <div className="d-flex align-items-center gap-3 mb-3" style={{ paddingLeft: 160 }}>
-        <span>施設</span>
-        <select className="win-input" style={{ width: 220, height: 26 }} value={sisecd} onChange={(e) => setSisecd(e.target.value)} aria-label="施設">
-          <option value="" />
-          {sisetsu.map((s) => (
-            <option key={s.cd} value={s.cd}>
-              {s.cd} {s.nm}
-            </option>
-          ))}
-        </select>
-        <span className="ms-5">対象年月</span>
-        <input type="month" className="win-input" style={{ width: 175, height: 26 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="対象年月" />
-        <span className="ms-5" style={{ color: '#0078d7', minWidth: 64 }}>
-          {mode === 'add' ? '新規' : mode === 'update' ? '更新' : ''}
-        </span>
-      </div>
-
-      <div className="d-flex gap-4">
-        <div style={{ marginLeft: 160 }}>
-          <div className="d-grid" style={{ gridTemplateColumns: 'repeat(7, 144px)', columnGap: 8 }}>
-            {WEEK.map((w) => (
-              <div key={w.t} className="text-center fs-4" style={{ color: w.c, height: 48 }}>
-                {w.t}
-              </div>
-            ))}
-          </div>
-          <div className="d-grid" style={{ gridTemplateColumns: 'repeat(7, 144px)', columnGap: 8, rowGap: 16 }}>
-            {cells.map((d, i) =>
-              d === null ? (
-                <div key={`e${i}`} />
-              ) : (
-                <div key={d} style={{ border: '1px solid #555', height: 72, background: 'white' }}>
-                  <div
-                    className="text-center fs-3"
-                    style={{ height: 48, lineHeight: '48px', background: sisecd ? colorOf(days[d - 1]?.sitei ?? '').bg : 'white', color: sisecd ? colorOf(days[d - 1]?.sitei ?? '').fg : 'black' }}
-                  >
-                    {d}
-                  </div>
-                  <div className="d-flex">
-                    {MARKS.map((mk) => (
-                      <button
-                        key={mk.legend}
-                        type="button"
-                        title={mk.legend}
-                        onClick={() => setSitei(d - 1, mk.mark)}
-                        style={{ width: 24, height: 24, padding: 0, border: '1px solid #888', background: mk.bg, color: mk.fg, fontSize: 12, lineHeight: '22px' }}
-                      >
-                        {mk.small}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ),
-            )}
-          </div>
-        </div>
-        <div className="d-flex flex-column gap-4" style={{ marginTop: 56 }}>
-          {MARKS.map((mk) => (
-            <div key={mk.legend} className="text-center border" style={{ width: 77, height: 24, lineHeight: '22px', background: mk.bg, color: mk.fg }}>
-              {mk.legend}
+  // 配置・文字・色は現行 frmCalMst.Designer.vb どおり（layouts/no077.json）。日の枠（pnlDay を並べる所）は pnlCal の中に描く
+  // 2026-12-02 古屋さん依頼「他の画面も合わせて」
+  const cal = (
+    <div className="d-grid" style={{ gridTemplateColumns: 'repeat(7, 144px)', columnGap: 8, rowGap: 16 }}>
+      {cells.map((d, i) =>
+        d === null ? (
+          <div key={`e${i}`} />
+        ) : (
+          <div key={d} style={{ border: '1px solid #000', height: 72, background: 'white' }}>
+            <div
+              className="text-center"
+              style={{ height: 47, lineHeight: '47px', fontSize: 27, background: sisecd ? colorOf(days[d - 1]?.sitei ?? '').bg : 'white', color: sisecd ? colorOf(days[d - 1]?.sitei ?? '').fg : 'black' }}
+            >
+              {d}
             </div>
-          ))}
-        </div>
-      </div>
+            <div className="d-flex">
+              {MARKS.map((mk) => (
+                <button
+                  key={mk.legend}
+                  type="button"
+                  title={mk.legend}
+                  onClick={() => setSitei(d - 1, mk.mark)}
+                  style={{ width: 24, height: 23, padding: 0, border: '1px solid #000', background: mk.bg, color: mk.fg, fontSize: 13, lineHeight: '21px' }}
+                >
+                  {mk.small}
+                </button>
+              ))}
+            </div>
+          </div>
+        ),
+      )}
+    </div>
+  )
 
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.77</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
+  return (
+    <div className="p-2">
+      <DesignerForm
+        layout={layout as DLayout}
+        field={(c) =>
+          c.n === 'cmbSisetsu' ? { value: sisecd, onChange: setSisecd, items: sisetsu.map((s) => ({ value: s.cd, label: `${s.cd} ${s.nm}` })) } : undefined
+        }
+        text={(c) => (c.n === 'lblMessage' ? (mode === 'add' ? '新規' : mode === 'update' ? '更新' : '') : undefined)}
+        render={{
+          pnlCal: cal,
+          // 現行の DateTimePicker は年月だけを出す書式
+          dtpTaisyo: <input type="month" className="win-input" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="対象年月" />,
+          ProgressBar1: busy ? <progress style={{ width: '100%', height: '100%' }} /> : null,
+        }}
+        onButton={(n) =>
+          n === 'btnClose' ? onClose() : n === 'btnUpdate' ? setConfirm(mode === 'add' ? `${ymText} のカレンダーを新規登録しますか？` : `${ymText} のカレンダーを更新しますか？`) : undefined
+        }
+        disabled={(n) => n === 'btnUpdate' && (sisecd === '' || busy)}
+      />
       <ConfirmDialog
         title={mode === 'add' ? '新規登録' : '更新'}
         message={confirm}

@@ -19,6 +19,8 @@ const fx = {
   '/auth/me': { loggedIn: true, loginId: '00001', loginName: 'テスト担当' },
   '/master/no078/cdsyu': { rows: [{ cdsyu: 'TEST01', cdsynm: 'テスト種別' }, { cdsyu: 'TEST02', cdsynm: 'テスト種別２' }] },
   '/master/no078/codes': { rows: codes },
+  '/master/no079/list': { rows: [{ sisecd: '01', sisenm: 'テスト施設', post: '000-0000', addr1: 'テスト住所', tel: '000-000-0000' }] },
+  '/master/no080/combos': { sisetsu: [{ cd: '01', nm: 'テスト施設' }], heyakb: [], timkbn: [], reikbn: [], keicd: [], bihin: [] },
   '/master/no087': {
     rows: [
       { saisyu: 'NYUNO', siyouy: 2026, newno: 3464 },
@@ -55,9 +57,10 @@ const fx = {
 window.fetch = async (url) => {
   const u = new URL(url, location.origin)
   const p = u.pathname.replace(/^\/api/, '')
-  const body = fx[p]
+  // 架空データの無い読込は空の一覧で答える（画面の形だけ見る）
+  const body = fx[p] ?? { rows: [], row: null }
   return new Response(JSON.stringify(body ?? { messages: [{ title: '見本', message: '架空データがありません' }] }), {
-    status: body ? 200 : 404,
+    status: 200,
     headers: { 'Content-Type': 'application/json' },
   })
 }

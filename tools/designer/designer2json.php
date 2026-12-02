@@ -32,6 +32,8 @@ $lines = preg_split('/\r?\n/', $text);
 
 $ctl = [];
 $parent = [];
+// Controls.Add の順（WinForms は先に足した部品ほど手前に出る）
+$addIdx = [];
 $order = [];
 $get = static function (string $name) use (&$ctl, &$order): array {
     if (! isset($ctl[$name])) {
@@ -57,10 +59,12 @@ foreach ($lines as $ln) {
     // Me.Parent.Controls.Add(Me.X)
     if (preg_match('/^Me\.(\w+)\.Controls\.Add\(Me\.(\w+)\)/', $ln, $m)) {
         $parent[$m[2]] = $m[1];
+        $addIdx[$m[2]] = count($addIdx);
         continue;
     }
     if (preg_match('/^Me\.Controls\.Add\(Me\.(\w+)\)/', $ln, $m)) {
         $parent[$m[1]] = '(form)';
+        $addIdx[$m[1]] = count($addIdx);
         continue;
     }
     // Me.X.Prop = value   /  Me.Prop = value（フォーム）
@@ -144,6 +148,8 @@ if (in_array('--layout', $args, true)) {
     $keep = ['Label', 'Button', 'TextBox', 'ComboBox', 'DateTimePicker', 'CheckBox', 'RadioButton', 'GroupBox', 'Panel', 'DataGridView',
         'TabControl', 'TabPage', 'PictureBox', 'ProgressBar', 'NumericUpDown', 'StatusStrip', 'ListBox'];
     $form = $ctl['(form)'] ?? [];
+    // 描く順：Controls.Add の遅いものから（あとに描くほど手前になるので、現行の重なり方と同じになる）
+    usort($rows, static fn ($a, $b) => ($addIdx[$b['name']] ?? -1) <=> ($addIdx[$a['name']] ?? -1));
     $out = ['form' => ['w' => $form['w'] ?? 0, 'h' => $form['h'] ?? 0, 'pt' => $form['pt'] ?? 9, 'back' => $form['backColor'] ?? null, 'text' => $form['text'] ?? ''], 'ctls' => []];
     $ta = static function (?string $v): ?string {
         if ($v === null || ! preg_match('/(Top|Middle|Bottom)(Left|Center|Right)/', $v, $m)) {
@@ -185,6 +191,9 @@ if (in_array('--layout', $args, true)) {
         }
         if (isset($c['maxLength']) && ctype_digit((string) $c['maxLength'])) {
             $o['max'] = (int) $c['maxLength'];
+        }
+        if (($c['borderStyle'] ?? '') === 'FixedSingle' || ($c['borderStyle'] ?? '') === 'Fixed3D') {
+            $o['bs'] = $c['borderStyle'] === 'Fixed3D' ? '3d' : '1';
         }
         if (isset($c['dock'])) {
             $o['dock'] = $c['dock'];

@@ -14,7 +14,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import { Pos } from '../../components/Pos'
+import layout from '../../layouts/no079.json'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 
 const TITLE = '施設マスタ メンテナンス'
@@ -85,7 +88,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No079Shisetu({ user, onClose }: Props) {
+export default function No079Shisetu({ onClose }: Props) {
   const [rows, setRows] = useState<KanriRow[]>([])
   const [mode, setMode] = useState<Mode>('none')
   const [base, setBase] = useState<Base>(EMPTY_BASE)
@@ -178,164 +181,90 @@ export default function No079Shisetu({ user, onClose }: Props) {
   const num = (v: string, minus = false) => v.replace(minus ? /[^0-9-]/g : /[^0-9]/g, '')
   const setB = (k: keyof Base, v: string) => setBase({ ...base, [k]: v })
 
-  const kyukanBox = (n: 1 | 2, k: Kyukan, set: (k: Kyukan) => void) => {
-    const can = mode === 'edit' && k.sitei
-    const t = (key: 'kyubs1' | 'kyube1' | 'kyubs2' | 'kyube2') => (
-      <input className="win-input text-end" style={{ width: 80, height: 24 }} maxLength={10} value={k[key]} readOnly={!can} onChange={(e) => set({ ...k, [key]: num(e.target.value) })} />
-    )
-    const youbi = (key: 'kyubd1' | 'kyubd2') => (
-      <select className="win-input" style={{ width: 70, height: 24 }} value={k[key]} disabled={!can} onChange={(e) => set({ ...k, [key]: Number(e.target.value) })}>
-        {YOUBI.map((y, i) => (
-          <option key={i} value={i}>
-            {y}
-          </option>
-        ))}
-      </select>
-    )
-    return (
-      <fieldset className="border rounded px-3 pb-2" style={{ width: 560 }}>
-        <legend className="float-none w-auto px-1 fs-6 mb-0">
-          <label className="win-radio">
-            <input type="checkbox" checked={k.sitei} disabled={mode !== 'edit'} onChange={(e) => set({ ...k, sitei: e.target.checked })} />
-            {`<休館指定${n}>`}
-          </label>
-        </legend>
-        <div className="d-flex align-items-center gap-2 mb-1">
-          <span style={{ width: 120 }}>休館日{n}</span>
-          {t('kyubs1')} ～ {t('kyube1')}
-          <span className="ms-3" />
-          {t('kyubs2')} ～ {t('kyube2')}
-        </div>
-        <div className="d-flex align-items-center gap-3 mb-1">
-          <span style={{ width: 112 }}>休館週指定{n}</span>
-          {k.kyubw.map((w, i) => (
-            <label key={i} className="win-radio">
-              <input
-                type="checkbox"
-                checked={w}
-                disabled={!can}
-                onChange={(e) => set({ ...k, kyubw: k.kyubw.map((x, j) => (j === i ? e.target.checked : x)) })}
-              />
-              第{i + 1}週
-            </label>
-          ))}
-        </div>
-        <div className="d-flex align-items-center gap-2 mb-1">
-          <span style={{ width: 120 }}>休館曜日指定{n}</span>
-          {youbi('kyubd1')}
-          {youbi('kyubd2')}
-        </div>
-        <div className="d-flex align-items-center gap-2">
-          <span style={{ width: 120 }}>休館日{n}適用開始日</span>
-          <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={k.tekib} disabled={!can} onChange={(e) => set({ ...k, tekib: e.target.value })} />
-          <Button size="sm" className="ms-auto" style={{ background: '#646464', color: '#fff', border: 'none' }} disabled={!can} onClick={() => set({ ...EMPTY_KYUKAN, sitei: k.sitei })}>
-            クリア
-          </Button>
-        </div>
-      </fieldset>
-    )
-  }
-
   const ro = mode === 'none'
 
+  // 配置・文字・色は現行 frmMain.Designer.vb どおり（layouts/no079.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
+  // 休館情報の部品名：txtKkyubs{1|2}{n}・chkKkyubw{週}{n}・cmbKkyubd{1|2}{n}・dtpKtekib{n}・chkKsitei{n}（n は休館指定1・2）
+  const kyukan = (name: string): [Kyukan, (k: Kyukan) => void, string] | null => {
+    const m = /^(?:txt|chk|cmb|dtp)K(\w+?)(\d)$/.exec(name)
+    if (!m) return null
+    const n = m[2]
+    return n === '1' ? [k1, setK1, m[1]] : n === '2' ? [k2, setK2, m[1]] : null
+  }
+  const BASE: Record<string, keyof Base> = { txtBsisecd: 'sisecd', txtBsisenm: 'sisenm', txtBpost: 'post', txtBaddr1: 'addr1', txtBtel: 'tel', dtpEntymd: 'entymd', dtpRewymd: 'rewymd' }
+  const field = (c: DCtl): FieldBind | undefined => {
+    const b = BASE[c.n]
+    if (b) {
+      if (c.t === 'DateTimePicker') return { value: base[b], onChange: (v) => setB(b, v), disabled: ro }
+      const onChange = (v: string) => setB(b, b === 'post' || b === 'tel' ? num(v, true) : b === 'sisecd' ? num(v) : v)
+      return { value: base[b], onChange, readOnly: b === 'sisecd' ? mode !== 'new' : ro, maxLength: { sisecd: 2, sisenm: 30, post: 10, addr1: 60, tel: 12 }[b as string] }
+    }
+    const kk = kyukan(c.n)
+    if (!kk) return undefined
+    const [k, set, key] = kk
+    const can = mode === 'edit' && k.sitei
+    if (key === 'sitei') return { checked: k.sitei, onCheck: (v) => set({ ...k, sitei: v }), disabled: mode !== 'edit' }
+    const w = /^kyubw(\d)$/.exec(key)
+    if (w) {
+      const i = Number(w[1]) - 1
+      return { checked: k.kyubw[i], onCheck: (v) => set({ ...k, kyubw: k.kyubw.map((x, j) => (j === i ? v : x)) }), disabled: !can }
+    }
+    if (key === 'kyubd1' || key === 'kyubd2') {
+      return { value: String(k[key]), onChange: (v) => set({ ...k, [key]: Number(v) }), items: YOUBI.map((y, i) => ({ value: String(i), label: y })), noBlank: true, disabled: !can }
+    }
+    if (key === 'tekib') return { value: k.tekib, onChange: (v) => set({ ...k, tekib: v }), disabled: !can }
+    if (key === 'kyubs1' || key === 'kyube1' || key === 'kyubs2' || key === 'kyube2') {
+      return { value: k[key], onChange: (v) => set({ ...k, [key]: num(v) }), readOnly: !can, maxLength: 10, align: 'right' }
+    }
+    return undefined
+  }
+  const onButton = (n: string) => {
+    if (n === 'btnClose') onClose()
+    else if (n === 'btnClear') clearInput()
+    else if (n === 'btnBaddnew') ask('施設基本情報を新規登録します。', () => send('POST', `${API}/shisetu`, baseBody(), true))
+    else if (n === 'btnBupdate') ask('施設基本情報を更新します。', () => send('PUT', `${API}/shisetu`, baseBody(), true))
+    else if (n === 'btnBdelete') ask('施設基本情報を削除します。', () => send('DELETE', `${API}/shisetu`, { sisecd: base.sisecd }, true))
+    else if (n === 'btnKupdate') ask('休館情報を更新します。', () => send('PUT', `${API}/kyukan`, kyukanBody(), false))
+    else if (n === 'btnKclear1') setK1({ ...EMPTY_KYUKAN, sitei: k1.sitei })
+    else if (n === 'btnKclear2') setK2({ ...EMPTY_KYUKAN, sitei: k2.sitei })
+  }
+  const disabled = (n: string) => {
+    if (n === 'btnBaddnew') return mode !== 'new'
+    if (n === 'btnBupdate' || n === 'btnBdelete' || n === 'btnKupdate') return mode !== 'edit'
+    if (n === 'btnKclear1') return !(mode === 'edit' && k1.sitei)
+    if (n === 'btnKclear2') return !(mode === 'edit' && k2.sitei)
+    return false
+  }
+
   return (
-    <div className="p-3" style={{ maxWidth: 1600, background: 'tan', minHeight: 861 }}>
-      <div className="d-flex align-items-start mb-3">
-        <h4 className="flex-grow-1 text-center mb-0" style={{ color: 'orangered', fontWeight: 'bold' }}>
-          {TITLE}
-        </h4>
-        <Button className="me-2" style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={clearInput}>
-          クリア
-        </Button>
-        <Button style={{ width: 88, height: 47, fontSize: 12, background: '#646464', color: '#fff', border: 'none' }} onClick={onClose}>
-          閉じる
-        </Button>
-      </div>
-
-      <div className="d-flex mb-1">
-        <Button size="sm" variant="light" className="border" onClick={newRow} title="現行の一覧の最後の行「*」">
-          ＊ 新規
-        </Button>
-      </div>
-      <KanriList
-        columns={COLUMNS}
-        rows={rows}
-        rowKey={(r) => str(r.sisecd)}
-        storageKey="No079Shisetu"
-        startEmpty={false}
-        onOpen={(r) => void select(r)}
-        onMessage={(title, message) => setMessages([{ title: title || TITLE, message }])}
-        height={360}
-      />
-
-      <fieldset className="border rounded px-3 pb-2 mt-3" style={{ background: 'tan' }}>
-        <legend className="float-none w-auto px-1 fs-6 mb-0">施設基本情報</legend>
-        <div className="d-flex align-items-center gap-2 mb-2 flex-wrap">
-          <span>施設コード</span>
-          <input className="win-input" style={{ width: 60, height: 24 }} maxLength={2} value={base.sisecd} readOnly={mode !== 'new'} onChange={(e) => setB('sisecd', num(e.target.value))} />
-          <span className="ms-4">施設名称</span>
-          <input className="win-input" style={{ width: 420, height: 24 }} maxLength={30} value={base.sisenm} readOnly={ro} onChange={(e) => setB('sisenm', e.target.value)} />
-          <span className="ms-auto" />
-          <Button size="sm" variant="light" className="border" disabled={mode !== 'new'} onClick={() => ask('施設基本情報を新規登録します。', () => send('POST', `${API}/shisetu`, baseBody(), true))}>
-            新規登録
+    <div className="p-2">
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        onButton={onButton}
+        disabled={disabled}
+        render={{
+          dgvList: (
+            <KanriList
+              columns={COLUMNS}
+              rows={rows}
+              rowKey={(r) => str(r.sisecd)}
+              storageKey="No079Shisetu"
+              startEmpty={false}
+              hideToolbar
+              onOpen={(r) => void select(r)}
+              onMessage={(title, message) => setMessages([{ title: title || TITLE, message }])}
+            />
+          ),
+        }}
+      >
+        {/* 現行は一覧の最後の行「*」。Web 版はボタン（一覧の左上の空き） */}
+        <Pos x={15} y={56} w={80} h={24}>
+          <Button size="sm" variant="light" onClick={newRow} title="現行の一覧の最後の行「*」">
+            ＊ 新規
           </Button>
-          <Button size="sm" variant="light" className="border" disabled={mode !== 'edit'} onClick={() => ask('施設基本情報を更新します。', () => send('PUT', `${API}/shisetu`, baseBody(), true))}>
-            更新
-          </Button>
-          <Button
-            size="sm"
-            style={{ background: '#646464', color: '#fff', border: 'none' }}
-            disabled={mode !== 'edit'}
-            onClick={() => ask('施設基本情報を削除します。', () => send('DELETE', `${API}/shisetu`, { sisecd: base.sisecd }, true))}
-          >
-            削除
-          </Button>
-        </div>
-        <div className="d-flex align-items-center gap-2 flex-wrap">
-          <span>郵便番号</span>
-          <input className="win-input" style={{ width: 100, height: 24 }} maxLength={10} value={base.post} readOnly={ro} onChange={(e) => setB('post', num(e.target.value, true))} />
-          <span className="ms-4">住　　所</span>
-          <input className="win-input" style={{ width: 640, height: 24 }} maxLength={60} value={base.addr1} readOnly={ro} onChange={(e) => setB('addr1', e.target.value)} />
-          <span className="ms-4">電話番号</span>
-          <input className="win-input" style={{ width: 140, height: 24 }} maxLength={12} value={base.tel} readOnly={ro} onChange={(e) => setB('tel', num(e.target.value, true))} />
-        </div>
-      </fieldset>
-
-      <div className="d-flex gap-3 mt-3 align-items-start">
-        <fieldset className="border rounded px-3 pb-2 flex-grow-1">
-          <legend className="float-none w-auto px-1 fs-6 mb-0">休館情報</legend>
-          <div className="d-flex gap-3 flex-wrap align-items-end">
-            {kyukanBox(1, k1, setK1)}
-            {kyukanBox(2, k2, setK2)}
-            <Button
-              size="sm"
-              variant="light"
-              className="border"
-              disabled={mode !== 'edit'}
-              onClick={() => ask('休館情報を更新します。', () => send('PUT', `${API}/kyukan`, kyukanBody(), false))}
-            >
-              休館情報更新
-            </Button>
-          </div>
-        </fieldset>
-        <div>
-          <div className="d-flex align-items-center gap-2 mb-2">
-            <span style={{ width: 80 }}>登録年月日</span>
-            <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={base.entymd} disabled={ro} onChange={(e) => setB('entymd', e.target.value)} />
-          </div>
-          <div className="d-flex align-items-center gap-2">
-            <span style={{ width: 80 }}>最終更新日</span>
-            <input type="date" className="win-input" style={{ width: 150, height: 24 }} value={base.rewymd} disabled={ro} onChange={(e) => setB('rewymd', e.target.value)} />
-          </div>
-        </div>
-      </div>
-
-      <div className="win-status mt-3 border">
-        <span className="win-status-item">No.79</span>
-        <span className="win-status-spring" />
-        <span className="win-status-item">オペレーター名：{user.loginName}</span>
-      </div>
-
+        </Pos>
+      </DesignerForm>
       <ConfirmDialog
         title={TITLE}
         message={confirm?.message ?? null}

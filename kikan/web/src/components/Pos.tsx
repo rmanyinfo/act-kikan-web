@@ -78,7 +78,7 @@ export function Pos({ x, y, w, h, pt, bold, color, noFill, className, style, chi
  */
 export function PosGroup({ text, ...p }: PosProps & { text?: string }) {
   return (
-    <Pos {...p} noFill className={`win-groupbox ${p.className ?? ''}`}>
+    <Pos {...p} noFill className={`win-groupbox ${p.className ?? ''}`} style={{ background: 'inherit', ...p.style }}>
       <div className="win-groupbox-frame" />
       {text ? <span className="win-groupbox-text">{text}</span> : null}
       {p.children}
