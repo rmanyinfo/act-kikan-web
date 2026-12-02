@@ -31,6 +31,13 @@ Listen {{PORT}}
         AllowOverride All
         # In-house LAN and this server only (the Windows Firewall rule also limits port {{PORT}})
         Require ip {{LAN}} 127.0.0.1 ::1
+        # The existing httpd.conf uses the old style "Order / Deny from all" (mod_access_compat) for <Directory />.
+        # That is inherited here and denies every request (AH01797), so allow the same range in the old style too.
+        # (2026-12-02 found on NASB: 403 on port {{PORT}}. Reproduced and fixed with Apache 2.4.58.)
+        <IfModule access_compat_module>
+            Order allow,deny
+            Allow from {{LAN}} 127.0.0.1 ::1
+        </IfModule>
 
         # PHP files in this folder go to PHP 8.5 (FastCGI), not to the server-wide mod_php
         <FilesMatch "\.php$">
