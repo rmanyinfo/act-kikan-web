@@ -39,7 +39,7 @@ if (Test-Path $ENV_FILE) {
     $get = { param($k) ($lines | Where-Object { $_ -match "^$k=" } | Select-Object -First 1) -replace "^$k=", '' }
     Show 'APP_ENV' ((& $get 'APP_ENV') -eq 'production') (& $get 'APP_ENV') 'production にする'
     Show 'APP_DEBUG' ((& $get 'APP_DEBUG') -eq 'false') (& $get 'APP_DEBUG') 'false にする'
-    Show 'APP_KEY' ((& $get 'APP_KEY') -match '^base64:') $(if ((& $get 'APP_KEY') -match '^base64:') { '設定あり' } else { 'なし' }) 'docs の「.env を作る」の key:generate'
+    Show 'APP_KEY' ((& $get 'APP_KEY') -match '^base64:') $(if ((& $get 'APP_KEY') -match '^base64:') { '設定あり' } else { 'なし' }) 'docs の「6. .env を作る」の php.exe -r ... で作った base64:... を APP_KEY= の後ろに書く'
     Show 'DB_DATABASE' ((& $get 'DB_DATABASE') -ne '') (& $get 'DB_DATABASE') '共用 DB の名前（act_kikan）'
     Show 'DB_PASSWORD' ((& $get 'DB_PASSWORD') -ne '') $(if ((& $get 'DB_PASSWORD') -ne '') { '設定あり（値は出しません）' } else { 'なし' }) 'DB の準備のあとで書く'
     $w = (& $get 'KIKAN_ALLOW_WRITE')
