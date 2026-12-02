@@ -80,6 +80,16 @@ class RyokinMasterRepository extends BaseRepository
     }
 
     /**
+     * 照合用の諸室の予約
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function verifySyosituRows(int $from, int $to): array
+    {
+        return $this->select($this->sql('Common/Ryokin/verify_Syositu'), ['from' => $from, 'to' => $to]);
+    }
+
+    /**
      * 照合用の予約詳細
      *
      * @return list<array<string, mixed>>

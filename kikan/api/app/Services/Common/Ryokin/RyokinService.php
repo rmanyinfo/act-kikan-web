@@ -99,4 +99,24 @@ class RyokinService
 
         return ['in' => $in, 'out' => $calc->main($in, $this->master->heyashiyoryo($sisecd, $heyacd), $this->master->unyojyoken(), $asterisk)];
     }
+
+    /**
+     * 予約詳細1行の市負担額（現行：市負担の適用（tekiflg）があるとき MAIN_SEC_SFTN を市負担率（kgritu）で呼んだ OUTSFTN）
+     *
+     * @param array<string, mixed>      $s
+     * @param array<string, int|string> $in calcSyosai の入力
+     */
+    public function sftnSyosai(array $s, array $in, SiyouryoCalc $calc): int
+    {
+        if ((int) ($s['tekiflg'] ?? 0) !== 1) {
+            return 0;
+        }
+        $sisecd = (string) $s['sisecd'];
+        $heyacd = (string) $s['heyacd'];
+        $heya = $this->master->heya($sisecd, $heyacd) ?? [];
+        $out = $calc->mainSftn($in + ['insftnri' => (int) ($s['kgritu'] ?? 0)], $this->master->heyashiyoryo($sisecd, $heyacd), $this->master->unyojyoken(),
+            str_starts_with((string) ($heya['heyanm'] ?? ''), '＊'));
+
+        return VbMath::cint($out['OUTSFTN']);
+    }
 }

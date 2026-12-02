@@ -77,6 +77,15 @@ class RyokinVerify extends Command
                     $byField[$col] = ($byField[$col] ?? 0) + 1;
                 }
             }
+            // 市負担額（市負担の適用があるときだけ）
+            if ((int) $s['tekiflg'] === 1) {
+                $sf = $service->sftnSyosai($s, $in, $calc);
+                if ($sf !== (int) $s['sftng']) {
+                    $diff[] = "sftng:{$s['sftng']}->{$sf}";
+                    $byField['sftng'] = ($byField['sftng'] ?? 0) + 1;
+                }
+                $byField['(市負担の行)'] = ($byField['(市負担の行)'] ?? 0) + 1;
+            }
             if ($diff === []) {
                 $stat['ok']++;
             } else {
