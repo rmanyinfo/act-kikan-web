@@ -49,6 +49,7 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no014/post', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'post']);
     Route::get('/no014/seikyuj', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'seikyuj']);
     Route::post('/no014/kokyaku', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'save']);
+    Route::post('/no014/seikyuj', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'saveSeikyuj']);
 });
 
 // MS マスタメンテ（ログインが必要）

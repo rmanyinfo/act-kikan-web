@@ -15,7 +15,8 @@
 //   ・「登録/更新」で、顧客・連絡者・違反・請求先住所 No.1 をまとめて書く（btnComplete_Click）
 //   ・予約履歴（取消済はグレー・見積のみは薄緑、取消済非表示・見積のみ登録非表示）、料金履歴（未納は入金日を空）、
 //     規約違反履歴、アラート（未納・一部・過納）、預り金、連絡者の「非表示除く」
-// まだ作っていないもの（押すと「準備中」）：請求者住所（表示編集）、施設予約・見積のみ作成・料金情報（別の画面）
+//   ・請求者住所（表示編集）：請求先住所登録（この画面の登録はすぐ DB に書く。現行どおり）
+// まだ作っていないもの（押すと「準備中」）：施設予約・見積のみ作成・料金情報（別の画面）
 // Web 予約側の会員（web_kokyaku）のパスワードは読まない・書かない（確認事項 4。docs/画面/No014_顧客登録.md）
 // 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」「No.14 顧客登録の残りを作る」
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -26,6 +27,7 @@ import MessageDialog from '../../components/MessageDialog'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 import { useEnterNext } from '../Common/useEnterNext'
 import No014IhanDialog from './No014IhanDialog'
+import No014SeikyuJDialog from './No014SeikyuJDialog'
 import No014TantoDialog from './No014TantoDialog'
 import { s, ymdSlash, type Code, type Ihan, type Tanto } from './No014Types'
 
@@ -197,6 +199,7 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
   const [selSeikyu, setSelSeikyu] = useState<KanriRow | null>(null)
   const [tantoDlg, setTantoDlg] = useState<{ mode: 'add' | 'edit'; row: Tanto | null } | null>(null)
   const [ihanDlg, setIhanDlg] = useState<{ mode: 'add' | 'edit'; row: Ihan | null } | null>(null)
+  const [seikyujDlg, setSeikyujDlg] = useState(false) // 請求者住所（表示編集）
   const [confirm, setConfirm] = useState<{ message: string; then: () => void } | null>(null)
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
@@ -653,7 +656,7 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
           <div className="d-flex align-items-center gap-2 mt-2">
             <span>請求者住所：</span>
             {/* 現行：新規（登録前）は押せない */}
-            <Button size="sm" variant="light" className="border" disabled={mode !== 'modify'} onClick={() => notYet('請求者住所（表示編集）')}>
+            <Button size="sm" variant="light" className="border" disabled={mode !== 'modify'} onClick={() => setSeikyujDlg(true)}>
               表示編集
             </Button>
           </div>
@@ -774,6 +777,7 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
           setIhanDlg(null)
         }}
       />
+      <No014SeikyuJDialog show={seikyujDlg} kokcd={kokcd} kokkj={f.kokkj} onClose={() => setSeikyujDlg(false)} />
       <ConfirmDialog
         title="警告"
         message={confirm?.message ?? null}

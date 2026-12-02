@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
  *   GET /api/yoyaku/no014/post?pst=           郵便番号検索
  *   GET /api/yoyaku/no014/seikyuj?kokcd=      請求先住所の一覧
  *   POST /api/yoyaku/no014/kokyaku            登録/更新（顧客・連絡者・違反・請求先住所 No.1）
+ *   POST /api/yoyaku/no014/seikyuj            請求先住所の登録/更新（請求者住所の画面）
  *
  * 現行の読込は Web 予約側の web_kokyaku のパスワードも読んで復号していたが、Web版では読まない。
  * 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」
@@ -115,6 +116,39 @@ class No014KokyakuTourokuController extends Controller
         $v = $request->validate(['kokcd' => ['required', 'regex:/^\d{6}$/']]);
 
         return response()->json(['rows' => $this->repo->seikyujList($v['kokcd'])]);
+    }
+
+    /**
+     * 請求先住所の登録/更新（現行 FormSeikyuJyusyoTourokuSub.btnUpd_Click）
+     *
+     * 新規か更新かは画面で決める（請求先登録№が「登録済数＋1」なら新規）。確認のメッセージも画面で出す。
+     * 更新のとき、登録日は「編集」で読んだ行の登録日（編集を押さずに№だけ選んだときは今日。現行どおり）。
+     */
+    public function saveSeikyuj(Request $request): JsonResponse
+    {
+        $s = ['nullable', 'string'];
+        $v = $request->validate([
+            'isNew' => ['required', 'boolean'],
+            'kokcd' => ['required', 'regex:/^\d{6}$/'],
+            'seikyujno' => ['required', 'integer', 'min:1'],
+            'kokpst' => [...$s, 'max:10'], 'addr1' => [...$s, 'max:8'], 'addr2' => [...$s, 'max:10'],
+            'addr3' => [...$s, 'max:42'], 'addr4' => [...$s, 'max:40'],
+            'seikj' => [...$s, 'max:60'], 'seikn' => [...$s, 'max:60'], 'seitel' => [...$s, 'max:13'],
+            'entymd' => ['required', 'integer'], 'delflg' => ['boolean'],
+        ]);
+        if ((int) $v['seikyujno'] === 1 && ! empty($v['delflg'])) {
+            return $this->msg('警告', 'No1の担当は非表示登録できません。', 422);
+        }
+        $today = (int) now()->format('Ymd');
+        $isNew = (bool) $v['isNew'];
+        $row = ['kokcd' => $v['kokcd'], 'seikyujno' => (int) $v['seikyujno']];
+        foreach (['kokpst', 'addr1', 'addr2', 'addr3', 'addr4', 'seikj', 'seikn', 'seitel'] as $f) {
+            $row[$f] = (string) ($v[$f] ?? '');
+        }
+        $row += ['rewymd' => $today, 'entymd' => $isNew ? $today : (int) $v['entymd'], 'delflg' => ! empty($v['delflg']) ? '1' : '0'];
+        $this->repo->saveSeikyuj($isNew, $row);
+
+        return response()->json(['ok' => true]);
     }
 
     /**

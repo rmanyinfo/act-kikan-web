@@ -93,6 +93,18 @@ class No014KokyakuTourokuRepository extends BaseRepository
         return $this->select($this->sql('Yoyaku/No014/seikyuj_List'), ['kokcd' => $kokcd]);
     }
 
+    /**
+     * 請求先住所の追加・更新（現行 FormSeikyuJyusyoTourokuSub.btnUpd_Click。トランザクションなしの1本）
+     *
+     * @param array<string, mixed> $v kokcd, seikyujno, kokpst, addr1〜4, seikj, seikn, seitel, rewymd, entymd, delflg
+     */
+    public function saveSeikyuj(bool $isNew, array $v): int
+    {
+        return $isNew
+            ? $this->execute(DbException::INSERT, $this->sql('Yoyaku/No014/seikyuj_Insert'), $v)
+            : $this->execute(DbException::UPDATE, $this->sql('Yoyaku/No014/seikyuj_Update'), $v);
+    }
+
     /** 顧客備考の今の値（顧客がなければ null） */
     public function biko(string $kokcd): ?string
     {
