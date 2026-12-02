@@ -54,6 +54,31 @@ class RyokinMasterRepository extends BaseRepository
         return $this->heyaCache[$k];
     }
 
+    /** @var array<string, array<string, mixed>|null> */
+    private array $calCache = [];
+
+    /** カレンダ（施設・年月。無ければ null） @return array<string, mixed>|null */
+    public function calendar(string $sisecd, int $taiym): ?array
+    {
+        $k = "{$sisecd}/{$taiym}";
+        if (! array_key_exists($k, $this->calCache)) {
+            $r = $this->selectOne($this->sql('Common/Ryokin/calendar_Read'), ['sisecd' => $sisecd, 'taiym' => $taiym]);
+            $this->calCache[$k] = $r;
+        }
+
+        return $this->calCache[$k];
+    }
+
+    /**
+     * 同じ予約の詳細（判定に使う列だけ）
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function syosaiList(int $ynendo, int $yrenbn): array
+    {
+        return $this->select($this->sql('Common/Ryokin/syosai_List'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn]);
+    }
+
     /**
      * 照合用の予約詳細
      *
