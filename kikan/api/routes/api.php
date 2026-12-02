@@ -64,4 +64,7 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no078/codes', [\App\Http\Controllers\Master\No078CodeMstController::class, 'store']);
     Route::put('/no078/codes', [\App\Http\Controllers\Master\No078CodeMstController::class, 'update']);
     Route::delete('/no078/codes', [\App\Http\Controllers\Master\No078CodeMstController::class, 'destroy']);
+    // No.86 編集中メンテナンス（2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」）
+    Route::get('/no086/list', [\App\Http\Controllers\Master\No086DispchkController::class, 'list']);
+    Route::delete('/no086/list', [\App\Http\Controllers\Master\No086DispchkController::class, 'destroy']);
 });
