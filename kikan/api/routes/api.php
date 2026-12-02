@@ -82,4 +82,10 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no077/calendar', [\App\Http\Controllers\Master\No077CalendarController::class, 'show']);
     Route::post('/no077/calendar', [\App\Http\Controllers\Master\No077CalendarController::class, 'store']);
     Route::post('/no077/yoyakujyokyo', [\App\Http\Controllers\Master\No077CalendarController::class, 'yoyakujyokyo']);
+    // No.80 部屋マスタ（2026-12-02）
+    Route::get('/no080/combos', [\App\Http\Controllers\Master\No080HeyaController::class, 'combos']);
+    Route::get('/no080/list', [\App\Http\Controllers\Master\No080HeyaController::class, 'list']);
+    Route::post('/no080/heya', [\App\Http\Controllers\Master\No080HeyaController::class, 'store']);
+    Route::put('/no080/heya', [\App\Http\Controllers\Master\No080HeyaController::class, 'update']);
+    Route::delete('/no080/heya', [\App\Http\Controllers\Master\No080HeyaController::class, 'destroy']);
 });
