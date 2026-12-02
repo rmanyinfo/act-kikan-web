@@ -56,6 +56,8 @@ interface Props {
   /** メッセージを出す（現行の MsgBox） */
   onMessage: (title: string, message: string) => void
   height?: number
+  /** 呼ぶ側から選ぶ行（行のキー）。画面を開いたときに請求番号の行を選ぶなど（2026-12-02 No.23 請求情報で追加） */
+  selectedKey?: string | null
 }
 
 const OPS: { op: Op; label: string }[] = [
@@ -127,6 +129,7 @@ export default function KanriList({
   toolbar,
   onMessage,
   height = 480,
+  selectedKey,
 }: Props) {
   const sk = (name: string) => `kanri:${storageKey}:${name}`
 
@@ -169,6 +172,11 @@ export default function KanriList({
     setScrollTop(0)
     if (gridRef.current) gridRef.current.scrollTop = 0
   }, [rows]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 呼ぶ側から選ぶ行（onSelect は呼ばない）。2026-12-02 No.23 請求情報で追加
+  useEffect(() => {
+    if (selectedKey !== undefined) setSelected(selectedKey)
+  }, [selectedKey, rows])
 
   // 見えている範囲の行（前後に OVERSCAN 行ずつ余分に）
   const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN)

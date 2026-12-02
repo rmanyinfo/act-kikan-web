@@ -1,0 +1,698 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Seikyu;
+
+use App\Http\Controllers\Controller;
+use App\Repositories\Common\WriteDisabledException;
+use App\Repositories\Seikyu\No023SeikyuJohoRepository;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * No.23 請求情報（画面の題名は「料金情報」。現行 Act.Seikyu.SeikyuNyuryoku の FormSeikyuNyuryoku）
+ *
+ * 区切り1（表示）：
+ *   GET    /api/seikyu/no023/combos               請求種類・区分・入金方法・口座・取消理由・預り金区分
+ *   GET    /api/seikyu/no023/search?yoyano=&kokcd=&seikj=&moyonm=&gokeis=&kannogai=   検索（btnKread_Click）
+ *   GET    /api/seikyu/no023/detail?seino=1234567-01   行を選んだとき（FuncRyokinGridSelectSet）
+ *   GET    /api/seikyu/no023/nyukin?nno=12-123456       入金番号を選び直したとき（FuncNyukinChangeDisp）
+ *   GET    /api/seikyu/no023/rireki?yoyano=             削除情報表示（btnDelDisp_Click）
+ *   GET    /api/seikyu/no023/rireki-detail?seino=       削除情報照会（FormSeikyuSakujyo）
+ *   POST   /api/seikyu/no023/lock   {yoyano}            編集中の印（FuncDispchkCheck）
+ *   DELETE /api/seikyu/no023/lock                       自分の印を消す（画面を閉じたとき。FuncBeforeDispchkDelete）
+ *
+ * 現行の動き・文言は docs/画面/No023_請求情報.md。
+ * 2026-12-02 古屋さん依頼「No.23 請求情報 区切り1（表示）」
+ */
+class No023SeikyuJohoController extends Controller
+{
+    /** 画面の題名（現行 Me.Text。MsgBox のタイトルに使っていた） */
+    private const TITLE = '料金情報';
+
+    /** 現行 _seikbn・_nyuho・_nyusta・_nyusyu */
+    private const SEIKBN = ['通常', '還付'];
+    private const NYUHO = ['現金', '振込'];
+    private const NYUSTA = ['未納', '一部', '過納', '完納'];
+    private const NYUSYU = ['完納', '一部入金', '追加完納', '取消', '還付'];
+
+    /** 編集中の印を、この時間より古ければないものとして扱う（確認事項 18 のおすすめ A。仮） */
+    private const LOCK_HOURS = 12;
+
+    private const SESSION_LOCK = 'no023_lock';
+
+    /** @var array<string, string>|null 請求種類（コード → 名称）。現行 _seisyuM（m_code SEISYU ＋ K・M・N・E） */
+    private ?array $seisyuM = null;
+
+    public function __construct(private readonly No023SeikyuJohoRepository $repo)
+    {
+    }
+
+    public function combos(): JsonResponse
+    {
+        return response()->json([
+            'seisyu' => $this->repo->codeList('SEISYU'),
+            'nyukoz' => $this->repo->codeList('NYUKOZ'),
+            'toriyu' => $this->repo->codeList('TORIYU'),
+            'azukbn' => $this->repo->codeList('AZUKBN'),
+            'seikbn' => self::SEIKBN,
+            'nyuho'  => self::NYUHO,
+            'nyusyu' => self::NYUSYU,
+        ]);
+    }
+
+    /**
+     * 検索（現行 btnKread_Click）
+     *   予約番号があればその予約、なければ顧客CD、どちらもなければ請求者名・催物名・請求金額のあいまい検索
+     */
+    public function search(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['nullable', 'string', 'max:20'], 'kokcd' => ['nullable', 'string', 'max:20'],
+            'seikj' => ['nullable', 'string', 'max:100'], 'moyonm' => ['nullable', 'string', 'max:100'],
+            'gokeis' => ['nullable', 'string', 'max:20'], 'kannogai' => ['nullable', 'boolean'],
+        ]);
+        $yoyanoText = trim((string) ($v['yoyano'] ?? ''));
+        $kokcdText = trim((string) ($v['kokcd'] ?? ''));
+
+        if ($yoyanoText !== '') {
+            return $this->searchYoyano(self::valInt($yoyanoText));
+        }
+        if ($kokcdText !== '') {
+            return $this->searchKokcd(str_pad((string) self::valInt($kokcdText), 6, '0', STR_PAD_LEFT));
+        }
+
+        $seikj = (string) ($v['seikj'] ?? '');
+        $moyonm = (string) ($v['moyonm'] ?? '');
+        $gokeis = (string) ($v['gokeis'] ?? '');
+        if (trim($seikj) === '' && trim($moyonm) === '' && trim($gokeis) === '') {
+            // 現行：どれも入っていなければ何もしない
+            return response()->json(['kind' => 'none', 'rows' => []]);
+        }
+
+        return $this->searchAimai($seikj, $moyonm, $gokeis, (bool) ($v['kannogai'] ?? false));
+    }
+
+    private function searchYoyano(int $yoyano): JsonResponse
+    {
+        // 現行：Strings.Right(yoyano.ToString("D9"), 7)
+        $yoyanoStr = substr(str_pad((string) $yoyano, 9, '0', STR_PAD_LEFT), -7);
+        $ynendo = intdiv($yoyano, 100000);
+        $yrenbn = $yoyano % 100000;
+
+        $kyotu = $this->repo->kyotu($ynendo, $yrenbn); // FuncAzukinInfoCheck
+        if ($kyotu === null || trim((string) $kyotu['dankai']) === 'M') {
+            // 予約がない・見積のみ（2021-11-08 の修正で対象外）
+            return $this->msg(self::TITLE, '該当する請求データがありません。', 404, ['yoyano' => $yoyanoStr]);
+        }
+        $kokcd = (string) $kyotu['kokcd'];
+
+        if (trim((string) $kyotu['moyonm']) === '預り金') {
+            // 預り金のダミー予約の番号で検索された
+            return response()->json([
+                'kind' => 'azukin', 'yoyano' => $yoyanoStr, 'kokcd' => $kokcd, 'rows' => [], 'azukinAri' => true,
+                'messages' => [['title' => '検索', 'message' => "預り金番号で検索されました。\n\n預り金ありボタンを押下して内容を確認後、預り金情報で処理してください。"]],
+            ]);
+        }
+
+        $rows = $this->withNyukin(array_map(fn ($s) => $this->resultRow($s), $this->repo->seikyuList($ynendo, $yrenbn)));
+        $yoyaku = $this->yoyakuInfo($kyotu);
+
+        return response()->json([
+            'kind'      => 'yoyano',
+            'yoyano'    => $yoyanoStr,
+            'kokcd'     => $kokcd,
+            'rows'      => $rows,
+            'gokei'     => self::gokei($rows),
+            'mino'      => self::mino($rows),
+            'rirekiAri' => $this->repo->rirekiList($ynendo, $yrenbn) !== [],
+            'azukinAri' => $this->repo->azukinAri($kokcd),
+            'yoyaku'    => $yoyaku,
+        ]);
+    }
+
+    private function searchKokcd(string $kokcd): JsonResponse
+    {
+        $kyotuList = $this->repo->kyotuByKokcd($kokcd);
+        if ($kyotuList === []) {
+            return $this->msg(self::TITLE, '該当する請求データがありません。', 404, ['kokcd' => $kokcd]);
+        }
+        // 現行：予約共通があれば、請求が0件でも一覧を出す（メッセージなし）
+        $rows = [];
+        foreach ($kyotuList as $k) {
+            foreach ($this->repo->seikyuList((int) $k['ynendo'], (int) $k['yrenbn']) as $s) {
+                $rows[] = $this->resultRow($s);
+            }
+        }
+        $rows = self::sortRows($this->withNyukin($rows));
+
+        return response()->json([
+            'kind' => 'kokcd', 'kokcd' => $kokcd, 'rows' => $rows, 'gokei' => self::gokei($rows), 'mino' => self::mino($rows),
+            'azukinAri' => $this->repo->azukinAri($kokcd),
+        ]);
+    }
+
+    /** 現行 FuncSeikyuAimaiSearch */
+    private function searchAimai(string $seikj, string $moyonm, string $gokeis, bool $kannogai): JsonResponse
+    {
+        $seikyuList = $this->repo->seikyuAimai(trim($seikj) === '' ? '' : $seikj, trim($gokeis) === '' ? null : self::valInt($gokeis));
+        $kyotuList = trim($moyonm) === '' ? [] : $this->repo->kyotuByMoyonm($moyonm);
+        $seiFlag = $seikyuList !== [];
+        $kyotuFlag = $kyotuList !== [];
+
+        $rows = [];
+        if ($seiFlag && $kyotuFlag) {
+            // 両方あれば、予約ごとに「最初に見つかった請求」1件だけ（現行どおり）
+            foreach ($kyotuList as $k) {
+                foreach ($seikyuList as $s) {
+                    if ((int) $s['snendo'] === (int) $k['ynendo'] && (int) $s['srenbn'] === (int) $k['yrenbn']) {
+                        if (! ($kannogai && (int) $s['nyusta'] === 3)) {
+                            $rows[] = $this->resultRow($s);
+                        }
+                        break;
+                    }
+                }
+            }
+        } elseif ($seiFlag) {
+            foreach ($seikyuList as $s) {
+                if (! ($kannogai && (int) $s['nyusta'] === 3)) {
+                    $rows[] = $this->resultRow($s);
+                }
+            }
+        } else {
+            // 催物名だけ（完納除くは効かない。現行どおり）
+            foreach ($kyotuList as $k) {
+                foreach ($this->repo->seikyuList((int) $k['ynendo'], (int) $k['yrenbn']) as $s) {
+                    $rows[] = $this->resultRow($s);
+                }
+            }
+        }
+        if ($rows === []) {
+            return $this->msg(self::TITLE, '該当する請求データがありません。', 404);
+        }
+        $rows = self::sortRows($this->withNyukin($rows));
+
+        return response()->json(['kind' => 'aimai', 'rows' => $rows, 'gokei' => self::gokei($rows), 'mino' => self::mino($rows), 'azukinAri' => false]);
+    }
+
+    /**
+     * 行を選んだとき（現行 FuncRyokinGridSelectSet）：予約情報・予約使用料・請求情報・請求金額・請求内訳・入金情報
+     */
+    public function detail(Request $request): JsonResponse
+    {
+        $v = $request->validate(['seino' => ['required', 'string', 'max:20']]);
+        [$seino, $seieda] = self::splitSeino($v['seino']);
+        $ynendo = intdiv($seino, 100000);
+        $yrenbn = $seino % 100000;
+
+        $kyotu = $this->repo->kyotu($ynendo, $yrenbn);
+        $seikyu = $this->repo->seikyu($ynendo, $yrenbn, $seieda);
+
+        return response()->json([
+            'yoyano'    => str_pad((string) $seino, 7, '0', STR_PAD_LEFT),
+            'rirekiAri' => $this->repo->rirekiList($ynendo, $yrenbn) !== [],
+            'yoyaku'    => $kyotu === null ? null : $this->yoyakuInfo($kyotu),
+            'seikyu'    => $seikyu === null ? null : $this->seikyuInfo($seikyu, $kyotu),
+            'nyukin'    => $seikyu === null ? null : $this->nyukinInfo($seikyu),
+        ]);
+    }
+
+    /** 入金番号を選び直したとき（現行 FuncNyukinChangeDisp） */
+    public function nyukin(Request $request): JsonResponse
+    {
+        $v = $request->validate(['nno' => ['required', 'string', 'max:20']]);
+        $sp = explode('-', $v['nno']);
+        $n = $this->repo->nyukin(self::valInt($sp[0]), self::valInt($sp[1] ?? '0'));
+        if ($n === null) {
+            return response()->json(['nyukin' => null]);
+        }
+
+        return response()->json(['nyukin' => self::nyukinFields($n)]);
+    }
+
+    /** 削除情報表示（現行 btnDelDisp_Click）：請求履歴の一覧 */
+    public function rireki(Request $request): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:20']]);
+        $yoyano = self::valInt($v['yoyano']);
+        if ($yoyano <= 100000) {
+            return $this->msg(self::TITLE, '請求番号がありません。', 404);
+        }
+        $list = $this->repo->rirekiList(intdiv($yoyano, 100000), $yoyano % 100000);
+        if ($list === []) {
+            return $this->msg(self::TITLE, '請求履歴がありません。', 404);
+        }
+        // 現行：最新入金日・入金方法・入金処理日は 0（空）、合計は出さない
+        $rows = array_map(fn ($s) => $this->resultRow($s), $list);
+
+        return response()->json(['rows' => $rows]);
+    }
+
+    /** 削除情報照会（現行 FormSeikyuSakujyo） */
+    public function rirekiDetail(Request $request): JsonResponse
+    {
+        $v = $request->validate(['seino' => ['required', 'string', 'max:20']]);
+        [$seino, $seieda] = self::splitSeino($v['seino']);
+        $ynendo = intdiv($seino, 100000);
+        $yrenbn = $seino % 100000;
+        $r = $this->repo->rireki($ynendo, $yrenbn, $seieda);
+        if ($r === null) {
+            return $this->msg('削除済請求情報', '請求データエラーです。', 404);
+        }
+        $kyotu = $this->repo->kyotu($ynendo, $yrenbn);
+        if ($kyotu === null) {
+            return $this->msg('削除済請求情報', '予約共通データエラーです。', 404);
+        }
+        $gokeis = (int) $r['gokeis'];
+
+        return response()->json([
+            'seino'    => sprintf('%02d%05d-%02d', $r['snendo'], $r['srenbn'], $r['seieda']),
+            'hakosu'   => (int) $r['hakosu'],
+            'rewymd'   => (int) $r['rewymd'],
+            // 削除者の名前（OPECD。担当者コードを5桁にして引く。現行どおり）
+            'deltannm' => $this->repo->codeName('OPECD', str_pad(trim((string) ($r['deltan'] ?? '')), 5, '0', STR_PAD_LEFT)) ?? '',
+            'seikj'    => (string) $r['seikj'], 'seikn' => (string) $r['seikn'], 'seipst' => (string) $r['seipst'],
+            'addr1'    => (string) $r['addr1'], 'addr2' => (string) $r['addr2'], 'addr3' => (string) $r['addr3'], 'addr4' => (string) $r['addr4'],
+            'seisyunm' => $this->seisyuName((string) $r['seisyu']),
+            'seikbnnm' => self::SEIKBN[(int) $r['seikbn']] ?? '',
+            'seikyb'   => (int) $r['seikyb'], 'nouki' => (int) $r['nouki'],
+            'gokeir'   => (int) $r['gokeir'], 'seigaku' => (int) $r['seigaku'], 'kabusk' => (int) $r['kabusk'],
+            'kongos'   => (int) $r['kongos'], 'azuzan' => (int) $r['azuzan'],
+            'sftng'    => trim((string) $r['seisyu']) === 'S' ? (int) $kyotu['sftng'] : 0,
+            'konkas'   => $gokeis >= 0 ? $gokeis : 0,
+            'konkak'   => $gokeis >= 0 ? 0 : $gokeis,
+            'sisetr'   => (int) $r['sisetr'], 'syosir' => (int) $r['syosir'], 'reir' => (int) $r['reir'],
+            'bihinr'   => (int) $r['bihinr'], 'ssryor' => (int) $r['ssryor'], 'bunsei' => (int) $r['bunsei'],
+        ]);
+    }
+
+    /**
+     * 編集中の印（現行 FuncDispchkCheck）
+     *   前の自分の印を消し、ほかの人が同じ予約を開いていればその名前を返す。いなければ自分の印を書く。
+     *   書き込み停止中（本物の DB）は印を書かず、読むだけ。
+     */
+    public function lock(Request $request): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['nullable', 'string', 'max:20']]);
+        $this->release($request);
+        $yoyano = self::valInt((string) ($v['yoyano'] ?? ''));
+        if ($yoyano === 0) {
+            return response()->json(['editName' => '']);
+        }
+        $now = now();
+        $cutoff = (int) $now->copy()->subHours(self::LOCK_HOURS)->format('YmdHis');
+        $other = $this->repo->dispchkOther($yoyano, $cutoff);
+        if ($other !== null) {
+            return response()->json(['editName' => trim($other)]);
+        }
+        $f = [
+            'entymd'    => (int) $now->format('Ymd'),
+            'enttim'    => (int) $now->format('His'),
+            'loginid'   => self::valInt((string) $request->session()->get('login_id', '0')),
+            'loginname' => (string) $request->session()->get('login_name', ''),
+            'yoybn'     => $yoyano,
+        ];
+        try {
+            $this->repo->dispchkInsert($f);
+            $request->session()->put(self::SESSION_LOCK, $f);
+        } catch (WriteDisabledException) {
+            // 本物の DB では印を書かない（読むだけ）
+        }
+
+        return response()->json(['editName' => '']);
+    }
+
+    public function unlock(Request $request): JsonResponse
+    {
+        $this->release($request);
+
+        return response()->json(['ok' => true]);
+    }
+
+    private function release(Request $request): void
+    {
+        $f = $request->session()->pull(self::SESSION_LOCK);
+        if (! is_array($f)) {
+            return;
+        }
+        try {
+            $this->repo->dispchkDelete(['entymd' => $f['entymd'], 'enttim' => $f['enttim'], 'loginid' => $f['loginid'], 'yoybn' => $f['yoybn']]);
+        } catch (WriteDisabledException) {
+        }
+    }
+
+    // ── 表示用の組み立て
+
+    /** 料金情報検索結果の1行（現行 udtRyokinInfoSerchResultFields。入金は withNyukin で足す） */
+    private function resultRow(array $s): array
+    {
+        return [
+            'seisyu' => trim((string) $s['seisyu']),
+            'seisyunm' => $this->seisyuName((string) $s['seisyu']),
+            'seikbn' => (int) $s['seikbn'],
+            'bunkbn' => (int) $s['bunkbn'],
+            'seino' => self::seinoStr((int) $s['snendo'], (int) $s['srenbn'], (int) $s['seieda']),
+            'seikj' => trim((string) $s['seikj']),
+            'gokeis' => (int) $s['gokeis'],
+            'seikyb' => (int) $s['seikyb'],
+            'nouki' => (int) $s['nouki'],
+            'gokein' => (int) $s['gokein'],
+            'nyuymd' => 0,
+            'nyuho' => 0,
+            'nyusta' => (int) $s['nyusta'],
+            'syorib' => 0,
+        ];
+    }
+
+    /** 現行 FuncResultListNukinInfoAdd：最後の入金の入金日・方法・処理日 */
+    private function withNyukin(array $rows): array
+    {
+        foreach ($rows as &$r) {
+            [$seino, $seieda] = self::splitSeino($r['seino']);
+            $list = $this->repo->nyukinList(intdiv($seino, 100000), $seino % 100000, $seieda);
+            if ($list !== []) {
+                $last = $list[count($list) - 1];
+                $r['nyuymd'] = (int) $last['nyuymd'];
+                $r['nyuho'] = (int) $last['nyuho'];
+                $r['syorib'] = (int) $last['syorib'];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** 予約情報・予約使用料（現行 FuncYoyakuInfoDisp・FuncYoyakuSiyoryoUchiwakeDisp） */
+    private function yoyakuInfo(array $k): array
+    {
+        $ynendo = (int) $k['ynendo'];
+        $yrenbn = (int) $k['yrenbn'];
+        $genm = $this->codeName2('GENMCD', sprintf('%02d', (int) $k['genmcd']));
+        $list = $this->repo->seikyuList($ynendo, $yrenbn);
+        $target = null;
+        if ($list !== []) {
+            // 分割でない最後の請求を次回請求種類に使う（2017.06.29）。1件ならそれ
+            $n = 0;
+            if (count($list) > 1) {
+                for ($i = count($list) - 1; $i >= 0; $i--) {
+                    if ((int) $list[$i]['bunkbn'] === 0) {
+                        $n = $i;
+                        break;
+                    }
+                }
+            } else {
+                $n = count($list) - 1;
+            }
+            $target = $list[$n];
+        }
+        $jikai = self::jikaiSeikyuSyurui($k, $target);
+        $syosai = $this->repo->syosaiExists($ynendo, $yrenbn);
+
+        return [
+            'yoyano'   => sprintf('%02d%05d', $ynendo, $yrenbn),
+            'kokcd'    => (string) $k['kokcd'],
+            'kokkj'    => (string) $k['kokkj'],
+            'moyonm'   => (string) $k['moyonm'],
+            'kounou'   => (int) $k['kounou'] === 1 ? '後納' : '',
+            'genm'     => $genm ?? '',
+            'genmri'   => ($genm ?? '') !== '' ? (string) (int) round((float) $k['genmri']) : '',
+            'tekiflg'  => (int) $k['tekiflg'],
+            'saiji'    => (int) $k['saiji'],
+            'dankainm' => $this->codeName2('DANKAI', trim((string) $k['dankai'])) ?? '',
+            'staymd'   => $syosai ? (int) $k['staymd'] : 0,
+            'endymd'   => $syosai ? (int) $k['endymd'] : 0,
+            'jikai'    => $jikai,
+            'jikainm'  => $jikai === '' ? 'エラー' : ($this->seisyuName($jikai) ?: ''),
+            'seisaku'  => $jikai !== '' && $jikai !== 'M',
+            'seikyubiko' => (string) ($k['seikyubiko'] ?? ''),
+            'kakflg'   => (int) $k['kakflg'],
+            'sftng'    => (int) $k['sftng'],
+            // 予約使用料（右の枠）
+            'uchi' => [
+                'skijyr' => (int) $k['skijyr'],
+                'schokr' => (int) $k['schokr'],
+                'syosir' => (int) $k['syosir'],
+                'syoencho' => (int) $k['syoencho'],
+                'reir' => (int) $k['reir'] + (int) $k['reihosei'],
+                'bihinr' => (int) $k['denkir'] + (int) $k['suidor'] + (int) $k['bihinr'],
+                'cyusyar' => (int) $k['cyusyar'],
+                'zatur' => (int) $k['telr'] + (int) $k['zatur'],
+                'ssryo' => (int) $k['ssryo'],
+                'warikin' => (int) $k['warikin'],
+                'mchosgk' => (int) $k['mchosgk'],
+                'kchosgk' => (int) $k['kchosgk'],
+                'penar' => (int) $k['penar'],
+                'gokeir' => (int) $k['gokeir'],
+                'kftng' => (int) $k['kftng'] + (int) $k['ssryo'],
+                'sftng' => (int) $k['sftng'],
+            ],
+        ];
+    }
+
+    /**
+     * 次回請求種類（現行 FuncJikaiSeikyuSyuruiGet2）。決められなければ ''（画面は「エラー」）
+     *
+     * @param array<string, mixed>|null $s 分割でない最後の請求（なければ null）
+     */
+    public static function jikaiSeikyuSyurui(array $k, ?array $s): string
+    {
+        $seisyu = $s === null ? '' : trim((string) $s['seisyu']);
+        $kounou = (int) $k['kounou'];
+        $tekiflg = (int) $k['tekiflg'];
+        // 予約段階は文字で比べる（現行 String の >= "4"）
+        if (strcmp(trim((string) $k['dankai']), '4') < 0) {
+            return 'M'; // 確認書未発行
+        }
+        if ($seisyu === 'S') {
+            $value = (int) $s['gokeir'] - (int) $k['gokeir']; // 請求の合計使用料 − 予約共通の合計使用料
+            return $value < 0 ? 'S' : ($value === 0 ? 'N' : 'K');
+        }
+        $saiji = (string) (int) $k['saiji'];
+        if ($saiji === '1' || $saiji === '2') {
+            if ($tekiflg === 0) {
+                if ($kounou === 0) {
+                    return match ($seisyu) { '3' => '7', '7' => 'S', 'Z' => 'S', default => '3' };
+                }
+
+                return 'S';
+            }
+
+            return match ($seisyu) { '3', '7' => 'C', 'C' => 'S', default => 'C' };
+        }
+        if (in_array($saiji, ['3', '4', '5'], true)) {
+            if ($tekiflg === 0) {
+                if ($kounou === 0) {
+                    return $seisyu === 'Z' ? 'S' : 'Z';
+                }
+
+                return 'S';
+            }
+            if ($kounou === 0) {
+                return match ($seisyu) { 'Z' => 'C', 'C' => 'S', default => 'C' };
+            }
+
+            // 現行は「3割の場合」と書いてあるが、結果はほかと同じ市負担
+            return match ($seisyu) { '3' => 'C', 'C' => 'S', default => 'C' };
+        }
+
+        return '';
+    }
+
+    /** 請求情報・請求金額情報・請求内訳（現行 FuncSeikyuInfoDisp・FuncSeikyuKinInfoDisp・FuncSeikyuUchiwakeDisp） */
+    private function seikyuInfo(array $s, ?array $kyotu): array
+    {
+        $gokeis = (int) $s['gokeis'];
+        $gokein = (int) $s['gokein'];
+        $seisyu = trim((string) $s['seisyu']);
+
+        return [
+            'seisyu' => $seisyu,
+            'seisyunm' => $this->seisyuName($seisyu),
+            'seikbn' => (int) $s['seikbn'],
+            'bunkbn' => (int) $s['bunkbn'],
+            'gokeis' => $gokeis,
+            'gokein' => $gokein,
+            'kanpu' => (int) $s['seikbn'] === 1 ? $gokein : 0,
+            'seizan' => $gokeis - $gokein,
+            'seikj' => (string) $s['seikj'], 'seikn' => (string) $s['seikn'], 'seitel' => (string) $s['seitel'],
+            'seipst' => (string) $s['seipst'],
+            'addr1' => (string) $s['addr1'], 'addr2' => (string) $s['addr2'], 'addr3' => (string) $s['addr3'], 'addr4' => (string) $s['addr4'],
+            'hakosu' => (int) $s['hakosu'],
+            // 請求金額情報
+            'seino' => self::seinoStr((int) $s['snendo'], (int) $s['srenbn'], (int) $s['seieda']),
+            'seikyb' => (int) $s['seikyb'],
+            'nouki' => (int) $s['nouki'],
+            'gokeir' => (int) $s['gokeir'],
+            'seigaku' => (int) $s['seigaku'],
+            'kabusk' => (int) $s['kabusk'],
+            'kongos' => (int) $s['kongos'],
+            'azuzan' => (int) $s['azuzan'],
+            'sftngSei' => $seisyu === 'S' ? (int) ($kyotu['sftng'] ?? 0) : 0,
+            'konkas' => $gokeis >= 0 ? $gokeis : 0,
+            'konkak' => $gokeis >= 0 ? 0 : $gokeis,
+            // 請求内訳
+            'uchi' => [
+                'kijuns' => $gokeis < 0 ? $gokeis : (int) $s['kijuns'],
+                'chokas' => (int) $s['chokas'],
+                'syosis' => (int) $s['syosis'],
+                'syoencho' => (int) $s['syoencho'],
+                'reis' => (int) $s['reis'],
+                'bihins' => (int) $s['bihins'],
+                'cyusyar' => (int) $s['cyusyar'],
+                'zatusyu' => (int) $s['zatusyu'] + (int) $s['sonots'],
+                // 還付の精算ではサポートサービス料を 0 と出す（2023-03-03）
+                'ssryo' => ($seisyu === 'S' && $gokeis < 0 && (int) $s['ssryo'] > 0) ? 0 : (int) $s['ssryo'],
+                'warikin' => (int) $s['warikin'],
+                'mchosgk' => (int) $s['mchosgk'],
+                'kchosgk' => (int) $s['kchosgk'],
+                'penar' => (int) $s['penar'],
+                'seigaku' => (int) $s['seigaku'],
+                'bunsei' => (int) $s['bunsei'],
+                'gokeis' => $gokeis,
+                'kftng' => (int) $s['kftng'],
+                'sftng' => (int) $s['sftng'],
+            ],
+        ];
+    }
+
+    /** 入金情報（現行 FuncNyukinInfoDisp）。最後の入金を出す */
+    private function nyukinInfo(array $s): ?array
+    {
+        $list = $this->repo->nyukinList((int) $s['snendo'], (int) $s['srenbn'], (int) $s['seieda']);
+        if ($list === []) {
+            return null;
+        }
+        $last = $list[count($list) - 1];
+
+        // 入金種別（現行 FuncNyusyuGet）
+        if ((int) $s['seikbn'] === 0) {
+            if ((int) $s['gokein'] > 0) {
+                $nyusyu = (int) $last['gokkin'] === (int) $s['gokeis'] ? 1 : 2;
+            } else {
+                $nyusyu = 4;
+            }
+        } else {
+            $nyusyu = 5;
+        }
+
+        return [
+            'nos' => array_map(static fn ($n) => sprintf('%02d-%06d', $n['nnendo'], $n['nrenbn']), $list),
+            'count' => count($list),
+            'nyusyunm' => self::NYUSYU[$nyusyu - 1],
+            'detail' => self::nyukinFields($last),
+        ];
+    }
+
+    private static function nyukinFields(array $n): array
+    {
+        $jyoyano = (int) ($n['jyoyano'] ?? 0);
+
+        return [
+            'no' => sprintf('%02d-%06d', $n['nnendo'], $n['nrenbn']),
+            'nyuymd' => (int) $n['nyuymd'],
+            'gokkin' => (int) $n['gokkin'],
+            'zandak' => (int) $n['zandak'],
+            'nyuho' => (int) $n['nyuho'],
+            'nyukoz' => (int) $n['nyukoz'],
+            'biko' => (string) ($n['biko'] ?? ''),
+            'ryoeda' => (int) $n['ryoeda'],
+            'torkbn' => (int) ($n['torkbn'] ?? 0),
+            'jyoyano' => $jyoyano !== 0 ? substr(str_pad((string) $jyoyano, 9, '0', STR_PAD_LEFT), -7) : '',
+            'kakflg' => (int) $n['kakflg'],
+            'kakymd' => (int) $n['kakymd'],
+        ];
+    }
+
+    // ── 小さい道具
+
+    private function seisyuName(string $cd): string
+    {
+        if ($this->seisyuM === null) {
+            $this->seisyuM = [];
+            foreach ($this->repo->codeList('SEISYU') as $c) {
+                $this->seisyuM[(string) $c['cd']] = (string) $c['nihong'];
+            }
+            // 現行 FuncSeisyuDataAdd：還付・確認書未発行・なし・エラーを足す
+            $this->seisyuM += ['K' => '還付', 'M' => '確認書未発行', 'N' => 'なし', 'E' => 'エラー'];
+        }
+
+        return $this->seisyuM[trim($cd)] ?? '';
+    }
+
+    private function codeName2(string $cdsyu, string $cd): ?string
+    {
+        foreach ($this->repo->codeList($cdsyu) as $c) {
+            if ((string) $c['cd'] === $cd) {
+                return (string) $c['nihong'];
+            }
+        }
+
+        return null;
+    }
+
+    /** 料金情報検索結果の合計（請求済額・納入済額・未入金） */
+    private static function gokei(array $rows): array
+    {
+        $s = array_sum(array_column($rows, 'gokeis'));
+        $n = array_sum(array_column($rows, 'gokein'));
+
+        return ['seizai' => $s, 'nouzai' => $n, 'minyu' => $s - $n];
+    }
+
+    /** 未納の表示（現行 FuncMinoAlertDisp）：未納・一部で納期日が今日より前の行がある */
+    private static function mino(array $rows): bool
+    {
+        $today = (int) now()->format('Ymd');
+        foreach ($rows as $r) {
+            if (in_array($r['nyusta'], [0, 1], true) && $r['nouki'] < $today) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** 現行 FuncRyokinResultDataSort：「請求番号-枝番(2桁)…」の文字列の降順 */
+    private static function sortRows(array $rows): array
+    {
+        usort($rows, static function ($a, $b) {
+            $ka = sprintf('%07d-%02d', ...self::splitSeino($a['seino']));
+            $kb = sprintf('%07d-%02d', ...self::splitSeino($b['seino']));
+
+            return strcmp($kb, $ka);
+        });
+
+        return $rows;
+    }
+
+    /** 請求番号の文字（現行：番号は7桁、枝番は 100 未満なら2桁） */
+    private static function seinoStr(int $snendo, int $srenbn, int $seieda): string
+    {
+        return sprintf('%02d%05d', $snendo, $srenbn) . '-' . ($seieda < 100 ? sprintf('%02d', $seieda) : (string) $seieda);
+    }
+
+    /** @return array{0:int,1:int} */
+    private static function splitSeino(string $v): array
+    {
+        $sp = explode('-', $v);
+
+        return [self::valInt($sp[0]), self::valInt($sp[1] ?? '0')];
+    }
+
+    /** 現行 FuncObjToInt：CInt(Val(文字.Replace(",", "")))。先頭の数字だけ読む */
+    public static function valInt(string $v): int
+    {
+        $v = str_replace(',', '', $v);
+        if (! preg_match('/^\s*([+-]?\d+(?:\.\d+)?)/', $v, $m)) {
+            return 0;
+        }
+        $f = (float) $m[1];
+
+        return (int) round($f, 0, PHP_ROUND_HALF_EVEN);
+    }
+
+    private function msg(string $title, string $message, int $status, array $extra = []): JsonResponse
+    {
+        return response()->json(['messages' => [['title' => $title, 'message' => $message]]] + $extra, $status);
+    }
+}

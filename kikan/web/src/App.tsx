@@ -22,6 +22,7 @@ import No086Dispchk from './pages/Master/No086Dispchk'
 import No087SaibanNendo from './pages/Master/No087SaibanNendo'
 import No015KokyakuSyokai from './pages/Yoyaku/No015KokyakuSyokai'
 import No014KokyakuTouroku from './pages/Yoyaku/No014KokyakuTouroku'
+import No023SeikyuJoho from './pages/Seikyu/No023SeikyuJoho'
 
 /**
  * アドレスの # の部分（画面の切り替えに使う）。「#/yoyaku/no014?kokcd=000123」のように ? の後ろで値も渡せる
@@ -120,6 +121,16 @@ export default function App() {
           kokcd={params.get('kokcd') ?? ''}
           onNavigate={setHash}
           onClose={() => setHash(params.get('from') === 'no015' ? '#/yoyaku/no015' : '')}
+        />
+      ) : path === '#/seikyu/no023' ? (
+        // No.23 請求情報（料金情報）。区切り1（表示）。?yoyano= か ?seino=1234567-01 で開ける。顧客登録から開いたときは閉じると顧客登録に戻る
+        // 2026-12-02 古屋さん依頼「No.23 請求情報 区切り1（表示）」
+        <No023SeikyuJoho
+          key={(params.get('yoyano') ?? '') + (params.get('seino') ?? '')}
+          user={user}
+          yoyano={params.get('yoyano') ?? ''}
+          seino={params.get('seino') ?? ''}
+          onClose={() => setHash(params.get('from') === 'no014' ? `#/yoyaku/no014?kokcd=${params.get('kokcd') ?? ''}&from=no015` : '')}
         />
       ) : (
         <MenuForm user={user} onLogout={() => setUser(null)} onNavigate={setHash} />

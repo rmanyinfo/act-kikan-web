@@ -52,6 +52,20 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no014/seikyuj', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'saveSeikyuj']);
 });
 
+// SK 請求（ログインが必要）
+// 2026-12-02 古屋さん依頼「No.23 請求情報 区切り1（表示）」
+Route::prefix('seikyu')->middleware(EnsureLoggedIn::class)->group(function () {
+    $c = \App\Http\Controllers\Seikyu\No023SeikyuJohoController::class;
+    Route::get('/no023/combos', [$c, 'combos']);
+    Route::get('/no023/search', [$c, 'search']);
+    Route::get('/no023/detail', [$c, 'detail']);
+    Route::get('/no023/nyukin', [$c, 'nyukin']);
+    Route::get('/no023/rireki', [$c, 'rireki']);
+    Route::get('/no023/rireki-detail', [$c, 'rirekiDetail']);
+    Route::post('/no023/lock', [$c, 'lock']);
+    Route::delete('/no023/lock', [$c, 'unlock']);
+});
+
 // MS マスタメンテ（ログインが必要）
 // 2026-12-01 古屋さん依頼「見本画面（マスタメンテ1画面）」
 Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {

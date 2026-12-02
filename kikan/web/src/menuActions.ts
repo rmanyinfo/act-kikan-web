@@ -36,7 +36,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnCyokuZen: { no: 21, title: '直前割引予約管理', kind: 'notyet' },
   btnWebKanri: { no: 22, title: 'Web管理ログイン', kind: 'excluded' },
   // ── 予約タブ ＜請求・入金処理＞
-  btnRyokinJoho: { no: 23, title: '請求情報', kind: 'notyet' },
+  btnRyokinJoho: { no: 23, title: '請求情報', kind: 'ready', href: '#/seikyu/no023' }, // 2026-12-02 区切り1（表示）
   btnSonotaKakutei: { no: 24, title: 'その他使用料', kind: 'notyet' },
   btnSeikyuKensaku: { no: 25, title: '請求データ検索', kind: 'notyet' },
   btnSeikyuTaishoKensaku: { no: 26, title: '請求対象検索', kind: 'notyet' },
