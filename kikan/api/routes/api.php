@@ -97,4 +97,10 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     // No.76 運用条件マスタ（2026-12-02）
     Route::get('/no076', [\App\Http\Controllers\Master\No076UnyoController::class, 'show']);
     Route::put('/no076', [\App\Http\Controllers\Master\No076UnyoController::class, 'update']);
+    // No.85「音注意」規制設定（2026-12-02）
+    Route::get('/no085/combos', [\App\Http\Controllers\Master\No085KiseiController::class, 'combos']);
+    Route::get('/no085/list', [\App\Http\Controllers\Master\No085KiseiController::class, 'list']);
+    Route::post('/no085', [\App\Http\Controllers\Master\No085KiseiController::class, 'store']);
+    Route::put('/no085', [\App\Http\Controllers\Master\No085KiseiController::class, 'update']);
+    Route::delete('/no085', [\App\Http\Controllers\Master\No085KiseiController::class, 'destroy']);
 });
