@@ -11,7 +11,8 @@
 //   ・削除情報表示（削除された請求をグレー・赤字で出す。もう一度押すと戻る）・削除情報照会（削除済請求情報）
 //   ・編集中の印（ほかの人が同じ予約を開いていれば「編集中：名前」。請求書作成・修正・削除・入金処理は押せない）
 //     Web版は、画面を閉じたとき・別の予約に移ったときに消し、12時間より古い印はないものとして扱う（確認事項 18。仮）
-// まだ作っていないもの（押すと「準備中」）：請求書作成・修正・削除・発行・分割（区切り2・5）、入金（区切り3）、預り金（区切り4）
+// まだ作っていないもの（押すと「準備中」）：請求書・領収書の発行、請求分割（区切り5）、入金履歴
+// 区切り2：請求書作成・修正・削除／区切り3：入金・取消入金／区切り4：預り金（2026-12-02）
 // 2026-12-02 古屋さん依頼「No.23 請求情報 区切り1（表示）」
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
@@ -22,6 +23,7 @@ import WinDialog from '../../components/WinDialog'
 import layout from '../../layouts/no023.json'
 import sakujyoLayout from '../../layouts/no023_FormSeikyuSakujyo.json'
 import seikyujLayout from '../../layouts/no023_FormSeikyuJyusyoTourokuSub.json'
+import azukinLayout from '../../layouts/no023_FormSeikyuAzukin.json'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 
 const TITLE = '料金情報'
@@ -184,6 +186,59 @@ interface SeikyuJRow {
   seitel: string | null
   delflg: string | null
 }
+/** 預り金情報の欄（区切り4） */
+interface AzuForm {
+  seino: string
+  seieda: string
+  kokcd: string
+  kokkj: string
+  nyuymd: string // yyyy-MM-dd
+  azkbn: string
+  nyukin: string
+  azuzan: string
+  nyuho: string
+  nyukoz: string
+  biko: string
+  kakutei: boolean
+  kakymd: string
+  nyukinno: string
+  henkinymd: number
+}
+const EMPTY_AZU: AzuForm = {
+  seino: '', seieda: '', kokcd: '', kokkj: '', nyuymd: '', azkbn: '', nyukin: '', azuzan: '', nyuho: '', nyukoz: '', biko: '',
+  kakutei: false, kakymd: '', nyukinno: '', henkinymd: 0,
+}
+/** 呼び出した預り金（API の azukin） */
+interface AzuData {
+  seino: string
+  seieda: string
+  kokcd: string
+  kokkj: string
+  azuzan: number
+  nyuymd: number
+  nyukin: number | null
+  azkbn: string
+  nyuho: string
+  nyukoz: string
+  biko: string
+  kakutei: boolean
+  kakymd: number
+  nyukinno: string
+  henkinymd: number
+}
+/** 預り金ありの1行 */
+interface AzuListRow {
+  seino: string
+  nyukinno: string
+  azukbn: string
+  nyuymd: number
+  azukin: number
+  azuzan: number
+  nyuho: number
+  nyukoz: number
+  rewymd: number
+  biko: string
+}
 /** 20261201 → 2026-12-01（日付の入力欄） */
 const ymdInput = (v: number) => {
   if (!v || v <= 0) return ''
@@ -280,7 +335,8 @@ interface Props {
 export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSeino, onClose }: Props) {
   const [combos, setCombos] = useState<Combos | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
-  const [confirm, setConfirm] = useState<{ title: string; message: string; then: () => void } | null>(null)
+  // cancel：キャンセルを押したときの処理（区切り4で追加。現行の「預り金として登録しますか？」のキャンセルなど）
+  const [confirm, setConfirm] = useState<{ title: string; message: string; then: () => void; cancel?: () => void } | null>(null)
   const [busy, setBusy] = useState(false)
 
   // 検索
@@ -586,6 +642,8 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     const s = detail?.seikyu
     if (nyuMode === 'add' || !s) {
       setNyuMode(null)
+      setJuto('')
+      setAzukinAmt(0)
       return
     }
     const kanpu = s.seikbn === 1
@@ -612,18 +670,21 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     const g = Number(nf.gokkin.replace(/,/g, '')) || 0
     const zan = s.seizan - g
     if (zan < 0) {
+      // 現行：OK なら多い分を預り金として覚え（入金は請求残高の分だけ登録し、そのあと預り金の新規登録へ）、
+      // キャンセルなら入金金額を請求残高に戻す（txtNgokkin_Leave）
+      setNf((x) => ({ ...x, gokkin: String(g) }))
       setConfirm({
         title: '入金入力',
         message: `${(-zan).toLocaleString('ja-JP')}円 を預り金として登録しますか？`,
-        // 預り金は区切り4で作る。それまでは、どちらを押しても入金金額を請求残高に戻す
-        then: () => {
+        then: () => setAzukinAmt(-zan),
+        cancel: () => {
+          setAzukinAmt(0)
           setNf((x) => ({ ...x, gokkin: String(s.seizan), nyuzan: 0, nyusyu: '完納' }))
-          notYet('預り金として登録（区切り4）')
         },
       })
-      setNf((x) => ({ ...x, gokkin: String(s.seizan), nyuzan: 0, nyusyu: '完納' }))
       return
     }
+    setAzukinAmt(0)
     setNf((x) => ({ ...x, gokkin: String(g), nyuzan: zan, nyusyu: zan === 0 ? '完納' : '一部入金' }))
   }
 
@@ -649,10 +710,12 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     const s = detail?.seikyu
     if (!s || !nyuMode) return
     const body = {
-      seino: s.seino, kind: nyuMode, gokkin: Number(nf.gokkin.replace(/,/g, '')) || 0, nyuymd: inputYmd(nf.nyuymd),
+      // 現行：預り金として登録する分は入金金額から引く（btnNyukinInfoRegist_Click の gokkin -= _azukin）
+      seino: s.seino, kind: nyuMode, gokkin: (Number(nf.gokkin.replace(/,/g, '')) || 0) - (nyuMode === 'add' ? azukinAmt : 0), nyuymd: inputYmd(nf.nyuymd),
       nyuho: nf.nyuho === '' ? null : Number(nf.nyuho), nyukoz: nf.nyukoz === '' ? null : Number(nf.nyukoz),
       biko: nf.biko, kakutei: nf.kakutei, kakymd: inputYmd(nf.kakymd), torkbn: Number(nf.torkbn || 0), jyoyano: nf.jyoyano,
       kyotuHash: detail?.kyotuHash ?? '',
+      jutoSeino: nyuMode === 'add' ? juto : '',
     }
     try {
       const ck = await apiSend<{ shifutanConfirm: boolean; confirm: { title: string; message: string } }>('POST', `${API}/nyukin`, { ...body, checkOnly: true })
@@ -660,8 +723,15 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         try {
           const r = await apiSend<{ nno: string; messages: Message[] }>('POST', `${API}/nyukin`, body)
           setNyuMode(null)
+          const amt = nyuMode === 'add' ? azukinAmt : 0
+          setJuto('')
+          setAzukinAmt(0)
           await reload(s.seino)
-          if (r.messages.length) setMessages(r.messages)
+          if (amt > 0) {
+            // 現行：入金のあと、多かった分の預り金を新規登録する状態にする（btnNyukinInfoRegist_Click の nyukin_addnew）
+            await startFromNyukin(amt)
+            setMessages([...r.messages, { title: '入金入力', message: '引き続き、預り金預り金区分を指定して預り金を新規登録して下さい。' }])
+          } else if (r.messages.length) setMessages(r.messages)
         } catch (e) {
           fail(e)
         }
@@ -694,6 +764,266 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       },
     })
   }
+  // ── 区切り4：預り金（現行 btnAazusyo_Click・btnAsaiyobi_Click・btnAzukinInfoRegist_Click・btnAedit_Click・btnAdelete_Click・
+  //    btnAhenkin_Click・btnAhenkintouroku_Click・btnAnyujyu_Click・FormSeikyuAzukin）。2026-12-02 古屋さん依頼「No.23 請求情報 区切り4」
+  //    ready：預り金処理する（番号なし）／addnew：採番した／update：呼び出した預り金／henkin：返金の入力中／nyukin：入金の多い分から作る
+  const [azuMode, setAzuMode] = useState<null | 'ready' | 'addnew' | 'update' | 'henkin' | 'nyukin'>(null)
+  const [af, setAf] = useState<AzuForm>(EMPTY_AZU)
+  /** 入金の多い分（預り金にする額。現行 _azukin） */
+  const [azukinAmt, setAzukinAmt] = useState(0)
+  /** 入金充当する預り金の番号（7桁。現行 txtAseino） */
+  const [juto, setJuto] = useState('')
+  const [azuDlg, setAzuDlg] = useState<{ kokcd: string; kokkj: string; rows: AzuListRow[] } | null>(null)
+  const [azuDlgSel, setAzuDlgSel] = useState(-1)
+  const azukbnName = (cd: string) => combos?.azukbn.find((c) => c.cd.trim() === cd.trim())?.nihong ?? ''
+  const azuNum = (v: string) => Number(v.replace(/,/g, '')) || 0
+
+  const clearAzu = () => {
+    setAzuMode(null)
+    setAf(EMPTY_AZU)
+  }
+
+  /** 預り金の表示（現行 FuncAzukinInfoDisp） */
+  const toAzuForm = (d: AzuData, keep: Partial<AzuForm> = {}): AzuForm => ({
+    seino: d.seino, seieda: d.seieda, kokcd: d.kokcd, kokkj: d.kokkj, nyuymd: ymdInput(d.nyuymd), azkbn: d.azkbn,
+    nyukin: d.nyukin === null ? '' : String(d.nyukin), azuzan: String(d.azuzan), nyuho: d.nyuho, nyukoz: d.nyukoz, biko: d.biko,
+    kakutei: d.kakutei, kakymd: d.kakymd > 0 ? ymdInput(d.kakymd) : todayInput(), nyukinno: d.nyukinno, henkinymd: d.henkinymd,
+    ...keep,
+  })
+
+  /** 顧客名（現行 txtAkokcd_Leave：6桁にして顧客名を読む） */
+  const loadKokkj = async (kokcd: string) => {
+    if (kokcd.trim() === '') return
+    const cd = String(Number(kokcd) || 0).padStart(6, '0')
+    try {
+      const r = await apiGet<{ kokkj: string }>(`${API}/azukin/kokkj?kokcd=${encodeURIComponent(cd)}`)
+      setAf((x) => ({ ...x, kokcd: cd, kokkj: r.kokkj }))
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  /** 預り金処理する（もう一度押すと、確認してやめる） */
+  const toggleAzu = () => {
+    if (azuMode !== null) {
+      setConfirm({ title: '預り金入力', message: '入力中の内容は全てクリアされますが、よろしいですか？', then: clearAzu })
+      return
+    }
+    // 2022.01.24 預り金ボタンが押されたらとにかく枝番に「01」
+    setAf({ ...EMPTY_AZU, seieda: '01', nyuymd: todayInput(), kakymd: todayInput(), kokcd: kkokcd.trim() })
+    setAzuMode('ready')
+    if (kkokcd.trim() !== '') void loadKokkj(kkokcd)
+  }
+
+  /** 採番/呼出 */
+  const saiyobi = async () => {
+    try {
+      if (af.seino.trim() === '') {
+        const r = await apiGet<{ seino: string; seieda: string }>(`${API}/azukin/saiban`)
+        setAf((x) => ({ ...x, seino: r.seino, seieda: r.seieda }))
+        setAzuMode('addnew')
+        return
+      }
+      const r = await apiGet<{ azukin: AzuData | null }>(`${API}/azukin?seino=${encodeURIComponent(af.seino)}&seieda=${encodeURIComponent(af.seieda)}`)
+      if (!r.azukin) {
+        // 預り金のダミー予約でない：現行は何も表示せず、番号なしの新規の状態に戻る
+        setAf({ ...EMPTY_AZU, seieda: '01', nyuymd: todayInput(), kakymd: todayInput(), kokcd: kkokcd.trim() })
+        setAzuMode('ready')
+        return
+      }
+      setAf(toAzuForm(r.azukin, { nyukinno: r.azukin.nyukinno || af.nyukinno }))
+      setAzuMode('update')
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  /** 入金の多い分から預り金を作る状態（現行 btnNyukinInfoRegist_Click の nyukin_addnew） */
+  const startFromNyukin = async (amt: number) => {
+    try {
+      const r = await apiGet<{ seino: string; seieda: string }>(`${API}/azukin/saiban`)
+      setAf({
+        ...EMPTY_AZU, seino: r.seino, seieda: r.seieda, kokcd: kkokcd.trim(), kokkj: yoyaku?.kokkj ?? '', nyuymd: nf.nyuymd, nyukin: String(amt),
+        nyuho: nf.nyuho, nyukoz: nf.nyukoz, kakutei: nf.kakutei, kakymd: nf.kakymd,
+      })
+      setAzuMode('nyukin')
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  const azuBody = () => ({
+    seino: af.seino, seieda: af.seieda, kokcd: af.kokcd, kokkj: af.kokkj, nyuymd: inputYmd(af.nyuymd), azkbn: af.azkbn,
+    nyukin: azuNum(af.nyukin), azuzan: azuNum(af.azuzan), nyuho: af.nyuho, nyukoz: af.nyukoz, biko: af.biko,
+    kakutei: af.kakutei, kakymd: inputYmd(af.kakymd), nkakutei: nf.kakutei, nkakymd: inputYmd(nf.kakymd), nyukinno: af.nyukinno,
+    mode: azuMode === 'nyukin' ? 'nyukin' : 'add',
+  })
+
+  /** 預り金の後始末（登録・更新・削除・返金のあと）：検索し直す（現行 btnKread_Click） */
+  const afterAzu = async (msgs: Message[]) => {
+    clearAzu()
+    if (kyoyano.trim() !== '' || kkokcd.trim() !== '') await reload(sel >= 0 && rows[sel] ? rows[sel].seino : null)
+    setMessages(msgs)
+  }
+
+  /** 新規登録 */
+  const registAzu = async () => {
+    try {
+      const ck = await apiSend<{ confirm: { title: string; message: string } }>('POST', `${API}/azukin`, { ...azuBody(), checkOnly: true })
+      setConfirm({
+        title: ck.confirm.title,
+        message: ck.confirm.message,
+        then: async () => {
+          try {
+            const r = await apiSend<{ messages: Message[] }>('POST', `${API}/azukin`, azuBody())
+            await afterAzu(r.messages)
+          } catch (e) {
+            fail(e)
+          }
+        },
+      })
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  /** 修正/更新 */
+  const editAzu = () =>
+    setConfirm({
+      title: '預り金入力',
+      message: '表示中の預り金を更新します。',
+      then: async () => {
+        try {
+          const r = await apiSend<{ messages: Message[] }>('PUT', `${API}/azukin`, azuBody())
+          await afterAzu(r.messages)
+        } catch (e) {
+          fail(e)
+        }
+      },
+    })
+
+  /** 預り金を削除 */
+  const deleteAzu = () =>
+    setConfirm({
+      title: '預り金',
+      message: 'この預り金を削除しますか？',
+      then: async () => {
+        try {
+          const r = await apiSend<{ messages: Message[] }>('DELETE', `${API}/azukin`, { seino: af.seino })
+          await afterAzu(r.messages)
+        } catch (e) {
+          fail(e)
+        }
+      },
+    })
+
+  /** 返金（もう一度押すと、呼び出し直してやめる） */
+  const toggleHenkin = () => {
+    if (azuMode !== 'henkin') {
+      setAf((x) => ({ ...x, nyukin: String(-azuNum(x.azuzan)), azuzan: '0', azkbn: '5', nyuymd: todayInput(), kakutei: true, kakymd: todayInput() }))
+      setAzuMode('henkin')
+      setMessages([{ title: '返金', message: '内容を確認して「返金登録」ボタンを押下して下さい。中止する場合は返金ボタンを再押下してください。' }])
+      return
+    }
+    void saiyobi()
+  }
+
+  /** 返金登録 */
+  const registHenkin = () =>
+    setConfirm({
+      title: '預り金',
+      message: '返金登録しますがよろしいですか？返金登録した預り金は削除できません',
+      then: async () => {
+        try {
+          const r = await apiSend<{ messages: Message[] }>('POST', `${API}/azukin/henkin`, azuBody())
+          await afterAzu(r.messages)
+        } catch (e) {
+          fail(e)
+        }
+      },
+    })
+
+  /** 入金充当：預り金の内容で入金の入力を始める。入金登録のときに預り金を消す */
+  const startJuto = () => {
+    const s = detail?.seikyu
+    if (!s) return
+    setConfirm({
+      title: '預り金充当',
+      message: `預り金を充当します。預り金${af.seino}-${af.seieda}は削除されます。入金情報の内容を確認して「入金登録」ボタンを押下してください。`,
+      then: () => {
+        const g = azuNum(af.nyukin)
+        const zan = s.seizan - g
+        setNf({
+          nyuymd: af.nyuymd, gokkin: String(g), nyuho: af.nyuho, nyukoz: af.nyukoz, biko: `預り金からの充当：${af.seino}-${af.seieda}`,
+          kakutei: false, kakymd: todayInput(), torkbn: '', jyoyano: '', nyuzan: zan > 0 ? zan : 0, nyusyu: zan > 0 ? '一部入金' : '完納',
+        })
+        setJuto(af.seino)
+        setAzukinAmt(0)
+        clearAzu()
+        setNyuMode('add')
+        if (zan < 0) {
+          setConfirm({
+            title: '入金入力',
+            message: `${(-zan).toLocaleString('ja-JP')}円 を預り金として登録しますか？`,
+            then: () => setAzukinAmt(-zan),
+            cancel: () => setNf((x) => ({ ...x, gokkin: String(s.seizan) })),
+          })
+        }
+      },
+    })
+  }
+
+  /** 預り金あり（現行 FormSeikyuAzukin） */
+  const openAzuDlg = async () => {
+    try {
+      const r = await apiGet<{ kokcd: string; kokkj: string; rows: AzuListRow[]; messages?: Message[] }>(`${API}/azukin/list?kokcd=${encodeURIComponent(kkokcd)}`)
+      setAzuDlgSel(-1)
+      setAzuDlg(r)
+      if (r.messages?.length) setMessages(r.messages)
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  /** 預り金ありの「預り金処理」（現行 btnZanzero_Click → FuncSetAzukin） */
+  const pickAzu = async () => {
+    const row = azuDlg?.rows[azuDlgSel]
+    if (!row) return
+    if (azukbnName(row.azukbn) === '返金済') setMessages([{ title: '返金済', message: '返金済の預り金です' }])
+    const [no, eda] = row.seino.split('-')
+    setAzuDlg(null)
+    try {
+      const r = await apiGet<{ azukin: AzuData | null }>(`${API}/azukin?seino=${encodeURIComponent(no)}&seieda=${encodeURIComponent(eda ?? '01')}`)
+      if (r.azukin) {
+        setAf(toAzuForm(r.azukin, { nyukinno: row.nyukinno }))
+        setAzuMode('update')
+      }
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  /** 新規登録を押せるか（現行 FuncAzukinBlankCheck） */
+  const azuRegistOk = (() => {
+    if (azuMode === null || azuMode === 'update' || azuMode === 'henkin') return false
+    if (af.nyukin.trim() === '') return false
+    if (af.nyuho === '1' && af.nyukoz === '') return false
+    if ((af.azkbn === '2' || af.azkbn === '4') && af.kokkj.trim() === '') return false
+    if (af.azkbn === '3' && af.kokcd.trim() === '') return false
+    return true
+  })()
+
+  /** 預り金区分を選んだとき（現行 cmbAazkbn_SelectedIndexChanged）。コードの値で分けている（現行のまま） */
+  const changeAzkbn = (v: string) => {
+    if (v === '6' && azuMode !== 'henkin') {
+      setMessages([{ title: '禁止処理', message: '返金済は手動では登録できません。' }])
+      setAf((x) => ({ ...x, azkbn: '5' }))
+      return
+    }
+    setAf((x) => ({ ...x, azkbn: v, ...(v === '1' ? { kokcd: '' } : {}) }))
+    if (v === '3' && af.kokcd.trim() !== '') void loadKokkj(af.kokcd)
+  }
+
   /** 住所自動入力（現行 btnSseipst_Click：7桁以上のときだけ。見つからなければ何もしない） */
   const autoAddr = async () => {
     if (ef.seipst.length < 7) return
@@ -771,7 +1101,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   const gridRows = useMemo(() => (rireki ?? rows).map(toKanri), [rireki, rows])
   const seikyu = detail?.seikyu ?? null
   const editing = editName.trim() !== ''
-  const inputting = editMode || createMode || nyuMode !== null
+  const inputting = editMode || createMode || nyuMode !== null || azuMode !== null
   /** 作成中は計算した金額、それ以外は選んだ請求の金額 */
   const dv = (c: string, s: number | undefined) => (createMode ? n0(cDisp?.[c]) : n0(s))
   // ボタンの状態（現行 SubSeikyuNyukinBtnSet ほか）
@@ -961,6 +1291,64 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'txtSeiuchiInfoTokukasanMes':
         return { value: '調整加算' }
     }
+    // 預り金情報（区切り4）。入力できるかは現行 SubAzukinInfoDispSet の create_used／edit_used と、返金のときの設定
+    {
+      const create = azuMode === 'ready' || azuMode === 'addnew' || azuMode === 'nyukin'
+      const henkin = azuMode === 'henkin'
+      const off = azuMode === null
+      switch (c.n) {
+        case 'txtAseino':
+          return { value: af.seino, readOnly: azuMode !== 'ready', maxLength: 7, inputMode: 'numeric', onChange: (v) => setAf((x) => ({ ...x, seino: v.replace(/[^0-9]/g, '') })) }
+        case 'txtAseieda':
+          return { value: af.seieda, readOnly: azuMode !== 'ready', maxLength: 2, inputMode: 'numeric', onChange: (v) => setAf((x) => ({ ...x, seieda: v.replace(/[^0-9]/g, '') })) }
+        case 'txtAkokcd':
+          return {
+            value: af.kokcd,
+            readOnly: !create || af.azkbn === '1',
+            maxLength: 6,
+            inputMode: 'numeric',
+            // 現行 txtAkokcd_TextChanged：顧客コードを入れると顧客名は消して入力できなくする
+            onChange: (v) => setAf((x) => ({ ...x, kokcd: v.replace(/[^0-9]/g, ''), kokkj: '' })),
+            onBlur: () => void loadKokkj(af.kokcd),
+          }
+        case 'txtAkokkj':
+          return { value: af.kokkj, readOnly: !create || af.kokcd.trim() !== '', onChange: (v) => setAf((x) => ({ ...x, kokkj: v })) }
+        case 'dtpAnyuymd':
+          return { value: af.nyuymd, disabled: off, onChange: (v) => setAf((x) => ({ ...x, nyuymd: v })) }
+        case 'cmbAazkbn':
+          return { value: af.azkbn, disabled: off || henkin, items: opt(combos?.azukbn), onChange: changeAzkbn }
+        case 'txtAnyukin':
+          return {
+            value: create ? af.nyukin : n0(af.nyukin === '' ? undefined : azuNum(af.nyukin)),
+            align: 'right',
+            readOnly: !create || azuMode === 'nyukin',
+            inputMode: 'numeric',
+            onChange: (v) => setAf((x) => ({ ...x, nyukin: v.replace(/[^0-9,-]/g, '') })),
+          }
+        case 'txtAazuzan':
+          return { value: af.azuzan === '' ? '' : n0(azuNum(af.azuzan)), align: 'right' }
+        case 'cmbAnyuho':
+          return {
+            value: af.nyuho,
+            disabled: off || henkin,
+            items: NYUHO.map((n, i) => ({ value: String(i), label: n })),
+            // 現行 cmbAzukinInfoNyuho_SelectedIndexChanged：現金なら口座を空にして選べなくする
+            onChange: (v) => setAf((x) => ({ ...x, nyuho: v, nyukoz: v === '0' ? '' : x.nyukoz })),
+          }
+        case 'cmbAazukoz':
+          return { value: af.nyukoz, disabled: off || henkin || af.nyuho !== '1', items: opt(combos?.nyukoz), onChange: (v) => setAf((x) => ({ ...x, nyukoz: v })) }
+        case 'txtAbiko':
+          return { value: af.biko, readOnly: off, maxLength: 30, onChange: (v) => setAf((x) => ({ ...x, biko: v })) }
+        case 'chkAkakymd':
+          return { checked: af.kakutei, disabled: off, onCheck: (v) => setAf((x) => ({ ...x, kakutei: v })) }
+        case 'dtpAkakymd':
+          return { value: af.kakutei || !off ? af.kakymd : '', disabled: off, onChange: (v) => setAf((x) => ({ ...x, kakymd: v })) }
+        case 'txtAnyukinno':
+          return { value: af.nyukinno }
+        case 'txtAhenkinymd':
+          return { value: ymd(af.henkinymd) }
+      }
+    }
     // 入金情報
     if (nyuMode) {
       switch (c.n) {
@@ -1069,7 +1457,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'btnRdelInq':
         return void openRireki()
       case 'btnRazukinAri':
-        return notYet('預り金あり')
+        return void openAzuDlg()
       case 'btnScreate':
         return void toggleCreate()
       case 'btnSedit':
@@ -1100,7 +1488,21 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'btnNfukunyu':
         return notYet('入金履歴')
       case 'btnAazusyo':
-        return notYet('預り金処理する')
+        return toggleAzu()
+      case 'btnAsaiyobi':
+        return void saiyobi()
+      case 'btnAregist':
+        return void registAzu()
+      case 'btnAedit':
+        return editAzu()
+      case 'btnAdelete':
+        return deleteAzu()
+      case 'btnAhenkin':
+        return toggleHenkin()
+      case 'btnAhenkintouroku':
+        return registHenkin()
+      case 'btnAnyujyu':
+        return startJuto()
     }
   }
   const disabled = (n: string): boolean => {
@@ -1114,7 +1516,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'btnRdelInq':
         return !rireki || rirekiSel < 0
       case 'btnRazukinAri':
-        return !res?.azukinAri
+        return !res?.azukinAri || inputting
       case 'btnScreate':
         return editMode || nyuMode !== null || (!btn.screate && !createMode)
       case 'btnSedit':
@@ -1142,17 +1544,23 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         return !btn.nryohak || nyuMode !== null
       case 'btnNyukinUPD':
         return !nyukinSel || nyukinSel.torkbn === 0 || nyuMode !== null
+      // 預り金（区切り4。現行 SubAzukinInfoDispSet・btnAsaiyobi_Click・btnAhenkin_Click のボタンの有効・無効）
       case 'btnAazusyo':
-        return !res || editing
-      // 預り金の処理は区切り4で作る
-      case 'btnAregist':
-      case 'btnAedit':
-      case 'btnAhenkin':
-      case 'btnAnyujyu':
+        return editMode || createMode || nyuMode !== null || azuMode === 'nyukin' || (azuMode === null && (!res || editing))
       case 'btnAsaiyobi':
+        return azuMode !== 'ready'
+      case 'btnAregist':
+        return !azuRegistOk
+      case 'btnAedit':
       case 'btnAdelete':
+        return azuMode !== 'update'
+      case 'btnAhenkin':
+        return !(azuMode === 'henkin' || (azuMode === 'update' && azuNum(af.azuzan) >= 1))
       case 'btnAhenkintouroku':
-        return true
+        return azuMode !== 'henkin'
+      case 'btnAnyujyu':
+        // 現行：呼び出したとき、選んでいる請求の請求残高が 0 より大きければ押せる
+        return azuMode !== 'update' || !(seikyu && seikyu.seizan > 0)
     }
     return false
   }
@@ -1164,7 +1572,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         field={field}
         onButton={onButton}
         disabled={disabled}
-        buttonClass={(n) => ((n === 'btnScreate' && createMode) || (n === 'btnSedit' && editMode) || (n === 'btnNnyusyo' && nyuMode === 'add') || (n === 'btnNcancel' && nyuMode === 'cancel') ? 'win-on' : undefined)}
+        buttonClass={(n) => ((n === 'btnScreate' && createMode) || (n === 'btnSedit' && editMode) || (n === 'btnNnyusyo' && nyuMode === 'add') || (n === 'btnNcancel' && nyuMode === 'cancel') || (n === 'btnAazusyo' && azuMode !== null) ? 'win-on' : undefined)}
         text={(c) => (c.n === 'lblTanto' ? `編集中：${editName}` : c.n === 'grpRresult' ? `料金情報検索結果${rireki ? '（削除情報）' : ''}` : undefined)}
         show={{ lblTanto: editing, lblRmino: !!res?.mino, lblRsearch: busy, btnNfukunyu: (detail?.nyukin?.count ?? 0) > 1 && !nyuMode, DataGridView2: false }}
         render={{
@@ -1298,13 +1706,63 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         />
       </WinDialog>
 
+      {/* 預り金あり（現行 FormSeikyuAzukin。配置は layouts/no023_FormSeikyuAzukin.json）。区切り4 */}
+      <WinDialog show={azuDlg !== null} layout={azukinLayout as DLayout} onHide={() => setAzuDlg(null)}>
+        <DesignerForm
+          layout={azukinLayout as DLayout}
+          // 現行：預り金残高が 0 の行を選んだときは「預り金処理」を押せない
+          disabled={(n) => n === 'btnZanzero' && !(azuDlg && azuDlgSel >= 0 && azuDlg.rows[azuDlgSel]?.azuzan !== 0)}
+          onButton={(n) => (n === 'btnClose' ? setAzuDlg(null) : n === 'btnZanzero' ? void pickAzu() : undefined)}
+          field={(c) => (c.n === 'txtKokcd' ? { value: azuDlg?.kokcd ?? '' } : c.n === 'txtKokkj' ? { value: azuDlg?.kokkj ?? '' } : undefined)}
+          render={{
+            dgvSeikyu: (
+              <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+                <table style={{ tableLayout: 'fixed' }}>
+                  <thead>
+                    <tr>
+                      {([[' ', 50], ['預り金番号', 110], ['入金番号', 100], ['預り金区分', 110], ['入金日', 100], ['預り額', 100], ['預り金残高', 110], ['入金方法', 100], ['口座', 100], ['最終更新日', 110], ['備考', 150]] as const).map(([h, w]) => (
+                        <th key={h} style={{ width: w, cursor: 'default' }}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(azuDlg?.rows ?? []).map((r, i) => (
+                      <tr key={`${r.seino}_${r.nyukinno}_${i}`} style={i === azuDlgSel ? { background: 'lime' } : undefined}>
+                        <td>
+                          <button type="button" className="win-btn" style={{ width: '100%' }} onClick={() => setAzuDlgSel(i)}>
+                            選択
+                          </button>
+                        </td>
+                        <td>{r.seino}</td>
+                        <td>{r.nyukinno}</td>
+                        <td>{azukbnName(r.azukbn)}</td>
+                        <td>{ymd(r.nyuymd)}</td>
+                        <td style={{ textAlign: 'right' }}>{n0(r.azukin)}</td>
+                        <td style={{ textAlign: 'right' }}>{n0(r.azuzan)}</td>
+                        <td>{r.nyuho === 0 ? '現金' : '振込'}</td>
+                        <td>{r.nyukoz === 0 ? '' : nyukozName(r.nyukoz)}</td>
+                        <td>{ymd(r.rewymd)}</td>
+                        <td>{r.biko}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ),
+          }}
+        />
+      </WinDialog>
       <ConfirmDialog
         title={confirm?.title ?? ''}
         message={confirm?.message ?? null}
         onClose={(yes) => {
           const then = confirm?.then
+          const cancel = confirm?.cancel
           setConfirm(null)
           if (yes && then) then()
+          if (!yes && cancel) cancel()
         }}
       />
       <MessageDialog messages={messages} onClose={setMessages} />

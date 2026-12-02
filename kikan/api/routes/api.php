@@ -76,6 +76,16 @@ Route::prefix('seikyu')->middleware(EnsureLoggedIn::class)->group(function () {
     // 区切り3：入金・取消入金（2026-12-02 古屋さん依頼）
     Route::post('/no023/nyukin', [$c, 'nyukinStore']);
     Route::put('/no023/nyukin-tkriyu', [$c, 'nyukinTkriyu']);
+    // 区切り4：預り金（2026-12-02 古屋さん依頼「No.23 請求情報 区切り4（預り金）」）
+    $a = \App\Http\Controllers\Seikyu\No023AzukinController::class;
+    Route::get('/no023/azukin/saiban', [$a, 'saiban']);
+    Route::get('/no023/azukin/kokkj', [$a, 'kokkj']);
+    Route::get('/no023/azukin/list', [$a, 'list']);
+    Route::get('/no023/azukin', [$a, 'show']);
+    Route::post('/no023/azukin', [$a, 'store']);
+    Route::put('/no023/azukin', [$a, 'update']);
+    Route::delete('/no023/azukin', [$a, 'destroy']);
+    Route::post('/no023/azukin/henkin', [$a, 'henkin']);
 });
 
 // MS マスタメンテ（ログインが必要）

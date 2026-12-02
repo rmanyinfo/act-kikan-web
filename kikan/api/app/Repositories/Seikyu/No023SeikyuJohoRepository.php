@@ -270,6 +270,94 @@ class No023SeikyuJohoRepository extends BaseRepository
         $this->execute(DbException::UPDATE, $this->sql(self::D . 'nyukin_UpdateTKriyu'), ['nnendo' => $nnendo, 'nrenbn' => $nrenbn, 'torkbn' => $torkbn, 'jyoyano' => $jyoyano]);
     }
 
+    // ── 区切り4：預り金（2026-12-02 古屋さん依頼「No.23 請求情報 区切り4（預り金）」）
+
+    /** @return list<array<string, mixed>> 預り金の入金（入金番号の順） */
+    public function azukinNyukinList(int $snendo, int $srenbn, int $seieda): array
+    {
+        return $this->select($this->sql(self::D . 'azukin_NyukinList'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda]);
+    }
+
+    /** @return list<array<string, mixed>> 預り金ありの一覧（その顧客の預り金） */
+    public function azukinDialogList(string $kokcd): array
+    {
+        return $this->select($this->sql(self::D . 'azukin_DialogList'), ['kokcd' => $kokcd]);
+    }
+
+    /** @return array<string, mixed>|null 採番の最終値（読むだけ） */
+    public function saibanRead(string $saisyu): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'saiban_Read'), ['saisyu' => $saisyu]);
+    }
+
+    /** @return array<string, mixed>|null 採番の最終値（トランザクションの中で FOR UPDATE） */
+    public function saibanLock(string $saisyu): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'saiban_LockBy'), ['saisyu' => $saisyu]);
+    }
+
+    public function saibanUpdate(string $saisyu, int $newno, int $rewymd): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'saiban_UpdateBy'), ['saisyu' => $saisyu, 'newno' => $newno, 'rewymd' => $rewymd]);
+    }
+
+    public function yoyanoUsed(int $ynendo, int $yrenbn): bool
+    {
+        $r = $this->selectOne($this->sql(self::D . 'seikyu_ExistsYoyano'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'ynendo2' => $ynendo, 'yrenbn2' => $yrenbn]);
+
+        return (int) ($r['cnt'] ?? 0) > 0;
+    }
+
+    /** @param array<string, mixed> $p */
+    public function kyotuInsertAzukin(array $p): void
+    {
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'kyotu_InsertAzukin'), $p);
+    }
+
+    /** @param array<string, mixed> $p */
+    public function syosaiInsertAzukin(array $p): void
+    {
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'syosai_InsertAzukin'), $p);
+    }
+
+    /** @param array<string, mixed> $p */
+    public function henkoInsert(array $p): void
+    {
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'henko_Insert'), $p);
+    }
+
+    /** 預り金の削除（現行 DeleteAzukarikin：予約共通・予約詳細・請求・入金を、予約番号で全部） */
+    public function azukinDelete(int $nendo, int $renbn): void
+    {
+        foreach (['Kyotu', 'Syosai', 'Seikyu', 'Nyukin'] as $t) {
+            $this->execute(DbException::UPDATE, $this->sql(self::D . 'azukin_Delete' . $t), ['nendo' => $nendo, 'renbn' => $renbn]);
+        }
+    }
+
+    /** @param array<string, mixed> $p */
+    public function azukinSeikyuUpdate(array $p): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'azukin_SeikyuUpdate'), $p);
+    }
+
+    /** @param array<string, mixed> $row */
+    public function azukinNyukinUpdate(array $row): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'azukin_NyukinUpdate'), $row);
+    }
+
+    public function kyotuUpdateAzukin(int $ynendo, int $yrenbn, int $nyukin, int $rewymd): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'kyotu_UpdateAzukin'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'nyukin' => $nyukin, 'rewymd' => $rewymd]);
+    }
+
+    public function kokkj(string $kokcd): ?string
+    {
+        $r = $this->selectOne($this->sql(self::D . 'kokyaku_Kokkj'), ['kokcd' => $kokcd]);
+
+        return $r === null ? null : (string) ($r['kokkj'] ?? '');
+    }
+
     // ── 編集中の印（f_dispchk）
 
     public function dispchkOther(int $yoybn, int $cutoff): ?string

@@ -248,6 +248,8 @@ class No023SeikyuJohoController extends Controller
             'biko' => ['nullable', 'string', 'max:200'], 'kakutei' => ['boolean'], 'kakymd' => ['nullable', 'integer'],
             'torkbn' => ['nullable', 'integer'], 'jyoyano' => ['nullable', 'string', 'max:20'],
             'kyotuHash' => ['nullable', 'string', 'max:64'], 'checkOnly' => ['boolean'],
+            // 入金充当（区切り4）：充当する預り金の番号（7桁）。登録のあと、その預り金を消す（現行 btnAnyujyu_Click → 入金登録 → DeleteAzukarikin）
+            'jutoSeino' => ['nullable', 'string', 'max:10'],
         ]);
         [$seino, $seieda] = self::splitSeino($v['seino']);
         $ynendo = intdiv($seino, 100000);
@@ -307,12 +309,16 @@ class No023SeikyuJohoController extends Controller
         $confirm = $kind === 'add'
             ? ['title' => '入金入力', 'message' => '残高 ＝ ' . number_format(max(0, $zandak)) . '円で登録されます。']
             : ['title' => '取消入金', 'message' => number_format(-$gokkin) . '円で取消入金登録されます。'];
+        $juto = trim((string) ($v['jutoSeino'] ?? ''));
+        if ($kind === 'add' && $juto !== '') {
+            $confirm = ['title' => '円で入金充当します', 'message' => number_format($gokkin) . '円を入金充当します。預り金は削除されます。'];
+        }
         if ($request->boolean('checkOnly')) {
             return response()->json(['shifutanConfirm' => $shifutanConfirm, 'confirm' => $confirm]);
         }
 
         $biko = (string) ($v['biko'] ?? '');
-        $nno = $this->repo->tx(\App\Exceptions\DbException::INSERT, function () use ($ynendo, $yrenbn, $seieda, $v, $gokkin, $nyuho, $nyukoz, $kakutei, $torkbn, $jyoyanoTxt, $biko) {
+        $nno = $this->repo->tx(\App\Exceptions\DbException::INSERT, function () use ($ynendo, $yrenbn, $seieda, $v, $gokkin, $nyuho, $nyukoz, $kakutei, $torkbn, $jyoyanoTxt, $biko, $kind, $juto) {
             $now = now();
             $today = (int) $now->format('Ymd');
             $k = $this->repo->kyotu($ynendo, $yrenbn);
@@ -384,6 +390,11 @@ class No023SeikyuJohoController extends Controller
                     'entymd' => $today, 'enttim' => (int) $now->format('His'), 'title' => '確定処理日指定登録', 'kakymd' => $kakymd,
                     'seikyuno' => sprintf('%02d%05d%02d', $ynendo, $yrenbn, $seieda), 'sumi' => 0,
                 ]);
+            }
+
+            // 入金充当：充当した預り金を消す（現行は入金の登録とは別に消す。Web 版は同じトランザクションで消す）
+            if ($kind === 'add' && $juto !== '') {
+                $this->repo->azukinDelete(self::valInt(substr($juto, 0, 2)), self::valInt(substr($juto, 2)));
             }
 
             return sprintf('%02d-%06d', $nnendo, $nrenbn);
