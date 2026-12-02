@@ -94,4 +94,7 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no081/bunkatu', [\App\Http\Controllers\Master\No081BunkatuController::class, 'store']);
     Route::put('/no081/bunkatu', [\App\Http\Controllers\Master\No081BunkatuController::class, 'update']);
     Route::delete('/no081/bunkatu', [\App\Http\Controllers\Master\No081BunkatuController::class, 'destroy']);
+    // No.76 運用条件マスタ（2026-12-02）
+    Route::get('/no076', [\App\Http\Controllers\Master\No076UnyoController::class, 'show']);
+    Route::put('/no076', [\App\Http\Controllers\Master\No076UnyoController::class, 'update']);
 });

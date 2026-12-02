@@ -9,6 +9,7 @@ import MessageDialog from './components/MessageDialog'
 import SampleCodeList from './pages/Common/SampleCodeList'
 import No078CodeMst from './pages/Master/No078CodeMst'
 import No075KanriMenu from './pages/Master/No075KanriMenu'
+import No076Unyo from './pages/Master/No076Unyo'
 import No077Calendar from './pages/Master/No077Calendar'
 import No079Shisetu from './pages/Master/No079Shisetu'
 import No080Heya from './pages/Master/No080Heya'
@@ -62,6 +63,9 @@ export default function App() {
         // 見本画面：No.78 コードマスタ メンテナンス（現行はマスタメンテの別メニューから開く。2026-12-01 古屋さん依頼「見本画面」）
         // 「閉じる」でシステム管理メニュー（#/kanri）に戻る（2026-12-01 古屋さん決定）
         <No078CodeMst user={user} onClose={() => setHash('#/kanri')} />
+      ) : path === '#/master/no076' ? (
+        // No.76 運用条件マスタ（2026-12-02）。閉じるとシステム管理メニューへ
+        <No076Unyo user={user} onClose={() => setHash('#/kanri')} />
       ) : path === '#/master/no077' ? (
         // No.77 カレンダマスタ（2026-12-02）。閉じるとシステム管理メニューへ
         <No077Calendar user={user} onClose={() => setHash('#/kanri')} />
