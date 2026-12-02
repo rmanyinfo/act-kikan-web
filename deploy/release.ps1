@@ -37,9 +37,11 @@ Write-Host "版の名前：$name（$subject）"
 Step '2. いまの commit を取り出す'
 $work = Join-Path ([IO.Path]::GetTempPath()) "act-kikan-release\$name"
 New-Item -ItemType Directory -Force $work | Out-Null
-$tar = Join-Path ([IO.Path]::GetTempPath()) "act-kikan-release\$name.tar"
-Run 'git archive' { & git archive --format=tar -o $tar HEAD kikan/api deploy/server docs/サーバー配置手順.md }
-Run 'tar' { & tar -xf $tar -C $work }
+$arc = Join-Path ([IO.Path]::GetTempPath()) "act-kikan-release\$name.src.zip"
+# 日本語のファイル名があるので、zip で取り出して UTF-8 として展開する（tar は日本語名で失敗するため）
+Run 'git archive' { & git archive --format=zip -o $arc HEAD kikan/api deploy/server docs/サーバー配置手順.md }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::ExtractToDirectory($arc, $work, [Text.Encoding]::UTF8)
 $api = Join-Path $work 'kikan\api'
 
 Step '3. Laravel の部品（composer install --no-dev）'
