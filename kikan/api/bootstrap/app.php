@@ -24,7 +24,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // オペレーターIDの前後の空白は、現行どおり（VB の Trim＝半角スペースだけ）コントローラで取るので、
         // Laravel 標準の空白取り（タブ・改行なども取る）はかけない。パスワードは Laravel 標準でも対象外。
-        $middleware->trimStrings(except: ['loginId']);
+        $middleware->trimStrings(except: [
+            'loginId',
+            // No.14 顧客登録の登録/更新：現行は入力の前後の空白を取らずに書いていた。
+            // また、顧客備考は「読込のときの値」と DB の値を完全一致で比べるので、空白を取ると比較がずれる
+            // 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」
+            fn (\Illuminate\Http\Request $r) => $r->is('api/yoyaku/no014/*'),
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // DB のエラーは、現行と同じタイトル・文言で返す（中身はログだけ）。
@@ -37,5 +43,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // 2026-12-01 古屋さん依頼「見本画面（マスタメンテ1画面）」
         $exceptions->render(function (\App\Repositories\Common\WriteDisabledException $e) {
             return response()->json(['messages' => [['title' => '書き込み停止中', 'message' => $e->getMessage()]], 'focus' => null], 403);
+        });
+        // 現行の MessageBox と同じタイトル・文言で止めるとき（例：採番の重複）
+        // 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」
+        $exceptions->render(function (\App\Exceptions\KikanMessageException $e) {
+            return response()->json(['messages' => [['title' => $e->title, 'message' => $e->getMessage()]], 'focus' => $e->focus], $e->status);
         });
     })->create();

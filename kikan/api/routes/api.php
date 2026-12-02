@@ -44,6 +44,11 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     // No.14 顧客登録（詳細表示まで）
     Route::get('/no014/combos', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'combos']);
     Route::get('/no014/kokyaku', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'show']);
+    // 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」
+    Route::get('/no014/saiban', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'saiban']);
+    Route::get('/no014/post', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'post']);
+    Route::get('/no014/seikyuj', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'seikyuj']);
+    Route::post('/no014/kokyaku', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'save']);
 });
 
 // MS マスタメンテ（ログインが必要）

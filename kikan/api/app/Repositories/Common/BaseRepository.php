@@ -21,7 +21,8 @@ use Throwable;
  *   ・パラメータは、現行の「@名前」を「:名前」に書き換えて、必ずバインドで渡す。
  *     現行には文字列の置換（Replace("@SIYOUB", ...)）で値を埋め込んでいる所があるが、Web版ではしない。
  *   ・DB のエラーは DbException に変えて投げる。画面には現行と同じ文言が出る（bootstrap/app.php）。
- *   ・このクラスは読むだけ（select）。書き込み用の関数は、書き込みを作るときに足す。
+ *   ・読む：select／selectOne。書く：execute（1本）・transaction（まとめて書く。2026-12-02 No.14 で追加）。
+ *   ・業務のメッセージで止めるときは App\Exceptions\KikanMessageException を投げる（ロールバックされる）。
  *
  * 2026-12-01 古屋さん依頼（共通部品①：DBアクセスの決まり）
  */
@@ -86,6 +87,31 @@ abstract class BaseRepository
         }
 
         return $this->run($kind, fn () => DB::affectingStatement($sql, $params));
+    }
+
+    /**
+     * 書き込みのトランザクション（現行の BeginTransaction〜Commit／Rollback）
+     *
+     * 中で例外が出たらロールバックする。書き込み停止中（KIKAN_ALLOW_WRITE=false）なら、何も読まずに止める。
+     * 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」：顧客・連絡者・違反をまとめて書く
+     *
+     * @template T
+     * @param string        $kind 開始・確定に失敗したときの文言の区分
+     * @param callable(): T $fn
+     * @return T
+     */
+    protected function transaction(string $kind, callable $fn): mixed
+    {
+        if (! config('kikan.allow_write')) {
+            throw new WriteDisabledException();
+        }
+
+        return DB::transaction(function () use ($kind, $fn) {
+            // 現行は IsolationLevel.Serializable で開いていた
+            $this->run($kind, fn () => DB::statement('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE'));
+
+            return $fn();
+        });
     }
 
     /**
