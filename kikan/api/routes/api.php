@@ -122,4 +122,15 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no084/add-init', [\App\Http\Controllers\Master\No084ZaSSController::class, 'addInit']);
     Route::post('/no084/add', [\App\Http\Controllers\Master\No084ZaSSController::class, 'add']);
     Route::post('/no084/excel', [\App\Http\Controllers\Master\No084ZaSSController::class, 'excel']);
+    // No.83 備品マスタ メンテナンス（2026-12-02 古屋さん依頼「マスタメンテの残りを No.78 を見本に作る」）
+    Route::get('/no083/combos', [\App\Http\Controllers\Master\No083BihinController::class, 'combos']);
+    Route::get('/no083/heya', [\App\Http\Controllers\Master\No083BihinController::class, 'heya']);
+    Route::post('/no083/search', [\App\Http\Controllers\Master\No083BihinController::class, 'search']);
+    Route::put('/no083/name', [\App\Http\Controllers\Master\No083BihinController::class, 'updateName']);
+    Route::post('/no083/bunrui', [\App\Http\Controllers\Master\No083BihinController::class, 'bunrui']);
+    Route::post('/no083/write', [\App\Http\Controllers\Master\No083BihinController::class, 'write']);
+    Route::post('/no083/delete', [\App\Http\Controllers\Master\No083BihinController::class, 'delete']);
+    Route::get('/no083/uchiwake', [\App\Http\Controllers\Master\No083BihinController::class, 'uchiwake']);
+    Route::post('/no083/uchiwake', [\App\Http\Controllers\Master\No083BihinController::class, 'writeUchiwake']);
+    Route::post('/no083/excel', [\App\Http\Controllers\Master\No083BihinController::class, 'excel']);
 });

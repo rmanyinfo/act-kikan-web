@@ -52,7 +52,7 @@ const MASTER_BUTTONS: Btn[] = [
   { name: 'btnSst', text: '施設マスタ', x: 24, y: 296, no: 79, href: '#/master/no079' },
   { name: 'btnHeya', text: '部屋マスタ', x: 24, y: 368, no: 80, href: '#/master/no080' },
   { name: 'btnSyRkn', text: '使用料金マスタ', x: 24, y: 440, no: 82, href: '#/master/no082' },
-  { name: 'btnBhnKt', text: '備品マスタ', x: 24, y: 512, no: 83 },
+  { name: 'btnBhnKt', text: '備品マスタ', x: 24, y: 512, no: 83, href: '#/master/no083' },
   { name: 'btnBhnSet', text: 'サポートサービス・雑収入', x: 24, y: 584, no: 84, href: '#/master/no084' },
   { name: 'btnKisei', text: '「音注意」規制設定', x: 24, y: 656, no: 85, href: '#/master/no085' },
 ]

@@ -15,6 +15,7 @@ import No079Shisetu from './pages/Master/No079Shisetu'
 import No080Heya from './pages/Master/No080Heya'
 import No081Bunkatu from './pages/Master/No081Bunkatu'
 import No082Siyoryo from './pages/Master/No082Siyoryo'
+import No083Bihin from './pages/Master/No083Bihin'
 import No084ZaSS from './pages/Master/No084ZaSS'
 import No085Kisei from './pages/Master/No085Kisei'
 import No086Dispchk from './pages/Master/No086Dispchk'
@@ -90,6 +91,9 @@ export default function App() {
       ) : path === '#/master/no082' ? (
         // No.82 使用料金マスタ（2026-12-02）。閉じるとシステム管理メニューへ
         <No082Siyoryo user={user} onClose={() => setHash('#/kanri')} />
+      ) : path === '#/master/no083' ? (
+        // No.83 備品マスタ（2026-12-02）。閉じるとシステム管理メニューへ
+        <No083Bihin user={user} onClose={() => setHash('#/kanri')} />
       ) : path === '#/master/no084' ? (
         // No.84 サポートサービス・雑収入（2026-12-02）。閉じるとシステム管理メニューへ
         <No084ZaSS user={user} onClose={() => setHash('#/kanri')} />
