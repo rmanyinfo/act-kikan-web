@@ -21,7 +21,8 @@ param(
     [string]$Port = '5432',
     [string]$Db = 'act_kikan',
     [string]$Owner = 'act_kikan',
-    [string]$Locale = 'Japanese_Japan.932'
+    [string]$Locale = 'Japanese_Japan.932',
+    [string]$DumpDir = 'C:\act-kikan-dump'   # ダンプの置き場所（Web の公開フォルダ C:\Apache24 の外。2026-12-03）
 )
 $ErrorActionPreference = 'Stop'
 function Fail([string]$msg) { Write-Host ''; Write-Host "[止めました] $msg" -ForegroundColor Red; exit 1 }
@@ -34,10 +35,10 @@ $psql = Join-Path $bin 'psql.exe'
 if (-not $Dump) {
     # 基幹の DB（actdb2026_kakuu_*.dump）だけを候補にする。Web 予約の DB（web_actdb2022_kakuu_*.dump）は名前の順で先に来て
     # 間違って選ばれていた（2026-12-02 NASB で m_code が無い DB ができた）ので外す
-    $cand = Get-ChildItem $PSScriptRoot, (Join-Path $PSScriptRoot 'incoming') -Filter 'actdb2026_kakuu_*.dump' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+    $cand = Get-ChildItem $DumpDir, $PSScriptRoot, (Join-Path $PSScriptRoot 'incoming') -Filter 'actdb2026_kakuu_*.dump' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
     if ($cand) { $Dump = $cand.FullName }
 }
-if (-not $Dump -or -not (Test-Path $Dump)) { Fail 'ダンプが見つかりません。-Dump で指定するか、このフォルダに *kakuu*.dump を置いてください' }
+if (-not $Dump -or -not (Test-Path $Dump)) { Fail "ダンプが見つかりません。-Dump で指定するか、$DumpDir に actdb2026_kakuu_*.dump を置いてください" }
 if ((Split-Path $Dump -Leaf) -notmatch 'kakuu') { Fail '架空データ版のダンプ（ファイル名に kakuu が入っているもの）だけを使えます' }
 if ((Split-Path $Dump -Leaf) -like 'web_*') { Fail 'Web 予約の DB のダンプ（web_…）です。基幹の DB のダンプ（actdb2026_kakuu_….dump）を指定してください' }
 if ($Db -notmatch '^[a-z0-9_]+$' -or $Owner -notmatch '^[a-z0-9_]+$') { Fail 'DB 名・ユーザー名は英小文字・数字・_ だけにしてください' }
