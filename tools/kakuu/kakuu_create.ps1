@@ -43,6 +43,14 @@ try {
     $v = (Q 'show server_version')[0]
     Say "接続しました：PostgreSQL $v（ポート $port）"
 
+    # ── 既に架空データ版があるとき：置き換え済みのものでチェックとダンプだけ行うか、作り直すかを聞く（2026-12-02 追加）
+    $reuse = $false
+    if ((Q "select count(*) from pg_database where datname in ('actdb2026_kakuu', 'web_actdb2022_kakuu')")[0] -eq '2') {
+        Say 'actdb2026_kakuu・web_actdb2022_kakuu が既にあります。'
+        $ans = Read-Host 'c＝作り直さずにチェックとダンプだけ行う（おすすめ）／ r＝作り直す（今のものは _old_ に名前を変えて残す）／ それ以外＝やめる'
+        if ($ans -eq 'c') { $reuse = $true } elseif ($ans -ne 'r') { Stop-WithMessage 'やめました' }
+    }
+    if (-not $reuse) {
     # ── 2) 写す
     foreach ($p in $pairs) {
         $src = $p[0]; $dst = $p[1]
@@ -97,6 +105,10 @@ try {
     if ($mk -ne 0) {
         foreach ($p in $pairs) { Q "select pg_terminate_backend(pid) from pg_stat_activity where datname = '$($p[1])' and pid <> pg_backend_pid()" | Out-Null; Q "alter database $($p[1]) rename to $($p[1])_wip_$stamp" | Out-Null }
         Stop-WithMessage "置き換えに失敗しました。DB は *_wip_$stamp に名前を変えました（本物のデータの写しのままなので、配らずに確かめてから消してください）"
+    }
+
+    } else {
+        Say '作り直さずに、今の actdb2026_kakuu・web_actdb2022_kakuu でチェックとダンプを行います（ログイン用_テスト.txt はそのまま）'
     }
 
     # ── 5) 置換漏れチェック

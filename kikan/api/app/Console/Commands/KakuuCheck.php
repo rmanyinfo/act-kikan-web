@@ -33,6 +33,9 @@ class KakuuCheck extends Command
     /** 読まない列（パスワード） */
     private const NO_READ = ['pass'];
 
+    /** 置き換えない公開の情報（アクト自身の代表電話・FAX。運用条件マスタ）。電話らしい文字の確認から外す（確認事項 No.24。2026-12-02） */
+    private const PUBLIC_COLS = ['m_unyojyoken.zaitel', 'm_unyojyoken.zaifax'];
+
     private const TEL = '0[0-9]{1,4}-[0-9]{1,4}-[0-9]{3,4}';
     private const MAIL = '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+';
 
@@ -86,6 +89,10 @@ class KakuuCheck extends Command
                         if (preg_match('/^000-[0-9]{4}-[0-9]{4}$/', $v)) {
                             continue;
                         }
+                        // 置き換えずに残す値（システムの決まった値・記号や空白だけの値）は比べない（2026-12-02 2回目の NG の原因）
+                        if (self::isKeep($v)) {
+                            continue;
+                        }
                         if (in_array($v, KakuuRules::KEEP_VALUES, true) || mb_strlen($v) < 3 || preg_match('/^[0-9０-９\s\-－ー:：\/．.,、。()（）～~]*$/u', $v)) {
                             continue;   // 短い値・数字や記号だけの値（時刻・コードと区別がつかない）は比べない
                         }
@@ -97,29 +104,35 @@ class KakuuCheck extends Command
         $this->line('  元の値（比べる対象）：' . number_format(count($set)) . ' 種類');
         foreach ($pairs as [$s, $d, $rules]) {
             $dc = KakuuSql::connect('chk_d_' . $d, $d);
+            // 置き換えた列（m_code の OPECD のように、行を絞って置き換えた列は、その条件も覚える）
             $ruleCols = [];
             foreach ($rules as $key => $cols) {
+                [$tbl, $where] = KakuuRules::target($key);
                 foreach (array_keys($cols) as $col) {
-                    $ruleCols[KakuuRules::target($key)[0] . '.' . $col] = true;
+                    $ruleCols[$tbl . '.' . $col] = $where;
                 }
             }
             $hit = 0;
             foreach ($this->textColumns($dc) as [$table, $col]) {
+              $w = $ruleCols["{$table}.{$col}"] ?? null;
+              // 行を絞って置き換えた列は、置き換えた行（NG の対象）と、それ以外の行（要確認）に分けて数える
+              $parts = ($w !== null && $w !== '') ? [[true, "and ($w)"], [false, "and not ($w)"]] : [[$w !== null, '']];
+              foreach ($parts as [$isRule, $cond]) {
                 $m = 0;
-                foreach ($dc->cursor("select distinct btrim(\"{$col}\") as v from \"{$table}\" where coalesce(btrim(\"{$col}\"), '') <> ''") as $r) {
+                foreach ($dc->cursor("select distinct btrim(\"{$col}\") as v from \"{$table}\" where coalesce(btrim(\"{$col}\"), '') <> '' {$cond}") as $r) {
                     if (isset($set[md5((string) $r->v, true)])) {
                         $m++;
                     }
                 }
                 if ($m > 0) {
                     $hit++;
-                    $isRule = isset($ruleCols["{$table}.{$col}"]);
                     if ($isRule) {
                         $ng++;
                     }
                     $this->line(sprintf('  %s %s.%s：元の値と同じものが %d 種類%s', $isRule ? 'NG' : '要確認', $table, $col, $m,
-                        $isRule ? '（置き換えた列に残っている）' : '（置き換えていない列。名前などが入っていないか確かめる）'));
+                        $isRule ? '（置き換えた列に残っている）' : '（置き換えていない列・行。名前などが入っていないか確かめる）'));
                 }
+              }
             }
             $this->line("  {$d}：" . ($hit === 0 ? '残っていません' : "{$hit} 列で見つかりました"));
         }
@@ -130,6 +143,9 @@ class KakuuCheck extends Command
             $dc = KakuuSql::connect('chk_d_' . $d, $d);
             $hit = 0;
             foreach ($this->textColumns($dc) as [$table, $col]) {
+                if (in_array("{$table}.{$col}", self::PUBLIC_COLS, true)) {
+                    continue;
+                }
                 $r = $dc->selectOne("select
                     count(*) filter (where \"{$col}\" ~ ? and \"{$col}\" !~ '^\\s*000-[0-9]{4}-[0-9]{4}\\s*$') as tel,
                     count(*) filter (where \"{$col}\" ~ ? and \"{$col}\" !~ '^\\s*test[0-9]{8}@example\\.com\\s*$') as mail
@@ -146,6 +162,12 @@ class KakuuCheck extends Command
         $this->line($ng === 0 ? '結果：NG なし（「要確認」は中身を見て判断）' : "結果：NG {$ng} 件");
 
         return $ng === 0 ? self::SUCCESS : self::FAILURE;
+    }
+
+    /** 置き換えずに残す値か（KakuuRules::KEEP_VALUES・KEEP_RE と同じ） */
+    private static function isKeep(string $v): bool
+    {
+        return in_array(trim($v), KakuuRules::KEEP_VALUES, true) || preg_match('/^[\s　・\/／.．,，:：\-－ー_＿*＊]*$/u', $v) === 1;
     }
 
     /** @return array<int, array{0:string,1:string}> すべての表の文字の列（パスワードの列を除く） */
