@@ -32,3 +32,4 @@ DbConnection.xml
 deploy/server_env/server_env_*.txt
 # 社内サーバーの道具の記録（2026-12-02）
 deploy/server/db_reload.log
+deploy/server_env/apache_env_*.txt

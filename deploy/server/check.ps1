@@ -49,16 +49,19 @@ if (Test-Path $ENV_FILE) {
 }
 
 Write-Host ''
-Write-Host '=== 3. ポート・ファイアウォール・常駐 ===' -ForegroundColor Cyan
+Write-Host '=== 3. Apache・ポート・ファイアウォール ===' -ForegroundColor Cyan
+Show 'httpd.exe' (Test-Path $HTTPD) $HTTPD 'server.config.ps1 の $APACHE_ROOT を直す'
+$fcgid = Join-Path $APACHE_ROOT 'modules\mod_fcgid.so'
+Show 'mod_fcgid.so' (Test-Path $fcgid) $fcgid 'Apache Lounge の mod_fcgid（VS17・x64）を modules に置く'
+Show 'php-cgi.exe（PHP 8.5）' (Test-Path $PHP_CGI) $PHP_CGI 'PHP 8.5 の NTS の ZIP を展開する'
+Show 'Web 版の設定ファイル' (Test-Path $ACT_CONF) $ACT_CONF 'Apache設定.bat（管理者で実行）'
+$inc = (Test-Path $HTTPD_CONF) -and ((Get-Content $HTTPD_CONF) | Where-Object { $_.Trim() -eq $ACT_INCLUDE })
+Show 'httpd.conf の Include' ([bool]$inc) $(if ($inc) { 'あり' } else { 'なし' }) 'Apache設定.bat（管理者で実行）'
 $used = Get-NetTCPConnection -LocalPort $PORT -State Listen -ErrorAction SilentlyContinue
-$mine = $false
-if ($used) { $pp = (Get-Process -Id $used[0].OwningProcess -ErrorAction SilentlyContinue).Path; $mine = ($pp -and (Test-Path $PHP) -and ($pp -eq (Resolve-Path $PHP).Path)) }
-Show "ポート $PORT" ((-not $used) -or $mine) $(if (-not $used) { '空き' } elseif ($mine) { 'この Web 版が配信中' } else { "別のソフトが使用中（プロセス $($used[0].OwningProcess)）" }) 'server.config.ps1 の $PORT を変える'
+$pn = if ($used) { (Get-Process -Id $used[0].OwningProcess -ErrorAction SilentlyContinue).ProcessName } else { '' }
+Show "ポート $PORT" ($pn -eq 'httpd') $(if (-not $used) { '開いていない' } elseif ($pn -eq 'httpd') { 'Apache が待ち受け中' } else { "別のソフトが使用中（$pn）" }) 'Apache設定.bat のあと Apache を再起動する'
 $fw = Get-NetFirewallPortFilter -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq "$PORT" } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' -and $_.Action -eq 'Allow' }
-Show "受信規則（$PORT）" ($null -ne $fw) $(if ($fw) { ($fw | Select-Object -First 1).DisplayName } else { 'なし' }) 'docs の「ファイアウォール」'
-$task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
-Show "タスク $TASK_NAME" ($null -ne $task) $(if ($task) { "$($task.State)" } else { 'なし' }) '常駐登録.bat（管理者で実行）'
-
+Show "受信規則（$PORT）" ($null -ne $fw) $(if ($fw) { ($fw | Select-Object -First 1).DisplayName } else { 'なし' }) 'docs の 4章（ファイアウォール）'
 Write-Host ''
 Write-Host '=== 4. 配信している版 ===' -ForegroundColor Cyan
 $cur = $null

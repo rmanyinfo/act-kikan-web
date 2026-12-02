@@ -56,6 +56,15 @@ function Stop-Serve {
 }
 
 function Restart-Serve {
+    if ($SERVE_MODE -eq 'apache') {
+        # Apache の方式：Apache は再起動しない（既存のサイトを止めないため）。Web 版の PHP（php-cgi.exe）だけを止めると、
+        # 次の要求で mod_fcgid が新しい版で起動し直す。既存のサイトの PHP（C:\php8.4.28）は止めない
+        $full = (Resolve-Path $PHP_CGI -ErrorAction SilentlyContinue).Path
+        $n = 0
+        Get-Process php-cgi -ErrorAction SilentlyContinue | Where-Object { $full -and $_.Path -eq $full } | ForEach-Object { Stop-Process -Id $_.Id -Force; $n++ }
+        Write-Host "Web 版の PHP（php-cgi.exe）を $n 個止めました。次に開いたときに新しい版で動きます（Apache は再起動していません）"
+        return
+    }
     $task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
     if (-not $task) {
         Write-Host "タスク $TASK_NAME が登録されていません。常駐登録.bat で登録するか、サーバー起動.bat を開き直してください。" -ForegroundColor Yellow
