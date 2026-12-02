@@ -48,7 +48,8 @@ if (Test-Path $ENV_FILE) {
     Show 'DB_DATABASE' ((& $get 'DB_DATABASE') -ne '') (& $get 'DB_DATABASE') '共用 DB の名前（act_kikan）'
     Show 'DB_PASSWORD' ((& $get 'DB_PASSWORD') -ne '') $(if ((& $get 'DB_PASSWORD') -ne '') { '設定あり（値は出しません）' } else { 'なし' }) 'DB の準備のあとで書く'
     $w = (& $get 'KIKAN_ALLOW_WRITE')
-    Show 'KIKAN_ALLOW_WRITE' ($w -ne 'true') $(if ($w) { $w } else { '（行なし＝false）' }) '閲覧用なので false（確認事項 No.20）'
+    # どちらでも OK（2026-12-02 ふるやさん決定：NASB は架空データなので書き込み可。壊れたら DB入れ直し.bat で戻す）。今の状態を出すだけ
+    Show 'KIKAN_ALLOW_WRITE' $true $(if ($w -eq 'true') { 'true（書き込みできる）' } else { 'false（見るだけ）' }) ''
 } else {
     Show '.env' $false 'なし' "docs\サーバー配置手順.md の「.env を作る」で $ENV_FILE を作る"
 }
