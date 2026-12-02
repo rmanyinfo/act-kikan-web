@@ -102,6 +102,8 @@ SQL);
             'ev' => "pg_temp.k_ev({$q($col)})",
             'rya' => "case when pg_temp.k_e({$q($col)}) then {$q($col)} else left(" . self::expr($arg, $rules[$arg], $rules) . ', 15) end',
             'txt' => "pg_temp.k_txt({$q($col)}, '" . str_replace("'", "''", $arg) . "')",
+            // 入金の取消が元の入金番号（「24-004466」の形）を書いている備考。番号だけの値は残す（照合と取消の画面がこれで元の入金を探す。2026-12-02）
+            'txtno' => "case when btrim({$q($col)}) ~ '^[0-9]+-[0-9]+$' then {$q($col)} else pg_temp.k_txt({$q($col)}, '" . str_replace("'", "''", $arg) . "') end",
             'nopass' => "pg_temp.k_nopass({$q($col)})",
             'oppass' => "pg_temp.k_oppass({$q($col)})",
         };
@@ -124,6 +126,7 @@ SQL);
             'addr4' => '^テストビル[0-9]階$',
             'ev' => '^' . $alt(KakuuRules::ORG1, 0) . ' ' . $alt(KakuuRules::EV, 0) . '[０-９]+$',
             'txt' => '^' . preg_quote($arg, '/') . '$',
+            'txtno' => '^(' . preg_quote($arg, '/') . '|[0-9]+-[0-9]+)$',
             'nopass' => '^0+$',
             default => null,   // rya（略称は先頭15文字なので形が決まらない）・oppass（中身を読まない）
         };

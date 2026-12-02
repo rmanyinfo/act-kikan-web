@@ -80,12 +80,14 @@ function columnsFor(mode: 'dai' | 'ren'): KanriColumn[] {
 }
 
 interface Props {
-  user: LoginUser
-  onNavigate: (hash: string) => void
+  user?: LoginUser
+  onNavigate?: (hash: string) => void
   onClose: () => void
+  /** 選ぶための画面として開くとき（No.23 請求分割の「顧客照会」＝現行 Act.Seikyu の FormKokyakuSyokai）：配置と、「分割請求登録」で選んだ顧客CD（6桁） */
+  pick?: { layout: DLayout; onPick: (kokcd: string) => void }
 }
 
-export default function No015KokyakuSyokai({ onNavigate, onClose }: Props) {
+export default function No015KokyakuSyokai({ onNavigate, onClose, pick }: Props) {
   const [ryuList, setRyuList] = useState<RyuRow[]>([])
   const [tantoList, setTantoList] = useState<TantoRow[]>([])
   const [kokcd, setKokcd] = useState('')
@@ -110,7 +112,7 @@ export default function No015KokyakuSyokai({ onNavigate, onClose }: Props) {
   const fail = (e: unknown) => setMessages(e instanceof ApiError ? e.messages : [{ title: TITLE, message: String(e) }])
 
   useEffect(() => {
-    document.title = TITLE
+    if (!pick) document.title = TITLE
     apiGet<{ ryu: RyuRow[]; tanto: TantoRow[] }>(`${API}/combos`)
       .then((r) => {
         setRyuList(r.ryu)
@@ -181,7 +183,7 @@ export default function No015KokyakuSyokai({ onNavigate, onClose }: Props) {
 
   const toTouroku = () => {
     const cd = selectedKokcd()
-    if (cd !== null) onNavigate(`#/yoyaku/no014?kokcd=${encodeURIComponent(cd)}&from=no015`)
+    if (cd !== null) onNavigate?.(`#/yoyaku/no014?kokcd=${encodeURIComponent(cd)}&from=no015`)
   }
 
   const count = rows.length.toLocaleString('ja-JP')
@@ -240,7 +242,13 @@ export default function No015KokyakuSyokai({ onNavigate, onClose }: Props) {
         return toTouroku()
       case 'btnMoveCancelMTouroku':
         return notYet('キャンセル待ち登録', 19)
-      // 現行の btnBunkatuSTouroku_Click は中身がなく、押しても何も起きない
+      // 現行の btnBunkatuSTouroku_Click は中身がなく、押しても何も起きない（No.23 から選ぶために開いたときは、選んだ顧客CD を返す）
+      case 'btnBunkatuSTouroku': {
+        if (!pick) return
+        const cd = selectedKokcd()
+        if (cd !== null) pick.onPick(String(Number(cd) || 0).padStart(6, '0'))
+        return
+      }
     }
   }
   const MOVE = ['btnMoveShisetsuYoyaku', 'btnMoveMitumoriTouroku', 'btnMoveKokyakuTouroku', 'btnMoveCancelMTouroku', 'btnBunkatuSTouroku']
@@ -248,7 +256,7 @@ export default function No015KokyakuSyokai({ onNavigate, onClose }: Props) {
   return (
     <div className="p-2" ref={formRef}>
       <DesignerForm
-        layout={layout as DLayout}
+        layout={pick?.layout ?? (layout as DLayout)}
         field={field}
         onButton={onButton}
         disabled={(n) => (MOVE.includes(n) ? !enabled : n === 'btnSearch' ? busy : false)}

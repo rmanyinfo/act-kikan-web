@@ -86,6 +86,17 @@ Route::prefix('seikyu')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::put('/no023/azukin', [$a, 'update']);
     Route::delete('/no023/azukin', [$a, 'destroy']);
     Route::post('/no023/azukin/henkin', [$a, 'henkin']);
+    // 区切り5：請求書発行（2026-12-02 古屋さん依頼「No.23 請求情報 区切り5（帳票）」）
+    $pr = \App\Http\Controllers\Seikyu\No023PrintController::class;
+    Route::get('/no023/print-info', [$pr, 'info']);
+    Route::put('/no023/print-biko', [$pr, 'biko']);
+    Route::post('/no023/print', [$pr, 'output']);
+    Route::post('/no023/ryosyu', [$pr, 'ryosyu']);
+    // 請求分割（現行 FormSeikyuBunkatu）。2026-12-02 古屋さん依頼「No.23 請求情報 区切り5c」
+    $bk = \App\Http\Controllers\Seikyu\No023BunkatuController::class;
+    Route::get('/no023/bunkatu-info', [$bk, 'info']);
+    Route::get('/no023/bunkatu-kokyaku', [$bk, 'kokyaku']);
+    Route::post('/no023/bunkatu', [$bk, 'store']);
 });
 
 // MS マスタメンテ（ログインが必要）

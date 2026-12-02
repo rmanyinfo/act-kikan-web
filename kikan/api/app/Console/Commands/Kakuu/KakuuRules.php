@@ -88,7 +88,8 @@ final class KakuuRules
                 'o_kbiko1' => 'txt:テスト規制備考', 'o_kbiko2' => 'txt:テスト規制備考', 'o_kbiko3' => 'txt:テスト規制備考',
             ],
             'f_yoyakubiko' => ['biko' => 'txt:テスト備考'],
-            'f_nyukin' => ['biko' => 'txt:テスト備考'],
+            // 取消の入金は備考に元の入金番号を書くので、番号だけの値は残す（txtno。2026-12-02 照合の結果から）
+            'f_nyukin' => ['biko' => 'txtno:テスト備考'],
             'f_ihan' => ['biko' => 'txt:テスト備考', 'entname' => 'psn', 'updname' => 'psn'],
             'f_memo' => ['memo1' => 'txt:テストメモ', 'memo2' => 'txt:テストメモ', 'memo3' => 'txt:テストメモ'],
             'f_memorireki' => ['memo1' => 'txt:テストメモ', 'memo2' => 'txt:テストメモ', 'memo3' => 'txt:テストメモ'],

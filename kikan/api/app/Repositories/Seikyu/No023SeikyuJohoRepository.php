@@ -358,6 +358,124 @@ class No023SeikyuJohoRepository extends BaseRepository
         return $r === null ? null : (string) ($r['kokkj'] ?? '');
     }
 
+    // ── 区切り5：帳票（2026-12-02 古屋さん依頼「No.23 請求情報 区切り5（帳票）」）
+
+    /** @return array<string, mixed>|null 請求書用の請求（現行 ReadSeikyuJhoho） */
+    public function printSeikyu(string $seino): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'print_Seikyu'), ['seino' => $seino]);
+    }
+
+    /** @return list<array<string, mixed>> 請求書用の明細（現行 ReadSeikyuMeisaiJhoho、レコード番号の順） */
+    public function printMeisai(string $seino): array
+    {
+        return $this->select($this->sql(self::D . 'print_Meisai'), ['seino' => $seino]);
+    }
+
+    public function printSumNyukinZ(int $snendo, int $srenbn): int
+    {
+        return (int) ($this->selectOne($this->sql(self::D . 'print_SumNyukinZ'), ['snendo' => $snendo, 'srenbn' => $srenbn])['gokei'] ?? 0);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function printUnyo(): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'print_Unyo'));
+    }
+
+    public function printKyotuKokcd(int $ynendo, int $yrenbn): string
+    {
+        return (string) ($this->selectOne($this->sql(self::D . 'print_KyotuKokcd'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn])['kokcd'] ?? '');
+    }
+
+    public function printUpdateHakosu(int $snendo, int $srenbn, int $seieda): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'print_UpdateHakosu'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda]);
+    }
+
+    public function meisaiUpdateBiko(int $snendo, int $srenbn, int $seieda, int $recno, string $biko): int
+    {
+        return $this->execute(DbException::UPDATE, $this->sql(self::D . 'meisai_UpdateBiko'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda, 'recno' => $recno, 'biko' => $biko]);
+    }
+
+    /** @return array<string, mixed>|null 領収書用の入金（現行 readryosyujhoho） */
+    public function ryosyuRead(int $nnendo, int $nrenbn): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'ryosyu_Read'), ['nnendo' => $nnendo, 'nrenbn' => $nrenbn]);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function ryosyuNyukin(int $nnendo, int $nrenbn): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'ryosyu_Nyukin'), ['nnendo' => $nnendo, 'nrenbn' => $nrenbn]);
+    }
+
+    public function ryosyuUpdateRyono(int $nnendo, int $nrenbn, int $ryono): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'ryosyu_UpdateRyono'), ['nnendo' => $nnendo, 'nrenbn' => $nrenbn, 'ryono' => $ryono]);
+    }
+
+    public function ryosyuUpdateRyoeda(int $nnendo, int $nrenbn): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'ryosyu_UpdateRyoeda'), ['nnendo' => $nnendo, 'nrenbn' => $nrenbn]);
+    }
+
+    // ── 区切り5c：請求分割（現行 FormSeikyuBunkatu。2026-12-02 古屋さん依頼「No.23 請求情報 区切り5c」）
+
+    /** @return array<string, mixed>|null 同じ請求種類の分割の子の請求（現行 FuncF_SEIKYU_CHK） */
+    public function bunkatuSeikyuChk(int $snendo, int $srenbn, string $seisyu): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'bunkatu_SeikyuChk'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seisyu' => $seisyu]);
+    }
+
+    public function bunkatuMeisaiAny(int $snendo, int $srenbn, int $seieda): bool
+    {
+        return $this->selectOne($this->sql(self::D . 'bunkatu_MeisaiAny'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda]) !== null;
+    }
+
+    /** 主室の明細がほかの請求にもあるか（現行 FuncF_SEIKYU_MEISAI_CHK が 0 = 見つかった） */
+    public function bunkatuMeisaiDup(int $snendo, int $srenbn, int $seieda, int $siyoym, string $mei1): bool
+    {
+        return $this->selectOne($this->sql(self::D . 'bunkatu_MeisaiDup'), [
+            'snendo' => $snendo, 'srenbn' => $srenbn, 'mei1' => $mei1,
+            'snendo2' => $snendo, 'srenbn2' => $srenbn, 'siyoym' => $siyoym, 'mei12' => $mei1, 'seieda' => $seieda,
+        ]) !== null;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function bunkatuMeisaiRead(int $snendo, int $srenbn, int $seieda, int $recno): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'bunkatu_MeisaiRead'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda, 'recno' => $recno]);
+    }
+
+    /** @param array<string, mixed> $p */
+    public function bunkatuMeisaiUpdate(array $p): int
+    {
+        return $this->execute(DbException::UPDATE, $this->sql(self::D . 'bunkatu_MeisaiUpdate'), $p);
+    }
+
+    public function bunkatuMeisaiDeleteRec(int $snendo, int $srenbn, int $seieda, int $recno): int
+    {
+        return $this->execute(DbException::DELETE, $this->sql(self::D . 'bunkatu_MeisaiDeleteRec'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda, 'recno' => $recno]);
+    }
+
+    /** @param array<string, mixed> $p */
+    public function bunkatuSeikyuUpdateMoto(array $p): int
+    {
+        return $this->execute(DbException::UPDATE, $this->sql(self::D . 'bunkatu_SeikyuUpdateMoto'), $p);
+    }
+
+    public function bunkatuKyotuUpdate(int $ynendo, int $yrenbn, int $seieda, int $rewymd): int
+    {
+        return $this->execute(DbException::UPDATE, $this->sql(self::D . 'bunkatu_KyotuUpdate'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'seieda' => $seieda, 'rewymd' => $rewymd]);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function bunkatuKokyaku(string $kokcd): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'bunkatu_Kokyaku'), ['kokcd' => $kokcd]);
+    }
+
     // ── 編集中の印（f_dispchk）
 
     public function dispchkOther(int $yoybn, int $cutoff): ?string

@@ -381,7 +381,7 @@ class No023AzukinController extends Controller
      * @param  array<string, mixed>  $set
      * @return array<string, mixed>
      */
-    private static function seikyuRow(array $set): array
+    public static function seikyuRow(array $set): array
     {
         $text = ['seisyu', 'bunkok', 'seikj', 'seikn', 'seipst', 'addr1', 'addr2', 'addr3', 'addr4', 'seitel'];
         $cols = ['snendo', 'srenbn', 'seieda', 'seisyu', 'seikbn', 'bunkbn', 'bunkok', 'seikj', 'seikn', 'seipst', 'addr1', 'addr2', 'addr3', 'addr4', 'seitel',

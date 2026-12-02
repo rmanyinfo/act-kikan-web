@@ -82,7 +82,8 @@ try {
     $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
     $bytes = New-Object byte[] 12; $rng.GetBytes($bytes)
     $pw = -join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] })
-    $ids = @(Q "select btrim(cd) from m_code where cdsyu = 'OPECD' and coalesce(btrim(pass), '') <> '' order by cd limit 3" 'actdb2026_kakuu')
+    # Q は配列を1つに包んで返すので @() で包まない（包むと「System.Object[]」と書かれていた。2026-12-02 直し）
+    $ids = Q "select btrim(cd) from m_code where cdsyu = 'OPECD' and coalesce(btrim(pass), '') <> '' order by cd limit 3" 'actdb2026_kakuu'
     $txt = Join-Path $out 'ログイン用_テスト.txt'
     @(
         $pw,

@@ -400,13 +400,10 @@ class No023SeikyuJohoController extends Controller
             return sprintf('%02d-%06d', $nnendo, $nrenbn);
         });
 
-        $messages = [];
-        // 現行は現金の入金のあと領収書を自動で発行する。帳票は区切り5で作るので、それまではお知らせだけ出す
-        if ($kind === 'add' && (int) $nyuho === 0) {
-            $messages[] = ['title' => '領収書', 'message' => "領収書の発行は準備中です（区切り5で作ります）。\n入金番号：{$nno}"];
-        }
+        // 現行は現金の入金のあと領収書を自動で印刷する（区切り5）。Web 版は画面から印刷の画面を開く（ryosyu を返す）
+        $ryosyu = $kind === 'add' && (int) $nyuho === 0;
 
-        return response()->json(['nno' => $nno, 'messages' => $messages]);
+        return response()->json(['nno' => $nno, 'messages' => [], 'ryosyu' => $ryosyu]);
     }
 
     /** 取消理由の更新（現行 btnNyukinUPD_Click → FuncNyukinUpdate） */

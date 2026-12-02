@@ -11,8 +11,8 @@
 //   ・削除情報表示（削除された請求をグレー・赤字で出す。もう一度押すと戻る）・削除情報照会（削除済請求情報）
 //   ・編集中の印（ほかの人が同じ予約を開いていれば「編集中：名前」。請求書作成・修正・削除・入金処理は押せない）
 //     Web版は、画面を閉じたとき・別の予約に移ったときに消し、12時間より古い印はないものとして扱う（確認事項 18。仮）
-// まだ作っていないもの（押すと「準備中」）：請求書・領収書の発行、請求分割（区切り5）、入金履歴
-// 区切り2：請求書作成・修正・削除／区切り3：入金・取消入金／区切り4：預り金（2026-12-02）
+// まだ作っていないもの（押すと「準備中」）：入金履歴
+// 区切り2：請求書作成・修正・削除／区切り3：入金・取消入金／区切り4：預り金／区切り5：請求書・領収書・請求分割（2026-12-02）
 // 2026-12-02 古屋さん依頼「No.23 請求情報 区切り1（表示）」
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
@@ -24,6 +24,11 @@ import layout from '../../layouts/no023.json'
 import sakujyoLayout from '../../layouts/no023_FormSeikyuSakujyo.json'
 import seikyujLayout from '../../layouts/no023_FormSeikyuJyusyoTourokuSub.json'
 import azukinLayout from '../../layouts/no023_FormSeikyuAzukin.json'
+import printLayout from '../../layouts/no023_FormSeikyuSyuturyoku.json'
+import bunkatuLayout from '../../layouts/no023_FormSeikyuBunkatu.json'
+import No023Bunkatu, { type BunkatuHeader } from './No023Bunkatu'
+import { downloadFile, openPrintPreview } from '../Common/download'
+import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 
 const TITLE = '料金情報'
@@ -238,6 +243,43 @@ interface AzuListRow {
   nyukoz: number
   rewymd: number
   biko: string
+}
+/** 請求書発行の画面（区切り5a。API の print-info） */
+interface PrintMeisai {
+  no: number
+  recno: number
+  siyou: string
+  siyouSame: boolean
+  name: string
+  suryo: string
+  a: string
+  p: string
+  n: string
+  e: string
+  tanka: string
+  kin: string
+  biko: string
+}
+interface PrintInfo {
+  seino: string
+  seikyb: string
+  nouki: string
+  siyobs: string
+  siyobe: string
+  kokcd: string
+  kokkj: string
+  moyonm: string
+  seisyu: string
+  bunkbn: number
+  sisetu: number
+  bihin: number
+  sonota: number
+  syositu: number
+  rei: number
+  ssryo: number
+  seigaku: number
+  gokeis: number
+  meisai: PrintMeisai[]
 }
 /** 20261201 → 2026-12-01（日付の入力欄） */
 const ymdInput = (v: number) => {
@@ -721,7 +763,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       const ck = await apiSend<{ shifutanConfirm: boolean; confirm: { title: string; message: string } }>('POST', `${API}/nyukin`, { ...body, checkOnly: true })
       const doSave = async () => {
         try {
-          const r = await apiSend<{ nno: string; messages: Message[] }>('POST', `${API}/nyukin`, body)
+          const r = await apiSend<{ nno: string; messages: Message[]; ryosyu?: boolean }>('POST', `${API}/nyukin`, body)
           setNyuMode(null)
           const amt = nyuMode === 'add' ? azukinAmt : 0
           setJuto('')
@@ -731,6 +773,9 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
             // 現行：入金のあと、多かった分の預り金を新規登録する状態にする（btnNyukinInfoRegist_Click の nyukin_addnew）
             await startFromNyukin(amt)
             setMessages([...r.messages, { title: '入金入力', message: '引き続き、預り金預り金区分を指定して預り金を新規登録して下さい。' }])
+          } else if (r.ryosyu) {
+            // 現行：現金の入金のあと、領収書を自動で印刷。Web 版は確認してから印刷の画面を開く（ポップアップを止められないよう、押したときに開く）
+            setConfirm({ title: '領収書', message: `入金番号 ${r.nno} の領収書を印刷します。`, then: () => void printRyosyu(r.nno, false) })
           } else if (r.messages.length) setMessages(r.messages)
         } catch (e) {
           fail(e)
@@ -1024,6 +1069,82 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     if (v === '3' && af.kokcd.trim() !== '') void loadKokkj(af.kokcd)
   }
 
+  // ── 区切り5a：請求書発行（現行 btnSseihak_Click → FormSeikyuSyuturyoku）。2026-12-02 古屋さん依頼「No.23 請求情報 区切り5（帳票）」
+  const [prt, setPrt] = useState<PrintInfo | null>(null)
+  const [prtBiko, setPrtBiko] = useState<Record<number, string>>({})
+  const [prtMeisai, setPrtMeisai] = useState(true)
+  const [prtOut, setPrtOut] = useState(false)
+
+  const openPrint = async () => {
+    if (!seikyu) return
+    try {
+      const r = await apiGet<PrintInfo>(`${API}/print-info?seino=${encodeURIComponent(seikyu.seino)}`)
+      setPrt(r)
+      setPrtBiko(Object.fromEntries(r.meisai.map((m) => [m.recno, m.biko])))
+      setPrtMeisai(true)
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  /** 料金情報に戻る（現行：閉じたあと、選んでいた請求を表示し直す） */
+  const closePrint = async () => {
+    const seino = prt?.seino ?? null
+    setPrt(null)
+    if (seino) await reload(seino)
+  }
+
+  /** 備考更新（現行 btnBikoUpdate_Click：変わった行だけ更新） */
+  const updatePrtBiko = () => {
+    if (!prt) return
+    const rows = prt.meisai.filter((m) => (prtBiko[m.recno] ?? '') !== m.biko).map((m) => ({ recno: m.recno, biko: prtBiko[m.recno] ?? '' }))
+    if (rows.length === 0) {
+      setMessages([{ title: '備考更新', message: '更新する備考はありません。' }])
+      return
+    }
+    setConfirm({
+      title: '備考更新',
+      message: '備考を更新しますか？',
+      then: async () => {
+        try {
+          const r = await apiSend<{ messages: Message[] }>('PUT', `${API}/print-biko`, { seino: prt.seino, rows })
+          setPrt({ ...prt, meisai: prt.meisai.map((m) => ({ ...m, biko: prtBiko[m.recno] ?? m.biko })) })
+          setMessages(r.messages)
+        } catch (e) {
+          fail(e)
+        }
+      },
+    })
+  }
+
+  /** 請求書印刷（現行 btnOutput_Click：出力様式選択 → 印刷は2部（控え付き）、Excel・PDF は1部） */
+  const outputPrint = async (mode: OutputMode) => {
+    if (!prt) return
+    // 未還付金（現行：一覧で区分が「還付」で状態が「未納」の請求の請求金額 × −1 の合計）
+    const mikanpu = rows.filter((r) => r.seikbn === 1 && r.nyusta === 0).reduce((s, r) => s + -r.gokeis, 0)
+    const body = { seino: prt.seino, meisai: prtMeisai, mikanpu }
+    try {
+      if (mode === 'excel') await downloadFile(`${API}/print`, { ...body, format: 'xlsx' }, '請求書.xlsx')
+      else await openPrintPreview(`${API}/print`, { ...body, format: 'html' }, true)
+      setMessages([{ title: '請求書', message: '請求書を発行しました。' }])
+    } catch (e) {
+      fail(e)
+      setMessages((x) => [...x, { title: '請求書', message: '請求書の発行を行いませんでした。' }])
+    }
+  }
+
+  // 区切り5b：領収書（現行 btnNryohak_Click → FuncPrintRyosyu）。現行は印刷だけ（出力様式選択は出さない）
+  const [ryoNoDate, setRyoNoDate] = useState(false)
+  const printRyosyu = async (nno: string, noDate: boolean) => {
+    try {
+      await openPrintPreview(`${API}/ryosyu`, { nno, noDate }, true)
+      setMessages([{ title: '領収書', message: '領収書を発行しました。' }])
+      if (detail?.seikyu) await reload(detail.seikyu.seino)
+    } catch (e) {
+      fail(e)
+    }
+  }
+
   /** 住所自動入力（現行 btnSseipst_Click：7桁以上のときだけ。見つからなければ何もしない） */
   const autoAddr = async () => {
     if (ef.seipst.length < 7) return
@@ -1104,6 +1225,20 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   const inputting = editMode || createMode || nyuMode !== null || azuMode !== null
   /** 作成中は計算した金額、それ以外は選んだ請求の金額 */
   const dv = (c: string, s: number | undefined) => (createMode ? n0(cDisp?.[c]) : n0(s))
+  // ── 区切り5c：請求分割（現行 btnSKbunkatu_Click → FormSeikyuBunkatu）。2026-12-02 古屋さん依頼「No.23 請求情報 区切り5c」
+  const [bunHead, setBunHead] = useState<BunkatuHeader | null>(null)
+  const openBunkatu = () => {
+    if (!seikyu || !yoyaku) return
+    const r = sel >= 0 && !rireki ? rows[sel] : undefined
+    if (!r) return setMessages([{ title: '請求入力', message: '請求番号が選択されておりません。' }])
+    if (r.bunkbn === 1) return setMessages([{ title: '請求入力', message: '分割元の請求ではありません。' }])
+    if (NYUSTA[r.nyusta] !== '未納') return setMessages([{ title: '請求入力', message: '状態が未納ではありません。' }])
+    setBunHead({
+      seino: seikyu.seino, yoyano: seikyu.seino.split('-')[0], kokcd: yoyaku.kokcd, seisyu: seikyu.seisyu.trim(), seisyuNm: seikyu.seisyunm,
+      siyobs: ymd(yoyaku.staymd), siyobe: ymd(yoyaku.endymd), moyonm: yoyaku.moyonm, kokkj: yoyaku.kokkj, seikyb: seikyu.seikyb, nouki: seikyu.nouki,
+    })
+  }
+
   // ボタンの状態（現行 SubSeikyuNyukinBtnSet ほか）
   const st = sel >= 0 && !rireki && rows[sel] ? sdeleteState(rows, sel) : { sdelete: false, nnyusyo: false }
   const selRow = sel >= 0 && !rireki ? rows[sel] : undefined
@@ -1428,7 +1563,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'txtNhcnt':
         return { value: nyukinSel ? String(nyukinSel.ryoeda) : '', align: 'right' }
       case 'chkNryodatenon':
-        return { checked: false, disabled: true }
+        return { checked: ryoNoDate, disabled: !nyukinSel, onCheck: setRyoNoDate }
       // 取消理由がある入金は、取消理由・充当先を直して「更新」できる（現行 FuncNyukinInfoDisp・btnNyukinUPD）
       case 'cmbTKriyu':
         return { value: tk.torkbn, disabled: !nyukinSel || nyukinSel.torkbn === 0, items: opt(combos?.toriyu), onChange: (v) => setTk((x) => ({ ...x, torkbn: v })) }
@@ -1467,9 +1602,9 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'btnSregist':
         return createMode ? void saveCreate() : saveEdit()
       case 'btnSseihak':
-        return notYet('請求書発行')
+        return void openPrint()
       case 'btnSKbunkatu':
-        return notYet('請求分割')
+        return openBunkatu()
       case 'btnSeiSel':
         return void openSeikyuj()
       case 'btnSseipst':
@@ -1482,7 +1617,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'btnNcancel':
         return toggleCancel()
       case 'btnNryohak':
-        return notYet('領収書発行')
+        return nyukinSel ? setConfirm({ title: '領収書', message: '領収書を印刷しますがよろしいですか？', then: () => void printRyosyu(nyukinSel.no, ryoNoDate) }) : undefined
       case 'btnNyukinUPD':
         return updateTkriyu()
       case 'btnNfukunyu':
@@ -1706,6 +1841,96 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         />
       </WinDialog>
 
+      {/* 請求書出力（現行 FormSeikyuSyuturyoku。配置は layouts/no023_FormSeikyuSyuturyoku.json）。区切り5a */}
+      <WinDialog show={prt !== null} layout={printLayout as DLayout} onHide={() => void closePrint()}>
+        {prt && (
+          <DesignerForm
+            layout={printLayout as DLayout}
+            onButton={(n) => (n === 'btnReturn' ? void closePrint() : n === 'btnBikoUpdate' ? updatePrtBiko() : n === 'btnOutput' ? setPrtOut(true) : undefined)}
+            show={{ lblbunkatu: prt.bunkbn !== 0, lblMessage: false, chkPrnUtibun: false, rdbPrint: false, rdbExcel: false }}
+            field={(c) => {
+              const T: Record<string, string> = {
+                txtSseino: prt.seino, txtSseikyb: prt.seikyb, txtSnouki: prt.nouki, txtSsiyobs: prt.siyobs, txtSsiyobe: prt.siyobe,
+                txtSkokcd: prt.kokcd, txtSkokkj: prt.kokkj, txtSmoyonm: prt.moyonm,
+              }
+              const M: Record<string, number> = {
+                txtUsisetu: prt.sisetu, txtUBihin: prt.bihin, txtUsiyo: prt.sonota, txtUsyositu: prt.syositu, txtUrei: prt.rei,
+                txtUSssryo: prt.ssryo, txtUseigaku: prt.seigaku, txtUgokeis: prt.gokeis,
+              }
+              if (c.n in T) return { value: T[c.n] }
+              if (c.n in M) return { value: n0(M[c.n]), align: 'right' }
+              if (c.n === 'chkPrnMeisai') return { checked: prtMeisai, onCheck: setPrtMeisai }
+              return undefined
+            }}
+            render={{
+              dgvMeisai: (
+                <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+                  <table style={{ tableLayout: 'fixed' }}>
+                    <thead>
+                      <tr>
+                        {([['№', 50], ['利用日', 110], ['ご利用施設・ご利用備品等', 250], ['数量', 70], ['A', 50], ['P', 50], ['N', 50], ['延', 50], ['単価', 100], ['金額', 100], ['備考', 320]] as const).map(([h, w]) => (
+                          <th key={h} style={{ width: w, cursor: 'default' }}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {prt.meisai.map((m) => (
+                        <tr key={m.recno}>
+                          <td style={{ textAlign: 'right' }}>{m.no}</td>
+                          {/* 現行：前の行と同じ利用日は白い字（見えない） */}
+                          <td style={{ textAlign: 'center', color: m.siyouSame ? 'white' : undefined }}>{m.siyou}</td>
+                          <td>{m.name}</td>
+                          <td style={{ textAlign: 'right' }}>{m.suryo}</td>
+                          <td style={{ textAlign: 'right' }}>{m.a}</td>
+                          <td style={{ textAlign: 'right' }}>{m.p}</td>
+                          <td style={{ textAlign: 'right' }}>{m.n}</td>
+                          <td style={{ textAlign: 'right' }}>{m.e}</td>
+                          <td style={{ textAlign: 'right' }}>{m.tanka}</td>
+                          <td style={{ textAlign: 'right' }}>{m.kin}</td>
+                          <td style={{ padding: 0 }}>
+                            {/* 備考だけ直せる（現行：ReadOnly = False） */}
+                            <input
+                              className="win-input"
+                              style={{ width: '100%', border: 0 }}
+                              value={prtBiko[m.recno] ?? ''}
+                              maxLength={50}
+                              onChange={(ev) => setPrtBiko((x) => ({ ...x, [m.recno]: ev.target.value }))}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ),
+            }}
+          />
+        )}
+      </WinDialog>
+      {/* 請求分割（現行 FormSeikyuBunkatu。配置は layouts/no023_FormSeikyuBunkatu.json）。区切り5c */}
+      <WinDialog show={bunHead !== null} layout={bunkatuLayout as DLayout}>
+        {bunHead && (
+          <No023Bunkatu
+            head={bunHead}
+            onClose={(ok) => {
+              const s = bunHead.seino
+              setBunHead(null)
+              // 現行：登録したら画面をクリアして検索し直す
+              if (ok) void reload(s)
+            }}
+          />
+        )}
+      </WinDialog>
+      {/* 出力様式選択（現行 FormOutputSelect。請求書は PDF も選べる） */}
+      <OutputSelectDialog
+        show={prtOut}
+        onClose={(mode) => {
+          setPrtOut(false)
+          if (mode) void outputPrint(mode)
+        }}
+      />
       {/* 預り金あり（現行 FormSeikyuAzukin。配置は layouts/no023_FormSeikyuAzukin.json）。区切り4 */}
       <WinDialog show={azuDlg !== null} layout={azukinLayout as DLayout} onHide={() => setAzuDlg(null)}>
         <DesignerForm
