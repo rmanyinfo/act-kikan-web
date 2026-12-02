@@ -287,6 +287,191 @@ class No023SeikyuJohoController extends Controller
         ]);
     }
 
+    // ── 区切り2：請求書の修正・削除（2026-12-02 古屋さん依頼「No.23 請求情報 区切り2」）
+
+    /**
+     * 請求書削除の前のチェック（現行 btnSdelete_Click の前半：FuncSeikyuDeleteCheck・FuncSeikyuBunkatuCheck）
+     *   収入確定済なら止める。分割の子の請求なら何もしない（現行どおり、メッセージも出ない）。
+     *   削除できるなら確認の文言を返す。
+     */
+    public function deleteCheck(Request $request): JsonResponse
+    {
+        $v = $request->validate(['seino' => ['required', 'string', 'max:20']]);
+        [$seino, $seieda] = self::splitSeino($v['seino']);
+        $ynendo = intdiv($seino, 100000);
+        $yrenbn = $seino % 100000;
+        $k = $this->repo->kyotu($ynendo, $yrenbn);
+        if ($k === null || (int) $k['kakflg'] === 2) {
+            return $this->msg('請求書削除', '収入確定が終わっているため請求書の削除はできません。', 409);
+        }
+        [$bunFlag, $delFlag] = self::bunkatuCheck($this->repo->seikyuList($ynendo, $yrenbn), $seieda);
+        if (! $delFlag) {
+            return response()->json(['ok' => false]);
+        }
+        $message = "請求書を削除します。\n\n" . ($bunFlag ? "分割請求された全てのデータが削除されます。\n" : '') . "削除すると元には戻せません。\n\nよろしいですか？";
+
+        return response()->json(['ok' => true, 'bunFlag' => $bunFlag, 'message' => $message]);
+    }
+
+    /**
+     * 請求書削除（現行 btnSdelete_Click の後半 → f_seikyuDAO.DeleteSeikyuMain）
+     *   分割があれば、あとの枝番の分割の請求（同じ請求種類）も消す。
+     *   明細と請求は履歴へ写してから消し、予約共通の請求済額＝残りの請求の合計、請求状態＝前の請求の種類にする。
+     */
+    public function destroy(Request $request): JsonResponse
+    {
+        $v = $request->validate(['seino' => ['required', 'string', 'max:20']]);
+        [$seino, $seieda] = self::splitSeino($v['seino']);
+        $ynendo = intdiv($seino, 100000);
+        $yrenbn = $seino % 100000;
+        $deltan = (string) $request->session()->get('login_id', '');
+
+        $this->repo->tx(\App\Exceptions\DbException::DELETE, function () use ($ynendo, $yrenbn, $seieda, $deltan) {
+            $k = $this->repo->kyotu($ynendo, $yrenbn);
+            if ($k === null || (int) $k['kakflg'] === 2) {
+                throw new \App\Exceptions\KikanMessageException('請求書削除', '収入確定が終わっているため請求書の削除はできません。', 409);
+            }
+            $list = $this->repo->seikyuList($ynendo, $yrenbn);
+            [$bunFlag, $delFlag] = self::bunkatuCheck($list, $seieda);
+            $parent = $this->repo->seikyuForUpdate($ynendo, $yrenbn, $seieda);
+            if (! $delFlag || $parent === null) {
+                throw new \App\Exceptions\KikanMessageException('請求書削除', '請求データの削除中にエラーが発生し、削除できませんでした。', 409);
+            }
+            // 消す請求：選んだ請求と、分割があればあとの枝番の分割の請求（同じ請求種類）。現行 FuncF_SEIKYU_READLIST2
+            $targets = [[(int) $parent['seieda'], false]];
+            if ($bunFlag) {
+                foreach ($list as $s) {
+                    if ((int) $s['seieda'] > $seieda && (int) $s['bunkbn'] === 1 && trim((string) $s['seisyu']) === trim((string) $parent['seisyu'])) {
+                        $targets[] = [(int) $s['seieda'], true];
+                    }
+                }
+            }
+            // 前回請求種類（現行 FuncBeforeSeisyuGet。消す前の一覧で求める）
+            $seiinf = self::beforeSeisyu($list, $seieda);
+
+            foreach ($targets as [$eda]) {
+                $this->repo->meisaiToRireki($ynendo, $yrenbn, $eda);
+            }
+            foreach ($targets as [$eda]) {
+                $this->repo->meisaiDelete($ynendo, $yrenbn, $eda);
+            }
+            foreach ($targets as [$eda, $child]) {
+                $this->repo->seikyuToRireki($ynendo, $yrenbn, $eda, $deltan, $child);
+            }
+            foreach ($targets as [$eda]) {
+                $this->repo->seikyuDelete($ynendo, $yrenbn, $eda);
+            }
+            $this->repo->kyotuUpdateSeiinf($ynendo, $yrenbn, $this->repo->seisum($ynendo, $yrenbn), $seiinf);
+        });
+
+        return response()->json(['messages' => [['title' => '請求書削除', 'message' => '削除しました。']]]);
+    }
+
+    /**
+     * 請求情報修正の登録（現行 btnSregist_Click の更新：FuncIdorirekiSyori → f_seikyuDAO.UpdateSeikyu）
+     *   請求者名を変えて、最新の入金が確定済（確定日あり）なら、異動情報「請求者名変更」を足す。
+     *   現行どおり、修正では登録のチェック（納期と請求日の前後など）はしない。
+     */
+    public function update(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'seino' => ['required', 'string', 'max:20'],
+            'seikj' => ['nullable', 'string', 'max:200'], 'seikn' => ['nullable', 'string', 'max:200'],
+            'seitel' => ['nullable', 'string', 'max:50'], 'seipst' => ['nullable', 'string', 'max:20'],
+            'addr1' => ['nullable', 'string', 'max:200'], 'addr2' => ['nullable', 'string', 'max:200'],
+            'addr3' => ['nullable', 'string', 'max:200'], 'addr4' => ['nullable', 'string', 'max:200'],
+            'seikyb' => ['required', 'integer'], 'nouki' => ['required', 'integer'],
+        ]);
+        [$seino, $seieda] = self::splitSeino($v['seino']);
+        $ynendo = intdiv($seino, 100000);
+        $yrenbn = $seino % 100000;
+        $s = fn (string $k) => (string) ($v[$k] ?? '');
+
+        $this->repo->tx(\App\Exceptions\DbException::UPDATE, function () use ($ynendo, $yrenbn, $seieda, $v, $s) {
+            $old = $this->repo->seikyuForUpdate($ynendo, $yrenbn, $seieda);
+            if ($old === null) {
+                throw new \App\Exceptions\KikanMessageException('請求書更新', '請求データの更新中にエラーが発生し、更新できませんでした。', 404);
+            }
+            $now = now();
+            if (trim($s('seikj')) !== trim((string) $old['seikj'])) {
+                $list = $this->repo->nyukinList($ynendo, $yrenbn, $seieda);
+                $last = $list === [] ? null : $list[count($list) - 1];
+                if ($last !== null && (int) $last['kakymd'] !== 0 && (int) $last['kakflg'] === 2) {
+                    $this->repo->idojyohounkInsert([
+                        'entymd' => (int) $now->format('Ymd'), 'enttim' => (int) $now->format('His'), 'title' => '請求者名変更',
+                        'kakymd' => (int) $last['kakymd'], 'seikyuno' => sprintf('%02d%05d%02d', $ynendo, $yrenbn, $seieda), 'sumi' => 0,
+                    ]);
+                }
+            }
+            $this->repo->updateSeikyusaki([
+                'snendo' => $ynendo, 'srenbn' => $yrenbn, 'seieda' => $seieda,
+                'seikj' => $s('seikj'), 'seikn' => $s('seikn'), 'seitel' => $s('seitel'), 'seipst' => $s('seipst'),
+                'addr1' => $s('addr1'), 'addr2' => $s('addr2'), 'addr3' => $s('addr3'), 'addr4' => $s('addr4'),
+                'seikyb' => (int) $v['seikyb'], 'nouki' => (int) $v['nouki'], 'rewymd' => (int) $now->format('Ymd'),
+            ]);
+        });
+
+        return response()->json(['messages' => [['title' => '請求書更新', 'message' => '更新しました。']]]);
+    }
+
+    /**
+     * 現行 FuncSeikyuBunkatuCheck：[分割あり, 削除できる]
+     *
+     * @param list<array<string, mixed>> $list 予約の請求（枝番の順）
+     * @return array{0:bool,1:bool}
+     */
+    public static function bunkatuCheck(array $list, int $seieda): array
+    {
+        $pos = -1;
+        foreach ($list as $i => $s) {
+            if ((int) $s['seieda'] === $seieda) {
+                $pos = $i;
+                break;
+            }
+        }
+        if ($pos < 0) {
+            return [false, false];
+        }
+        $p = $list[$pos];
+        if ((int) $p['bunkbn'] !== 0) {
+            return [true, false]; // 分割の子
+        }
+        $bun = false;
+        for ($i = $pos; $i < count($list); $i++) {
+            if ((int) $list[$i]['bunkbn'] === 1 && trim((string) $list[$i]['seisyu']) === trim((string) $p['seisyu'])) {
+                $bun = true;
+            }
+        }
+
+        return [$bun, true];
+    }
+
+    /**
+     * 現行 FuncBeforeSeisyuGet：その請求より前の、分割でない請求の種類（なければ空）
+     *
+     * @param list<array<string, mixed>> $list
+     */
+    public static function beforeSeisyu(array $list, int $seieda): string
+    {
+        if (count($list) <= 1) {
+            return '';
+        }
+        $idx = -1;
+        foreach ($list as $i => $s) {
+            if ((int) $s['seieda'] === $seieda) {
+                $idx = $i;
+                break;
+            }
+        }
+        for ($i = $idx - 1; $i >= 0; $i--) {
+            if ((int) $list[$i]['bunkbn'] === 0) {
+                return trim((string) $list[$i]['seisyu']);
+            }
+        }
+
+        return '';
+    }
+
     /**
      * 編集中の印（現行 FuncDispchkCheck）
      *   前の自分の印を消し、ほかの人が同じ予約を開いていればその名前を返す。いなければ自分の印を書く。

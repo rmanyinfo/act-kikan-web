@@ -64,6 +64,10 @@ Route::prefix('seikyu')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no023/rireki-detail', [$c, 'rirekiDetail']);
     Route::post('/no023/lock', [$c, 'lock']);
     Route::delete('/no023/lock', [$c, 'unlock']);
+    // 区切り2：請求書の修正・削除
+    Route::get('/no023/delete-check', [$c, 'deleteCheck']);
+    Route::delete('/no023/seikyu', [$c, 'destroy']);
+    Route::put('/no023/seikyu', [$c, 'update']);
 });
 
 // MS マスタメンテ（ログインが必要）

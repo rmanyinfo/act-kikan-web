@@ -1,0 +1,7 @@
+-- 請求を履歴へ写す（現行 InsertSeikyuRirekiTrn。削除者 deltan はログインID）
+-- 分割の子の請求は、現行どおりうち消費税を合計請求額から計算し直す（:recalc = 1）
+-- 2026-12-02 古屋さん依頼「No.23 請求情報 区切り2（請求書の修正・削除）」
+INSERT INTO f_seikyu_rireki (snendo, srenbn, seieda, seisyu, seikbn, bunkbn, bunkok, seikj, seikn, seipst, addr1, addr2, addr3, addr4, seitel, sisetr, syosir, bihinr, reir, sonotr, gokeir, seigaku, bunsei, kabusk, kongos, azukin, azuzan, kijuns, chokas, syosis, bihins, reis, denkis, sonots, gokeis, seikyb, nouki, seiflg, hakosu, sisetn, syosin, bihinn, rein, sonotn, gokein, nyusta, nougak, rewymd, entymd, sazukin, sazuzan, sseencho, syoencho, cyusyar, zatusyu, ssryo, warikin, mchosgk, kchosgk, penar, sseikyuz, sgokeir, kftng, sftng, bngrp, ssryor, ayoyano, ssrn, deltan, syozei)
+SELECT snendo, srenbn, seieda, seisyu, seikbn, bunkbn, bunkok, seikj, seikn, seipst, addr1, addr2, addr3, addr4, seitel, sisetr, syosir, bihinr, reir, sonotr, gokeir, seigaku, bunsei, kabusk, kongos, azukin, azuzan, kijuns, chokas, syosis, bihins, reis, denkis, sonots, gokeis, seikyb, nouki, seiflg, hakosu, sisetn, syosin, bihinn, rein, sonotn, gokein, nyusta, nougak, rewymd, entymd, sazukin, sazuzan, sseencho, syoencho, cyusyar, zatusyu, ssryo, warikin, mchosgk, kchosgk, penar, sseikyuz, sgokeir, kftng, sftng, bngrp, ssryor, ayoyano, ssrn, :deltan,
+       CASE WHEN :recalc = 1 THEN (gokeis * 10) / 110 ELSE syozei END
+  FROM f_seikyu WHERE snendo = :snendo AND srenbn = :srenbn AND seieda = :seieda

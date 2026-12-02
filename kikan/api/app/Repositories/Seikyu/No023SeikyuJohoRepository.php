@@ -114,6 +114,73 @@ class No023SeikyuJohoRepository extends BaseRepository
         return $this->select($this->sql(self::D . 'azukin_Ari'), ['kokcd' => $kokcd]) !== [];
     }
 
+    // ── 区切り2：請求書の修正・削除（2026-12-02 古屋さん依頼「No.23 請求情報 区切り2」）
+
+    /**
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     */
+    public function tx(string $kind, callable $fn): mixed
+    {
+        return $this->transaction($kind, $fn);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function seikyuForUpdate(int $snendo, int $srenbn, int $seieda): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'seikyu_ReadForUpdate'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda]);
+    }
+
+    /** @param array<string, mixed> $p */
+    public function updateSeikyusaki(array $p): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'seikyu_UpdateSeikyusaki'), $p);
+    }
+
+    /** @param array{entymd:int,enttim:int,title:string,kakymd:int,seikyuno:string,sumi:int} $p */
+    public function idojyohounkInsert(array $p): void
+    {
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'idojyohounk_Insert'), $p);
+    }
+
+    /**
+     * 請求1件を消す（現行 DeleteSeikyuMain の順：明細を履歴へ → 明細を消す → 請求を履歴へ → 請求を消す）
+     * 現行は全部の請求の明細を先に写してから順に消していたが、1件ずつでも結果は同じ
+     */
+    public function meisaiToRireki(int $snendo, int $srenbn, int $seieda): void
+    {
+        $k = ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda];
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'meisai_ToRireki'), $k);
+    }
+
+    public function meisaiDelete(int $snendo, int $srenbn, int $seieda): void
+    {
+        $this->execute(DbException::DELETE, $this->sql(self::D . 'meisai_Delete'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda]);
+    }
+
+    public function seikyuToRireki(int $snendo, int $srenbn, int $seieda, string $deltan, bool $recalc): void
+    {
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'seikyu_ToRireki'), [
+            'snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda, 'deltan' => $deltan, 'recalc' => $recalc ? 1 : 0,
+        ]);
+    }
+
+    public function seikyuDelete(int $snendo, int $srenbn, int $seieda): void
+    {
+        $this->execute(DbException::DELETE, $this->sql(self::D . 'seikyu_Delete'), ['snendo' => $snendo, 'srenbn' => $srenbn, 'seieda' => $seieda]);
+    }
+
+    public function seisum(int $snendo, int $srenbn): int
+    {
+        return (int) ($this->selectOne($this->sql(self::D . 'seikyu_GetSeisum'), ['snendo' => $snendo, 'srenbn' => $srenbn])['seisum'] ?? 0);
+    }
+
+    public function kyotuUpdateSeiinf(int $ynendo, int $yrenbn, int $seisum, string $seiinf): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'kyotu_UpdateSeiinf'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'seisum' => $seisum, 'seiinf' => $seiinf]);
+    }
+
     // ── 編集中の印（f_dispchk）
 
     public function dispchkOther(int $yoybn, int $cutoff): ?string

@@ -152,6 +152,40 @@ interface DetailRes {
 }
 type RirekiDetail = Record<string, string | number>
 
+/** 請求情報修正で直せる欄（2026-12-02 区切り2） */
+interface EditForm {
+  seikj: string
+  seikn: string
+  seitel: string
+  seipst: string
+  addr1: string
+  addr2: string
+  addr3: string
+  addr4: string
+  seikyb: string // yyyy-MM-dd（日付の入力欄）
+  nouki: string
+}
+const EMPTY_EDIT: EditForm = { seikj: '', seikn: '', seitel: '', seipst: '', addr1: '', addr2: '', addr3: '', addr4: '', seikyb: '', nouki: '' }
+interface SeikyuJRow {
+  seikyujno: number
+  kokpst: string | null
+  addr1: string | null
+  addr2: string | null
+  addr3: string | null
+  addr4: string | null
+  seikj: string | null
+  seikn: string | null
+  seitel: string | null
+  delflg: string | null
+}
+/** 20261201 → 2026-12-01（日付の入力欄） */
+const ymdInput = (v: number) => {
+  if (!v || v <= 0) return ''
+  const t = String(v).padStart(8, '0')
+  return `${t.substring(0, 4)}-${t.substring(4, 6)}-${t.substring(6, 8)}`
+}
+const inputYmd = (v: string) => Number(v.replace(/-/g, '') || 0)
+
 const n0 = (v: number | undefined | null) => (v === undefined || v === null ? '' : v.toLocaleString('ja-JP'))
 /** 20261201 → 2026/12/01（0 は空。現行 FuncIntToYmd） */
 const ymd = (v: number | undefined | null) => {
@@ -281,6 +315,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   }, [fail])
 
   const clearResult = () => {
+    setEditMode(false)
     setRes(null)
     setRireki(null)
     setRirekiAri(false)
@@ -380,6 +415,103 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
 
   const notYet = (title: string) => setMessages([{ title: TITLE, message: `「${title}」は準備中です。` }])
 
+  // ── 区切り2：請求情報修正・請求書削除（2026-12-02 古屋さん依頼「No.23 請求情報 区切り2」）
+  const [editMode, setEditMode] = useState(false)
+  const [ef, setEf] = useState<EditForm>(EMPTY_EDIT)
+  const [seikyujDlg, setSeikyujDlg] = useState<SeikyuJRow[] | null>(null)
+  const [seikyujSel, setSeikyujSel] = useState(-1)
+
+  /** 選び直し（現行：登録・更新・削除のあとに検索し直して、その行を選ぶ） */
+  const reload = async (seino: string | null) => {
+    const y = seino ? seino.split('-')[0] : kyoyano
+    const rows2 = await search({ yoyano: y, kokcd: '', seikj: '', moyonm: '', gokeis: '', kannogai: false })
+    if (seino) {
+      const i = rows2.findIndex((r) => r.seino === seino)
+      if (i >= 0) await select(rows2, i, false)
+    }
+  }
+
+  /** 請求情報修正（現行 btnSedit_Click）：もう一度押すと、確認して元に戻す */
+  const toggleEdit = () => {
+    if (!editMode) {
+      if (!seikyu) return
+      setEf({
+        seikj: seikyu.seikj, seikn: seikyu.seikn, seitel: seikyu.seitel, seipst: seikyu.seipst,
+        addr1: seikyu.addr1, addr2: seikyu.addr2, addr3: seikyu.addr3, addr4: seikyu.addr4,
+        seikyb: ymdInput(seikyu.seikyb), nouki: ymdInput(seikyu.nouki),
+      })
+      setEditMode(true)
+      return
+    }
+    setConfirm({ title: '請求書修正', message: '入力中の内容は全てクリアされますが、よろしいですか？', then: () => setEditMode(false) })
+  }
+
+  /** 登録/更新（修正のとき。現行 btnSregist_Click の update） */
+  const saveEdit = () =>
+    setConfirm({
+      title: '請求書更新',
+      message: '修正登録します。\n\nよろしいですか？',
+      then: async () => {
+        if (!seikyu) return
+        try {
+          const r = await apiSend<{ messages: Message[] }>('PUT', `${API}/seikyu`, {
+            seino: seikyu.seino, ...ef, seikyb: inputYmd(ef.seikyb), nouki: inputYmd(ef.nouki),
+          })
+          setEditMode(false)
+          await reload(seikyu.seino)
+          setMessages(r.messages)
+        } catch (e) {
+          fail(e)
+        }
+      },
+    })
+
+  /** 請求書削除（現行 btnSdelete_Click） */
+  const deleteSeikyu = async () => {
+    if (!seikyu) return
+    try {
+      const c = await apiGet<{ ok: boolean; message?: string }>(`${API}/delete-check?seino=${encodeURIComponent(seikyu.seino)}`)
+      if (!c.ok) return // 分割の子の請求：現行どおり何もしない
+      setConfirm({
+        title: '請求書削除',
+        message: c.message ?? '',
+        then: async () => {
+          try {
+            const r = await apiSend<{ messages: Message[] }>('DELETE', `${API}/seikyu`, { seino: seikyu.seino })
+            setMessages(r.messages)
+            await reload(null)
+          } catch (e) {
+            fail(e)
+          }
+        },
+      })
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  /** 住所自動入力（現行 btnSseipst_Click：7桁以上のときだけ。見つからなければ何もしない） */
+  const autoAddr = async () => {
+    if (ef.seipst.length < 7) return
+    try {
+      const r = await apiGet<{ addr1: string; addr2: string; addr3: string }>(`/yoyaku/no014/post?pst=${encodeURIComponent(ef.seipst)}`)
+      setEf((x) => ({ ...x, addr1: r.addr1 ?? '', addr2: r.addr2 ?? '', addr3: r.addr3 ?? '' }))
+    } catch {
+      // 現行：見つからなくてもメッセージなし
+    }
+  }
+
+  /** 請求先選択（現行 FormSeikyuJyusyoTourokuSub の「選択して戻る」） */
+  const openSeikyuj = async () => {
+    try {
+      const r = await apiGet<{ rows: SeikyuJRow[] }>(`/yoyaku/no014/seikyuj?kokcd=${encodeURIComponent(kkokcd)}`)
+      setSeikyujSel(-1)
+      setSeikyujDlg(r.rows.filter((x) => String(x.delflg ?? '0') !== '1'))
+    } catch (e) {
+      fail(e)
+    }
+  }
+
   const doSearch = () => void search({ yoyano: kyoyano, kokcd: kokcdLocked ? '' : kkokcd, seikj: kseikj, moyonm: kmoyonm, gokeis: kgokeis, kannogai })
 
   const clear = () => {
@@ -466,6 +598,27 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     </div>
   )
 
+  /** 修正のときの入力欄（現行 ClipDEL：貼り付けた改行は取る。電話番号は数字とハイフンだけ） */
+  const inp = (label: string, k: keyof EditForm, w: number, type: 'text' | 'date' = 'text') => (
+    <div className="d-flex align-items-center mb-1">
+      <span className="text-end pe-1 nowrap" style={{ width: 100 }}>
+        {label}
+      </span>
+      <input
+        type={type}
+        className="win-input"
+        style={{ width: w, height: 22 }}
+        value={ef[k]}
+        aria-label={label || k}
+        onChange={(e) => {
+          let v = e.target.value.replace(/[\r\n]/g, '')
+          if (k === 'seitel') v = v.replace(/[^0-9-]/g, '')
+          setEf((x) => ({ ...x, [k]: v }))
+        }}
+      />
+    </div>
+  )
+
   const US = seikyu?.uchi
   const UY = yoyaku?.uchi
   const UCHI: { label: string; s: string; y: string; minus?: boolean }[] = [
@@ -539,7 +692,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
           onKeyDown={(e) => e.key === 'Enter' && doSearch()}
           aria-label="顧客CD"
         />
-        <Button size="sm" variant="light" className="border" onClick={doSearch} disabled={busy}>
+        <Button size="sm" variant="light" className="border" onClick={doSearch} disabled={busy || editMode}>
           検索
         </Button>
         <fieldset className="border rounded px-2 py-1 d-flex align-items-center gap-2 ms-3">
@@ -581,7 +734,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
               selectedKey={rireki ? (rireki[rirekiSel]?.seino ?? null) : (rows[sel]?.seino ?? null)}
               rowStyle={() => (rireki ? { background: 'lightgray', color: 'red' } : undefined)}
               onSelect={(r) => {
-                if (!r) return
+                if (!r || editMode) return // 修正中は一覧を選べない（現行 SubRyoukinResultDispSet(no_used)）
                 const row = r._row as ResultRow
                 if (rireki) {
                   // 削除情報表示中：行を選ぶだけ（予約番号・編集中の印・削除情報照会）
@@ -625,19 +778,47 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
                 <V label="還付済額 ：" value={n0(seikyu?.kanpu)} right />
                 <V label="請求残高 ：" value={n0(seikyu?.seizan)} right />
               </div>
-              <div>
-                <V label="請求者名 ：" value={seikyu?.seikj ?? ''} w={300} />
-                <V label="請求者名カナ ：" value={seikyu?.seikn ?? ''} w={300} />
-                <V label="電話番号 ：" value={seikyu?.seitel ?? ''} w={140} />
-                <V label="発行済回数 ：" value={seikyu ? String(seikyu.hakosu) : ''} w={50} />
-              </div>
-              <div>
-                <V label="郵便番号 ：" value={seikyu?.seipst ?? ''} w={90} />
-                <V label="請求者住所 ：" value={seikyu?.addr1 ?? ''} w={300} />
-                <V label="" value={seikyu?.addr2 ?? ''} w={300} />
-                <V label="" value={seikyu?.addr3 ?? ''} w={300} />
-                <V label="" value={seikyu?.addr4 ?? ''} w={300} />
-              </div>
+              {editMode ? (
+                <>
+                  <div>
+                    {inp('請求者名 ：', 'seikj', 300)}
+                    {inp('請求者名カナ ：', 'seikn', 300)}
+                    {inp('電話番号 ：', 'seitel', 140)}
+                    <V label="発行済回数 ：" value={seikyu ? String(seikyu.hakosu) : ''} w={50} />
+                    <Button size="sm" variant="light" className="border ms-5" onClick={() => void openSeikyuj()}>
+                      請求先選択
+                    </Button>
+                  </div>
+                  <div>
+                    <div className="d-flex align-items-center">
+                      {inp('郵便番号 ：', 'seipst', 90)}
+                      <Button size="sm" variant="light" className="border ms-1 mb-1" onClick={() => void autoAddr()}>
+                        住所自動入力
+                      </Button>
+                    </div>
+                    {inp('請求者住所 ：', 'addr1', 300)}
+                    {inp('', 'addr2', 300)}
+                    {inp('', 'addr3', 300)}
+                    {inp('', 'addr4', 300)}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <V label="請求者名 ：" value={seikyu?.seikj ?? ''} w={300} />
+                    <V label="請求者名カナ ：" value={seikyu?.seikn ?? ''} w={300} />
+                    <V label="電話番号 ：" value={seikyu?.seitel ?? ''} w={140} />
+                    <V label="発行済回数 ：" value={seikyu ? String(seikyu.hakosu) : ''} w={50} />
+                  </div>
+                  <div>
+                    <V label="郵便番号 ：" value={seikyu?.seipst ?? ''} w={90} />
+                    <V label="請求者住所 ：" value={seikyu?.addr1 ?? ''} w={300} />
+                    <V label="" value={seikyu?.addr2 ?? ''} w={300} />
+                    <V label="" value={seikyu?.addr3 ?? ''} w={300} />
+                    <V label="" value={seikyu?.addr4 ?? ''} w={300} />
+                  </div>
+                </>
+              )}
             </div>
             <fieldset className="win-group mt-1">
               <legend>請求金額情報</legend>
@@ -646,8 +827,17 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
                   <V label="請求番号 ：" value={seikyu?.seino ?? ''} />
                   <V label="請求種類 ：" value={seikyu?.seisyunm ?? ''} />
                   <V label="請求区分 ：" value={seikyu ? (SEIKBN[seikyu.seikbn] ?? '') : ''} />
-                  <V label="請求日 ：" value={ymd(seikyu?.seikyb)} />
-                  <V label="納期 ：" value={ymd(seikyu?.nouki)} />
+                  {editMode ? (
+                    <>
+                      {inp('請求日 ：', 'seikyb', 130, 'date')}
+                      {inp('納期 ：', 'nouki', 130, 'date')}
+                    </>
+                  ) : (
+                    <>
+                      <V label="請求日 ：" value={ymd(seikyu?.seikyb)} />
+                      <V label="納期 ：" value={ymd(seikyu?.nouki)} />
+                    </>
+                  )}
                 </div>
                 <div>
                   <V label="使用料金 ：" value={n0(seikyu?.gokeir)} right />
@@ -665,13 +855,19 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
                   <Button size="sm" variant="light" className="border" disabled={!btn.screate} onClick={() => notYet('請求書作成')}>
                     請求書作成
                   </Button>
-                  <Button size="sm" variant="light" className="border" disabled={!btn.sedit} onClick={() => notYet('請求情報修正')}>
+                  <Button
+                    size="sm"
+                    variant={editMode ? 'warning' : 'light'}
+                    className="border"
+                    disabled={!btn.sedit && !editMode}
+                    onClick={toggleEdit}
+                  >
                     請求情報修正
                   </Button>
-                  <Button size="sm" variant="light" className="border" disabled={!btn.sdelete} onClick={() => notYet('請求書削除')}>
+                  <Button size="sm" variant="light" className="border" disabled={!btn.sdelete || editMode} onClick={() => void deleteSeikyu()}>
                     請求書削除
                   </Button>
-                  <Button size="sm" variant="light" className="border" disabled onClick={() => notYet('登録/更新')}>
+                  <Button size="sm" variant="light" className="border" disabled={!editMode} onClick={saveEdit}>
                     登録/更新
                   </Button>
                   <Button size="sm" variant="light" className="border" disabled={!btn.sseihak} onClick={() => notYet('請求書発行')}>
@@ -881,6 +1077,64 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         <Modal.Footer className="py-1">
           <Button size="sm" variant="light" className="border px-4" onClick={() => setRirekiDlg(null)}>
             閉じる
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* 請求先選択（現行 FormSeikyuJyusyoTourokuSub の「選択して戻る」「選択せず戻る」。登録・更新は顧客登録の画面で行う） */}
+      <Modal show={seikyujDlg !== null} onHide={() => setSeikyujDlg(null)} centered size="lg">
+        <Modal.Header className="py-2">
+          <Modal.Title as="h6" className="mb-0">
+            請求先住所選択
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <table className="table table-sm table-bordered small mb-0">
+            <thead>
+              <tr>
+                <th>住所No</th>
+                <th>郵便番号</th>
+                <th>住所</th>
+                <th>請求先名</th>
+                <th>電話番号</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(seikyujDlg ?? []).map((r, i) => (
+                <tr key={r.seikyujno} onClick={() => setSeikyujSel(i)} style={i === seikyujSel ? { background: '#cfe2ff' } : { cursor: 'pointer' }}>
+                  <td>{r.seikyujno}</td>
+                  <td>{r.kokpst}</td>
+                  <td>{`${r.addr1 ?? ''}${r.addr2 ?? ''}${r.addr3 ?? ''}${r.addr4 ?? ''}`}</td>
+                  <td>{r.seikj}</td>
+                  <td>{r.seitel}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Modal.Body>
+        <Modal.Footer className="py-1">
+          <Button
+            size="sm"
+            variant="light"
+            className="border"
+            onClick={() => {
+              const r = seikyujDlg?.[seikyujSel]
+              if (!r) {
+                setMessages([{ title: '請求先住所選択', message: '請求先を選択してください。' }])
+                return
+              }
+              setEf((x) => ({
+                ...x, seipst: r.kokpst ?? '', addr1: r.addr1 ?? '', addr2: r.addr2 ?? '', addr3: r.addr3 ?? '', addr4: r.addr4 ?? '',
+                seikj: r.seikj ?? '', seikn: r.seikn ?? '', seitel: r.seitel ?? '',
+              }))
+              setSeikyujDlg(null)
+              setMessages([{ title: '請求先住所選択', message: `住所№ ${seikyujSel + 1} を選択します。` }])
+            }}
+          >
+            選択して戻る
+          </Button>
+          <Button size="sm" variant="light" className="border" onClick={() => setSeikyujDlg(null)}>
+            選択せず戻る
           </Button>
         </Modal.Footer>
       </Modal>
