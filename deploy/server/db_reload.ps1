@@ -48,7 +48,11 @@ $sec = Read-Host 'PostgreSQL の管理ユーザー（postgres）のパスワー�
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
 
 function Q([string]$sql, [string]$dbname = 'postgres') {
-    $out = @(& $psql -h $DbHost -p $Port -U postgres -d $dbname -X -A -t -q -v ON_ERROR_STOP=1 -c $sql 2>&1)
+    # 日本語の入った SQL（DB のコメント）は、Windows が psql に Shift_JIS で渡すので、その旨を psql に伝える
+    # （2026-12-02 NASB で「符号化方式 UTF8 に対する不正なバイト列」で止まったため）
+    $env:PGCLIENTENCODING = if ([Text.Encoding]::Default.CodePage -eq 932) { 'SJIS' } else { 'UTF8' }
+    try { $out = @(& $psql -h $DbHost -p $Port -U postgres -d $dbname -X -A -t -q -v ON_ERROR_STOP=1 -c $sql 2>&1) }
+    finally { Remove-Item Env:PGCLIENTENCODING -ErrorAction SilentlyContinue }
     if ($LASTEXITCODE -ne 0) { Fail "SQL が失敗しました：$($out -join ' ')" }
     return ($out -join "`n").Trim()
 }
