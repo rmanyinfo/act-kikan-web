@@ -43,18 +43,20 @@ function fileNameOf(res: Response, fallback: string): string {
   return plain ? plain[1] : fallback
 }
 
-/** ファイル（Excel・CSV）を受け取って保存する */
-export async function downloadFile(path: string, body: unknown, fallbackName: string): Promise<void> {
+/** ファイル（Excel・CSV）を受け取って保存する（保存したファイル名を返す。2026-12-04 No.62：現行の「ファイルパス:」のメッセージに使う） */
+export async function downloadFile(path: string, body: unknown, fallbackName: string): Promise<string> {
   const res = await post(path, body)
   const blob = await res.blob()
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = fileNameOf(res, fallbackName)
+  const name = fileNameOf(res, fallbackName)
+  a.download = name
   document.body.appendChild(a)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  return name
 }
 
 /**

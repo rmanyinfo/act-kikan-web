@@ -79,7 +79,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnIventLayoutShiji: { no: 59, title: 'レイアウト指示書', kind: 'ready', href: '#/ichiran/no059' }, // 2026-12-04 集計：No.59
   btnGekkanRiyoYoyaku: { no: 60, title: '月間利用予定表', kind: 'ready', href: '#/ichiran/no060' }, // 2026-12-04 一覧：No.60
   btnIventMoyoshiYotei: { no: 61, title: '催物予定表（技術用）', kind: 'ready', href: '#/ichiran/no061' }, // 2026-12-04 集計：No.61
-  btnDataMake: { no: 62, title: 'データ抽出（CSV出力）', kind: 'notyet' },
+  btnDataMake: { no: 62, title: 'データ抽出（CSV出力）', kind: 'ready', href: '#/ichiran/no062' }, // 2026-12-04 CSV：No.62
 }
 
 /** 台帳ダイレクト表示（日付を選ぶと予約台帳を開く）の区分。現行の rbt1〜5 → 引数 "1"〜"5" */

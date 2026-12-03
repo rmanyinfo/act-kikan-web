@@ -394,6 +394,8 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no034/init', [$rd, 'init']);
     Route::get('/no034/read', [$rd, 'read']);
     Route::post('/no034/output', [$rd, 'output']);
+    // No.62 データ抽出（CSV出力）（2026-12-04 古屋さん依頼「CSV：No.62 データ抽出（CSV出力）」）
+    Route::post('/no062/csv', [\App\Http\Controllers\Ichiran\No062CsvDataController::class, 'csv']);
 });
 
 // MS マスタメンテ（ログインが必要）

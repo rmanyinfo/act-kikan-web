@@ -53,6 +53,7 @@ import No053SiyoryoShukei from './pages/Ichiran/No053SiyoryoShukei'
 import No061MoyoshiYotei from './pages/Ichiran/No061MoyoshiYotei'
 import No059LayoutShiji from './pages/Ichiran/No059LayoutShiji'
 import No034Reidanbo from './pages/Ichiran/No034Reidanbo'
+import No062CsvData from './pages/Ichiran/No062CsvData'
 import No054KadorituSyukeiJoho from './pages/Ichiran/No054KadorituSyukeiJoho'
 import No055ShisetuKadoritu from './pages/Ichiran/No055ShisetuKadoritu'
 import No056GenmenSochiIchiran from './pages/Ichiran/No056GenmenSochiIchiran'
@@ -310,6 +311,9 @@ export default function App() {
       ) : path === '#/ichiran/no034' ? (
         // No.34 Aゾーン冷暖房指示書（2026-12-04 古屋さん依頼「集計：No.34 Aゾーン冷暖房指示書」）
         <No034Reidanbo user={user} onClose={() => setHash('')} />
+      ) : path === '#/ichiran/no062' ? (
+        // No.62 データ抽出（CSV出力）（2026-12-04 古屋さん依頼「CSV：No.62 データ抽出（CSV出力）」）
+        <No062CsvData user={user} onClose={() => setHash('')} />
       ) : path === '#/ichiran/no054' ? (
         // No.54 施設別稼働率集計情報（2026-12-04 古屋さん依頼「集計：No.54 施設別稼働率集計情報」）
         <No054KadorituSyukeiJoho user={user} onClose={() => setHash('')} />

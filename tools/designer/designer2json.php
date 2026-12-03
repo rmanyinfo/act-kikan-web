@@ -50,25 +50,26 @@ foreach ($lines as $ln) {
     }
     // Me.X = New System.Windows.Forms.Button()
     // フォーム自身のプロパティ（Me.ClientSize = New Size(...) など）は部品ではない
-    if (preg_match('/^Me\.(\w+) = New ([\w.]+)\(/', $ln, $m) && ! in_array($m[1], ['AutoScaleDimensions', 'ClientSize', 'Font', 'Margin', 'Padding', 'Size', 'Location', 'MinimumSize', 'MaximumSize', 'Icon'], true)) {
+    // 2026-12-04 No.62：部品の名前に日本語があるもの（chkCyu01利用終了日 など）も拾うため /u を付けた
+    if (preg_match('/^Me\.(\w+) = New ([\w.]+)\(/u', $ln, $m) && ! in_array($m[1], ['AutoScaleDimensions', 'ClientSize', 'Font', 'Margin', 'Padding', 'Size', 'Location', 'MinimumSize', 'MaximumSize', 'Icon'], true)) {
         $c = $get($m[1]);
         $c['type'] = preg_replace('/^.*\./', '', $m[2]);
         $ctl[$m[1]] = $c;
         continue;
     }
     // Me.Parent.Controls.Add(Me.X)
-    if (preg_match('/^Me\.(\w+)\.Controls\.Add\(Me\.(\w+)\)/', $ln, $m)) {
+    if (preg_match('/^Me\.(\w+)\.Controls\.Add\(Me\.(\w+)\)/u', $ln, $m)) {
         $parent[$m[2]] = $m[1];
         $addIdx[$m[2]] = count($addIdx);
         continue;
     }
-    if (preg_match('/^Me\.Controls\.Add\(Me\.(\w+)\)/', $ln, $m)) {
+    if (preg_match('/^Me\.Controls\.Add\(Me\.(\w+)\)/u', $ln, $m)) {
         $parent[$m[1]] = '(form)';
         $addIdx[$m[1]] = count($addIdx);
         continue;
     }
     // Me.X.Prop = value   /  Me.Prop = value（フォーム）
-    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|ReadOnly|Dock|Multiline|MaxLength)\s*=\s*(.+)$/', $ln, $m)) {
+    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|ReadOnly|Dock|Multiline|MaxLength)\s*=\s*(.+)$/u', $ln, $m)) {
         $name = $m[1] !== '' ? $m[1] : '(form)';
         $c = $get($name);
         $prop = $m[2];
