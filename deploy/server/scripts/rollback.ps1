@@ -1,12 +1,12 @@
 ﻿# ============================================================
 #  配信する版を前の版に戻す（releases に残っている版に current を付け替えるだけ。何も消さない）
-#    前の版に戻す.bat から呼ぶ。
+#    2_困ったとき\前の版に戻す.bat から呼ぶ。
 #    -To <版の名前>  … 戻す先を指定する（省略すると、いまの版の1つ前）
 #  2026-12-02 古屋さん依頼「社内サーバーに Web 版を載せて太田さんが見られるようにする」
 # ============================================================
 param([string]$To = '')
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\server.config.ps1"
+. "$PSScriptRoot\..\server.config.ps1"
 . "$PSScriptRoot\common.ps1"
 
 $all = @(Get-ChildItem $RELEASES -Directory | Sort-Object Name)

@@ -20,8 +20,8 @@
 
 ## 2. はじめて設定する（1回だけ）
 
-1. `kikan\画面ビルド.bat` をダブルクリック（画面をビルドして `kikan\api\public` に `spa.html`・`assets` を写す）。
-2. `kikan\Apache開発設定.bat` をダブルクリック。中でやること：
+1. `kikan\3_画面ビルド.bat` をダブルクリック（画面をビルドして `kikan\api\public` に `spa.html`・`assets` を写す）。
+2. `kikan\1_設定用\Apache開発設定.bat` をダブルクリック。中でやること：
    - `httpd.conf` を `httpd.conf.bak_act-kikan-dev_<日時>`、`conf\extra` を `extra.bak_act-kikan-dev_<日時>` に控える（消さない）
    - `conf\extra\httpd-act-kikan-dev.conf` を作る（Listen 8081、VirtualHost、DocumentRoot は `E:\03_アクト\act-kikan-web\kikan\api\public`、この PC だけ）。日本語のフォルダ名があるので UTF-8 で書く
    - `httpd.conf` の最後に `Include conf/extra/httpd-act-kikan-dev.conf` を1行足す（ほかの行は変えない）
@@ -36,13 +36,13 @@
 | したいこと | やり方 |
 |---|---|
 | API（PHP）を直して確かめる | 保存してブラウザを再読み込み（Apache の再起動は要らない） |
-| 画面（React）を直して確かめる | `kikan\画面ビルド.bat` → ブラウザを再読み込み。右下のビルド日時が新しくなる |
+| 画面（React）を直して確かめる | `kikan\3_画面ビルド.bat` → ブラウザを再読み込み。右下のビルド日時が新しくなる |
 | 画面をすぐ反映しながら作る | 今までどおり `2_画面を起動.bat`（Vite）。API を Apache で動かしているときは、コマンドプロンプトで `set KIKAN_API=http://127.0.0.1:8081` してから `2_画面を起動.bat`（`/api` を 8081 に中継する）。`1_APIを起動.bat` は要らない |
 | 今までの形に戻る | `1_APIを起動.bat`＋`2_画面を起動.bat`（Apache を止めなくても、ポートがぶつからないので両方使える） |
 
 ## 4. 戻し方
 
-- `kikan\Apache開発設定を戻す.bat`：`httpd.conf` から Include の行（とその上のコメント）だけを外し、`httpd -t` で確かめる。今の `httpd.conf` も `httpd.conf.before_restore_<日時>` に控える。そのあと XAMPP で Apache を Stop → Start。
+- `kikan\2_困ったとき\Apache開発設定を戻す.bat`：`httpd.conf` から Include の行（とその上のコメント）だけを外し、`httpd -t` で確かめる。今の `httpd.conf` も `httpd.conf.before_restore_<日時>` に控える。そのあと XAMPP で Apache を Stop → Start。
 - 手で戻すとき：`httpd.conf` の最後の `Include conf/extra/httpd-act-kikan-dev.conf` の行を消す → `E:\xampp\apache\bin\httpd.exe -t` → XAMPP で Stop → Start。または控え（`httpd.conf.bak_act-kikan-dev_<日時>`）を `httpd.conf` に写す。
 - `conf\extra\httpd-act-kikan-dev.conf` は残っていても、Include が無ければ読まれない。
 

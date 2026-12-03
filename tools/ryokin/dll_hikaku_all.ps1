@@ -1,4 +1,4 @@
-﻿# 現行の使用料計算 DLL と Web 版の比較を、1回で全部行う（kikan\ryokin_dll比較.bat から呼ばれる）
+﻿# 現行の使用料計算 DLL と Web 版の比較を、1回で全部行う（kikan\3_確認用\ryokin_dll比較.bat から呼ばれる）
 #
 #   1) 接続先を聞く（サーバ・ポート・ユーザーは kikan\api\.env の値を既定にする。パスワードは画面に出さずに聞く）
 #   2) 作業フォルダ（<リポジトリ>\作業\dll比較）に、入力 cases.csv を作る（Web 側 php artisan ryokin:dll-cases）

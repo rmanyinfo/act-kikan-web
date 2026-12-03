@@ -3,6 +3,6 @@ rem Make the fake-data DBs (actdb2026_kakuu, web_actdb2022_kakuu) on PostgreSQL 
 chcp 65001 >nul
 set "PS64=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if exist "%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe" set "PS64=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
-"%PS64%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\tools\kakuu\kakuu_create.ps1"
+"%PS64%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\..\tools\kakuu\kakuu_create.ps1"
 echo.
 pause

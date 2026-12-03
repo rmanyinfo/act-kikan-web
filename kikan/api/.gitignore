@@ -14,7 +14,7 @@
 composer.phar
 .phpunit.result.cache
 
-# 本番配信用にビルド済みの画面を写したもの（deploy\サーバー更新.bat が作る。Git に入れない）
+# 配信用にビルド済みの画面を写したもの（kikan\3_画面ビルド.bat・kikan\4_リリース作成.bat が作る。Git に入れない。2026-12-03 名前を直した）
 # 2026-12-02 古屋さん依頼「社内サーバーに載せる」
 /public/spa.html
 /public/assets/

@@ -39,11 +39,12 @@ function Test-ApacheRestartPending {
     return ($written -gt $started)
 }
 
-function Write-ApacheRestartWarning([string]$dir = $PSScriptRoot) {
+# 2026-12-03 bat のフォルダ整理で Apache設定.bat は 1_設定用\ に移った（既定は置き場所 $BASE）
+function Write-ApacheRestartWarning([string]$dir = $BASE) {
     Write-Host ''
     Write-Host '############################################################' -ForegroundColor Red
     Write-Host '  Apache の再起動がまだです。Web 版は新しい設定でまだ動いていません。' -ForegroundColor Red
-    Write-Host "  $dir\Apache設定.bat を右クリック →「管理者として実行」し、" -ForegroundColor Red
+    Write-Host "  $dir\1_設定用\Apache設定.bat を右クリック →「管理者として実行」し、" -ForegroundColor Red
     Write-Host '  「Apache を再起動しますか？」に y と答えてください（既存のサイトも数秒止まります）。' -ForegroundColor Red
     Write-Host '############################################################' -ForegroundColor Red
 }
@@ -95,7 +96,7 @@ function Stop-Serve {
 function Restart-Serve {
     $task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
     if (-not $task) {
-        Write-Host "タスク $TASK_NAME が登録されていません。常駐登録.bat（管理者で実行）で登録してください。" -ForegroundColor Yellow
+        Write-Host "タスク $TASK_NAME が登録されていません。1_設定用\常駐登録.bat（管理者で実行）で登録してください。" -ForegroundColor Yellow
         return
     }
     Stop-Serve

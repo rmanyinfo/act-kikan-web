@@ -1,17 +1,17 @@
 ﻿# ============================================================
 #  PHP 8.5 の FastCGI（php-cgi.exe -b 127.0.0.1:$FCGI_PORT）をタスクスケジューラに登録して常駐させる
-#    常駐登録.bat から呼ぶ。管理者で実行する。既にあるときは聞いてから登録し直す。
+#    1_設定用\常駐登録.bat から呼ぶ。管理者で実行する。既にあるときは聞いてから登録し直す。
 #    Apache（既存）は、Web 版の VirtualHost の .php をこの FastCGI に渡す（mod_proxy_fcgi）。
 #    SYSTEM で動かす（既存の Apache のサービスと同じ LocalSystem。パスワードの入力は要らない）。
 #    PHP_FCGI_MAX_REQUESTS=0：既定（500 回）で php-cgi が終わってしまうのを止める。
 #  2026-12-02 ふるやさん決定「Apache に載せる形で」
 # ============================================================
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\server.config.ps1"
+. "$PSScriptRoot\..\server.config.ps1"
 . "$PSScriptRoot\common.ps1"
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin) { Fail '管理者として実行してください（常駐登録.bat を右クリック →「管理者として実行」）' }
+if (-not $isAdmin) { Fail '管理者として実行してください（1_設定用\常駐登録.bat を右クリック →「管理者として実行」）' }
 if (-not (Test-Path $PHP_CGI)) { Fail "PHP 8.5 の php-cgi.exe が見つかりません：$PHP_CGI" }
 $used = Get-NetTCPConnection -LocalPort $FCGI_PORT -State Listen -ErrorAction SilentlyContinue
 if ($used) {

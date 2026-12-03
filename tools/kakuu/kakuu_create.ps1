@@ -1,4 +1,4 @@
-﻿# 架空データ版の DB を作る（kikan\架空データ作成.bat から呼ばれる。ふるやさんの PC の PostgreSQL 18（5433）で動かす）
+﻿# 架空データ版の DB を作る（kikan\1_設定用\架空データ作成.bat から呼ばれる。ふるやさんの PC の PostgreSQL 18（5433）で動かす）
 #
 #   1) 18 の postgres のパスワードを聞く（画面に出さない・ファイルに書かない。子プロセスに渡す間だけ環境変数に置く）
 #   2) actdb2026 → actdb2026_kakuu、web_actdb2022 → web_actdb2022_kakuu を写す

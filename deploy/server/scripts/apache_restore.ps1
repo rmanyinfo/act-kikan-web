@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#  Apache の設定を、Web 版を足す前に戻す（Apache設定を戻す.bat から呼ぶ。管理者で実行）
+#  Apache の設定を、Web 版を足す前に戻す（2_困ったとき\Apache設定を戻す.bat から呼ぶ。管理者で実行）
 #    -Backup <控えのファイル>  … 戻す控え（省略すると一番新しい httpd.conf.bak_act-kikan_*）
 #
 #    1. 今の httpd.conf も日付付きで控える（conf\httpd.conf.before_restore_<日時>）。消さない
@@ -9,7 +9,7 @@
 # ============================================================
 param([string]$Backup = '')
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\server.config.ps1"
+. "$PSScriptRoot\..\server.config.ps1"
 . "$PSScriptRoot\common.ps1"
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)

@@ -1,6 +1,6 @@
 ﻿# ============================================================
 #  画面をビルドして、Apache で開ける形にする（kikan\web → kikan\api\public）
-#    kikan\画面ビルド.bat から呼ぶ。npm run build → dist の assets と index.html（spa.html という名前で）を public に写す。
+#    kikan\3_画面ビルド.bat から呼ぶ。npm run build → dist の assets と index.html（spa.html という名前で）を public に写す。
 #    サーバー（NASB）のリリース作成（deploy\release.ps1）と同じ写し方。public の index.php などは触らない。
 #  2026-12-03 古屋さん依頼「Apache で動かす形に変えて環境を整える」
 # ============================================================

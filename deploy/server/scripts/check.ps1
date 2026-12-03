@@ -4,7 +4,7 @@
 #  2026-12-02 古屋さん依頼「社内サーバーに Web 版を載せて太田さんが見られるようにする」（NASB 向けに作り直し）
 # ============================================================
 $ErrorActionPreference = 'Continue'
-. "$PSScriptRoot\server.config.ps1"
+. "$PSScriptRoot\..\server.config.ps1"
 # Test-ApacheRestartPending・Write-ApacheRestartWarning を使う（関数を読むだけ。2026-12-03）
 . "$PSScriptRoot\common.ps1"
 
@@ -50,7 +50,7 @@ if (Test-Path $ENV_FILE) {
     Show 'DB_DATABASE' ((& $get 'DB_DATABASE') -ne '') (& $get 'DB_DATABASE') '共用 DB の名前（act_kikan）'
     Show 'DB_PASSWORD' ((& $get 'DB_PASSWORD') -ne '') $(if ((& $get 'DB_PASSWORD') -ne '') { '設定あり（値は出しません）' } else { 'なし' }) 'DB の準備のあとで書く'
     $w = (& $get 'KIKAN_ALLOW_WRITE')
-    # どちらでも OK（2026-12-02 ふるやさん決定：NASB は架空データなので書き込み可。壊れたら DB入れ直し.bat で戻す）。今の状態を出すだけ
+    # どちらでも OK（2026-12-02 ふるやさん決定：NASB は架空データなので書き込み可。壊れたら 2_困ったとき\DB入れ直し.bat で戻す）。今の状態を出すだけ
     Show 'KIKAN_ALLOW_WRITE' $true $(if ($w -eq 'true') { 'true（書き込みできる）' } else { 'false（見るだけ）' }) ''
 } else {
     Show '.env' $false 'なし' "docs\サーバー配置手順.md の「.env を作る」で $ENV_FILE を作る"
@@ -65,21 +65,21 @@ foreach ($m in 'mod_proxy.so', 'mod_proxy_fcgi.so', 'mod_rewrite.so') {
 }
 Show 'php-cgi.exe（PHP 8.5）' (Test-Path $PHP_CGI) $PHP_CGI 'PHP 8.5 の NTS の ZIP を展開する'
 $task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
-Show "タスク $TASK_NAME（FastCGI）" ($null -ne $task) $(if ($task) { "$($task.State)" } else { 'なし' }) '常駐登録.bat（管理者で実行）'
+Show "タスク $TASK_NAME（FastCGI）" ($null -ne $task) $(if ($task) { "$($task.State)" } else { 'なし' }) '1_設定用\常駐登録.bat（管理者で実行）'
 $fc = Get-NetTCPConnection -LocalPort $FCGI_PORT -State Listen -ErrorAction SilentlyContinue
 $fcp = if ($fc) { (Get-Process -Id $fc[0].OwningProcess -ErrorAction SilentlyContinue).Path } else { '' }
-Show "FastCGI 127.0.0.1:$FCGI_PORT" ($fc -and (Test-Path $PHP_CGI) -and $fcp -eq (Resolve-Path $PHP_CGI).Path) $(if (-not $fc) { '動いていない' } else { $fcp }) '常駐登録.bat（管理者で実行）'
-Show 'Web 版の設定ファイル' (Test-Path $ACT_CONF) $ACT_CONF 'Apache設定.bat（管理者で実行）'
+Show "FastCGI 127.0.0.1:$FCGI_PORT" ($fc -and (Test-Path $PHP_CGI) -and $fcp -eq (Resolve-Path $PHP_CGI).Path) $(if (-not $fc) { '動いていない' } else { $fcp }) '1_設定用\常駐登録.bat（管理者で実行）'
+Show 'Web 版の設定ファイル' (Test-Path $ACT_CONF) $ACT_CONF '1_設定用\Apache設定.bat（管理者で実行）'
 $inc = (Test-Path $HTTPD_CONF) -and ((Get-Content $HTTPD_CONF) | Where-Object { $_.Trim() -eq $ACT_INCLUDE })
-Show 'httpd.conf の Include' ([bool]$inc) $(if ($inc) { 'あり' } else { 'なし' }) 'Apache設定.bat（管理者で実行）'
+Show 'httpd.conf の Include' ([bool]$inc) $(if ($inc) { 'あり' } else { 'なし' }) '1_設定用\Apache設定.bat（管理者で実行）'
 $used = Get-NetTCPConnection -LocalPort $PORT -State Listen -ErrorAction SilentlyContinue
 $pn = if ($used) { (Get-Process -Id $used[0].OwningProcess -ErrorAction SilentlyContinue).ProcessName } else { '' }
-Show "ポート $PORT" ($pn -eq 'httpd') $(if (-not $used) { '開いていない' } elseif ($pn -eq 'httpd') { 'Apache が待ち受け中' } else { "別のソフトが使用中（$pn）" }) 'Apache設定.bat のあと Apache を再起動する'
+Show "ポート $PORT" ($pn -eq 'httpd') $(if (-not $used) { '開いていない' } elseif ($pn -eq 'httpd') { 'Apache が待ち受け中' } else { "別のソフトが使用中（$pn）" }) '1_設定用\Apache設定.bat のあと Apache を再起動する'
 # 動いている Apache が、いまの Web 版の設定（新しい公開フォルダ）を読んでいるか。設定を書き換えた後に再起動していなければ「まだ」
 # 2026-12-03 置き場所を移したとき、Apache を再起動しないまま「すべて OK」と出た件の直し
 $pend = Test-ApacheRestartPending
 $pendMsg = if ($pend -eq $true) { 'まだ（設定を書き換えた後に再起動していない）' } elseif ($pend -eq $false) { '済み（今の設定で動いている）' } else { '分からない（管理者として実行すると確かめられます）' }
-Show 'Apache の再起動' ($pend -ne $true) $pendMsg 'Apache設定.bat（管理者で実行）→「Apache を再起動しますか？」に y'
+Show 'Apache の再起動' ($pend -ne $true) $pendMsg '1_設定用\Apache設定.bat（管理者で実行）→「Apache を再起動しますか？」に y'
 $fw = Get-NetFirewallPortFilter -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq "$PORT" } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' -and $_.Action -eq 'Allow' }
 Show "受信規則（$PORT）" ($null -ne $fw) $(if ($fw) { ($fw | Select-Object -First 1).DisplayName } else { 'なし' }) 'docs の 4章（ファイアウォール）'
 Write-Host ''

@@ -1,15 +1,15 @@
 ﻿# ============================================================
 #  設定だけ反映（shared\.env を直したあと、配信中の版のまま .env を写し直して設定を固め直す）
-#    設定だけ反映.bat から呼ぶ。版は切り替えない。何も消さない。
+#    2_困ったとき\設定だけ反映.bat から呼ぶ。版は切り替えない。何も消さない。
 #    1. 確認（current・.env があるか）
 #    2. shared\.env を current\kikan\api\.env に写す → config:cache → kikan:server-check
 #    3. PHP 8.5 の FastCGI（タスク）を起動し直す（Apache は再起動しない）
 #
 #  2026-12-02 古屋さん依頼（NASB で APP_KEY を直したとき、サーバー更新.bat は「展開済み」、
-#  前の版に戻す.bat は「前の版がありません」で止まり、.env を反映する道具が無かったため）
+#  2_困ったとき\前の版に戻す.bat は「前の版がありません」で止まり、.env を反映する道具が無かったため）
 # ============================================================
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\server.config.ps1"
+. "$PSScriptRoot\..\server.config.ps1"
 . "$PSScriptRoot\common.ps1"
 
 Step '1. 確認'

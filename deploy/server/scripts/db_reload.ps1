@@ -1,6 +1,6 @@
 ﻿# ============================================================
 #  共用 DB（架空データ版。既定 act_kikan）を、架空データ版のダンプから作り直す
-#    DB入れ直し.bat から呼ぶ。NASB の上でも、ふるやさんの PC から（-DbHost に NASB の IP）でも動く。
+#    2_困ったとき\DB入れ直し.bat から呼ぶ。NASB の上でも、ふるやさんの PC から（-DbHost に NASB の IP）でも動く。
 #
 #    ・今の DB は消さない。<DB名>_old_<日時> に名前を変えて残す（要らなくなったら、確かめてから手で消す）
 #    ・作り直す前に必ず確認する（DB 名を入力したときだけ進む）
@@ -25,6 +25,8 @@ param(
     [string]$DumpDir = 'C:\act-kikan-dump'   # ダンプの置き場所（Web の公開フォルダ C:\Apache24 の外。2026-12-03）
 )
 $ErrorActionPreference = 'Stop'
+# 置き場所（この ps1 は scripts\ にあるので1つ上。2026-12-03 bat のフォルダ整理）
+$BASE = Split-Path -Parent $PSScriptRoot
 function Fail([string]$msg) { Write-Host ''; Write-Host "[止めました] $msg" -ForegroundColor Red; exit 1 }
 
 # PostgreSQL の道具（18 を探す）
@@ -35,7 +37,7 @@ $psql = Join-Path $bin 'psql.exe'
 if (-not $Dump) {
     # 基幹の DB（actdb2026_kakuu_*.dump）だけを候補にする。Web 予約の DB（web_actdb2022_kakuu_*.dump）は名前の順で先に来て
     # 間違って選ばれていた（2026-12-02 NASB で m_code が無い DB ができた）ので外す
-    $cand = Get-ChildItem $DumpDir, $PSScriptRoot, (Join-Path $PSScriptRoot 'incoming') -Filter 'actdb2026_kakuu_*.dump' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+    $cand = Get-ChildItem $DumpDir, $BASE, (Join-Path $BASE 'incoming') -Filter 'actdb2026_kakuu_*.dump' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
     if ($cand) { $Dump = $cand.FullName }
 }
 if (-not $Dump -or -not (Test-Path $Dump)) { Fail "ダンプが見つかりません。-Dump で指定するか、$DumpDir に actdb2026_kakuu_*.dump を置いてください" }
@@ -100,7 +102,7 @@ try {
     Q "comment on database $Db is '$($note.Replace("'", "''"))'" | Out-Null
     $tables = Q "select count(*) from pg_tables where schemaname = 'public'" $Db
     $codes = Q 'select count(*) from m_code' $Db
-    Add-Content -Path (Join-Path $PSScriptRoot 'db_reload.log') -Encoding UTF8 -Value ("{0}`t{1}`t{2}`t{3}`t{4}`told={5}`ttables={6}" -f $stamp, $who, $env:COMPUTERNAME, $Db, (Split-Path $Dump -Leaf), $old, $tables)
+    Add-Content -Path (Join-Path $BASE 'db_reload.log') -Encoding UTF8 -Value ("{0}`t{1}`t{2}`t{3}`t{4}`told={5}`ttables={6}" -f $stamp, $who, $env:COMPUTERNAME, $Db, (Split-Path $Dump -Leaf), $old, $tables)
     Write-Host ''
     Write-Host "入れ直しました：$Db（テーブル $tables、m_code $codes 行）" -ForegroundColor Green
     if ($old) { Write-Host "前の DB は $old に残っています。" }

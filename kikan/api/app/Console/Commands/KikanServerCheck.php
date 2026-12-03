@@ -41,7 +41,7 @@ class KikanServerCheck extends Command
         $show('APP_KEY', $keyOk, $keyOk ? '設定あり（形 OK）' : ($key === '' ? 'なし' : '形が違う（' . strlen($key) . ' 文字。正しくは 51 文字）'),
             'docs の「6. .env を作る」の php.exe -r … で作った base64:… を1行そのまま書く');
         $write = (bool) config('kikan.allow_write');
-        // どちらでも OK（2026-12-02 ふるやさん決定：NASB は架空データなので書き込み可。壊れたら DB入れ直し.bat で戻す）。今の状態を出すだけ
+        // どちらでも OK（2026-12-02 ふるやさん決定：NASB は架空データなので書き込み可。壊れたら 2_困ったとき\DB入れ直し.bat で戻す）。今の状態を出すだけ
         $show('KIKAN_ALLOW_WRITE', true, $write ? 'true（書き込みできる）' : 'false（見るだけ）');
 
         if ($this->option('no-db')) {

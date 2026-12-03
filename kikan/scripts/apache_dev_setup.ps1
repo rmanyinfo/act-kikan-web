@@ -1,13 +1,13 @@
 ﻿# ============================================================
 #  この PC の XAMPP の Apache に Web 版（開発用、ポート 8081）を足す
-#    kikan\Apache開発設定.bat から呼ぶ。何も消さない。
+#    kikan\1_設定用\Apache開発設定.bat から呼ぶ。何も消さない。
 #    1. 確認：httpd.exe・mod_php があるか、8081 が空いているか（もう足してあれば、作り直すだけ）
 #    2. httpd.conf と conf\extra を日付付きで控える
 #    3. conf\extra\httpd-act-kikan-dev.conf を作る（テンプレートから）
 #    4. httpd.conf の最後に Include を 1 行足す（ほかの行は変えない）
 #    5. httpd -t で構文を確かめる。だめなら httpd.conf を控えから戻して止まる
 #    Apache の再起動はしない（XAMPP のコントロールパネルで Stop → Start してもらう）
-#  戻すとき：kikan\Apache開発設定を戻す.bat
+#  戻すとき：kikan\2_困ったとき\Apache開発設定を戻す.bat
 #  2026-12-03 古屋さん依頼「Apache で動かす形に変えて環境を整える（NASB と同じ構成に寄せる）」
 # ============================================================
 param(
@@ -39,7 +39,7 @@ if ((Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyCo
 if (-not (Test-Path (Join-Path $public 'index.php'))) { Fail "公開するフォルダがありません：$public" }
 Write-Host "Apache：$ApacheRoot"
 Write-Host "公開するフォルダ：$public（ポート $Port、この PC だけ）"
-if (-not (Test-Path (Join-Path $public 'spa.html'))) { Write-Host '[注意] 画面がまだビルドされていません（spa.html が無い）。あとで kikan\画面ビルド.bat を実行してください' -ForegroundColor Yellow }
+if (-not (Test-Path (Join-Path $public 'spa.html'))) { Write-Host '[注意] 画面がまだビルドされていません（spa.html が無い）。あとで kikan\3_画面ビルド.bat を実行してください' -ForegroundColor Yellow }
 
 $stamp = Get-Date -Format 'yyyyMMdd_HHmm'
 Step '2. httpd.conf と conf\extra を控える'
@@ -73,5 +73,5 @@ if ($out -notmatch 'Syntax OK') {
 
 Write-Host ''
 Write-Host '設定しました。XAMPP のコントロールパネルで Apache を Stop → Start してください。' -ForegroundColor Green
-Write-Host "そのあと http://127.0.0.1:$Port/ を開きます（画面は kikan\画面ビルド.bat でビルドしたものが出ます）。"
+Write-Host "そのあと http://127.0.0.1:$Port/ を開きます（画面は kikan\3_画面ビルド.bat でビルドしたものが出ます）。"
 Write-Host 'ほかのサイト（80・443）の設定は変えていません。'

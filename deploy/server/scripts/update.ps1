@@ -13,7 +13,7 @@ param(
     [switch]$NoRestart
 )
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\server.config.ps1"
+. "$PSScriptRoot\..\server.config.ps1"
 . "$PSScriptRoot\common.ps1"
 
 Step '0. 確認'
@@ -23,13 +23,13 @@ foreach ($d in @($INCOMING, $RELEASES, $LOG_DIR)) { if (-not (Test-Path $d)) { N
 
 if (-not $Zip) {
     $z = Get-ChildItem $INCOMING -Filter 'act-kikan-web_*.zip' | Sort-Object Name -Descending | Select-Object -First 1
-    if (-not $z) { Fail "リリース zip がありません。ふるやさんの PC の deploy\リリース作成.bat で作った zip を $INCOMING に置いてください" }
+    if (-not $z) { Fail "リリース zip がありません。ふるやさんの PC の kikan\4_リリース作成.bat で作った zip を $INCOMING に置いてください" }
     $Zip = $z.FullName
 }
 $name = [IO.Path]::GetFileNameWithoutExtension($Zip)
 $dest = Join-Path $RELEASES $name
 Write-Host "使う zip：$Zip"
-if (Test-Path $dest) { Fail "この版は展開済みです：$dest（その版に戻すときは 前の版に戻す.bat を使う）" }
+if (Test-Path $dest) { Fail "この版は展開済みです：$dest（その版に戻すときは 2_困ったとき\前の版に戻す.bat を使う）" }
 
 Step '1. zip を展開する'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -57,14 +57,9 @@ Write-Host "切り替えました：$(Split-Path $dest -Leaf)（前の版：$(if
 Write-Log "update $name (prev: $prev)"
 
 Step '4. サーバー用の道具を新しい版のものにする'
-# server.config.ps1 はサーバーに合わせて書き換えているので上書きしない（無いときだけ写す）
-$tools = Join-Path $dest 'deploy\server'
-Get-ChildItem $tools -File | ForEach-Object {
-    $to = Join-Path $BASE $_.Name
-    if ($_.Name -eq 'server.config.ps1' -and (Test-Path $to)) { return }
-    Copy-Item $_.FullName $to -Force
-}
-Write-Host "写しました：$BASE（server.config.ps1 以外）"
+# 新しい版の scripts\sync_tools.ps1 で写す（server.config.ps1 は上書きしない。サブフォルダ 1_設定用\・2_困ったとき\・scripts\ ごと写し、
+# 一番上に残った古い bat・ps1 は _to_delete へ移す）。2026-12-03 bat のフォルダ整理
+& (Join-Path $dest 'deploy\server\scripts\sync_tools.ps1') -Base $BASE -From (Join-Path $dest 'deploy\server')
 
 if (-not $NoRestart) {
     Step '5. 配信の再起動'

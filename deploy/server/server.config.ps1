@@ -41,7 +41,7 @@ $CHECK_SITES = @(
 # 配信の方式：'apache'（既存の Apache ＋ PHP 8.5 の FastCGI 常駐）。'builtin'（組み込みサーバー）は使わない
 $SERVE_MODE = 'apache'
 
-# PHP 8.5 の FastCGI を常駐させるタスクの名前（常駐登録.bat で登録する）
+# PHP 8.5 の FastCGI を常駐させるタスクの名前（1_設定用\常駐登録.bat で登録する）
 $TASK_NAME = 'ActKikanWeb'
 
 # DB の準備ができたか。架空データ版の DB を置くまでは $false（DB への接続の確認を飛ばす）

@@ -1,6 +1,6 @@
 ﻿# ============================================================
 #  Web 版一式の置き場所を移す（既定：今のフォルダ → C:\Apache24\htdocs_kikan）
-#    置き場所を移す.bat から呼ぶ（今の置き場所 C:\act-kikan にある .bat を、管理者として実行）。元のフォルダは消さない。
+#    1_設定用\置き場所を移す.bat から呼ぶ（今の置き場所 C:\act-kikan にある .bat を、管理者として実行）。元のフォルダは消さない。
 #
 #    1. 確認：管理者か、移す先が空か、移す先がどの DocumentRoot の中でもないか、今の版の Apache 設定のひな形が新しいか
 #    2. PHP 8.5 の FastCGI（タスク）を止める
@@ -21,13 +21,13 @@ param(
     [switch]$Yes         # 試験用：確認を聞かない
 )
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\server.config.ps1"
+. "$PSScriptRoot\..\server.config.ps1"
 . "$PSScriptRoot\common.ps1"
 
 $From = $BASE
 Step '1. 確認'
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin -and -not ($NoTask -and $NoApache)) { Fail '管理者として実行してください（置き場所を移す.bat を右クリック →「管理者として実行」）' }
+if (-not $isAdmin -and -not ($NoTask -and $NoApache)) { Fail '管理者として実行してください（1_設定用\置き場所を移す.bat を右クリック →「管理者として実行」）' }
 $To = [IO.Path]::GetFullPath($To).TrimEnd('\')
 if ($To -ieq $From.TrimEnd('\')) { Fail "移す先が今の場所と同じです：$To" }
 if ((Test-Path $To) -and (Get-ChildItem $To -Force | Select-Object -First 1)) { Fail "移す先 $To にもう何か入っています。空のフォルダか、無い場所を指定してください（上書きしません）" }
@@ -65,7 +65,7 @@ Step '3. 一式を写す'
 New-Item -ItemType Directory -Force $To | Out-Null
 # /XJ：ジャンクション（current）は写さない。/XF：ダンプとログイン用の txt は公開フォルダの下に置かない
 & robocopy $From $To /E /XJ /COPY:DAT /DCOPY:DAT /R:1 /W:1 /NFL /NDL /NP /XF '*.dump' 'ログイン用*.txt' | Out-Null
-if ($LASTEXITCODE -ge 8) { Fail "写すのに失敗しました（robocopy $LASTEXITCODE）。元の $From はそのままです。2. で止めた FastCGI は、元の 常駐登録.bat で起動し直せます" }
+if ($LASTEXITCODE -ge 8) { Fail "写すのに失敗しました（robocopy $LASTEXITCODE）。元の $From はそのままです。2. で止めた FastCGI は、元の 1_設定用\常駐登録.bat で起動し直せます" }
 $dumps = Get-ChildItem $From -Filter '*.dump' -File -ErrorAction SilentlyContinue
 if ($dumps) {
     New-Item -ItemType Directory -Force $DumpDir | Out-Null
@@ -119,4 +119,4 @@ Write-Host "数日使って問題なければ、元の $From は名前を変え�
 Write-Host ''
 Write-Host '戻すとき：' -ForegroundColor Yellow
 Write-Host "  1. C:\Apache24\conf\extra\httpd-act-kikan.conf.bak_<日時>（Apache 設定が作った控え）を httpd-act-kikan.conf に写す → httpd -t → Apache を再起動"
-Write-Host "  2. 元の $From\常駐登録.bat を管理者として実行（y）"
+Write-Host "  2. 元の $From\1_設定用\常駐登録.bat を管理者として実行（y）"

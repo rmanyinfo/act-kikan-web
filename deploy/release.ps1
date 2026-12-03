@@ -1,6 +1,6 @@
 ﻿# ============================================================
 #  （開発用 PC で）社内サーバー用のリリース zip を作る
-#    リリース作成.bat から呼ぶ。サーバーには Node・Composer・Git を入れないので、ここでビルドまで済ませる。
+#    kikan\4_リリース作成.bat から呼ぶ（2026-12-03 bat のフォルダ整理で deploy\ から移した）。サーバーには Node・Composer・Git を入れないので、ここでビルドまで済ませる。
 #
 #    1. commit 済みの HEAD だけを使う。作業中の未 commit の変更は止めずに「含めません」と出すだけで、作業ツリーには一切触らない
 #       （2026-12-02 ふるやさん：作業と並行してリリースを作れるように）
@@ -45,7 +45,7 @@ New-Item -ItemType Directory -Force $work, $src | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 # 日本語のファイル名があるので、zip で取り出して UTF-8 として展開する（tar は日本語名で失敗するため）
 $arc = Join-Path $tmpRoot 'src_pkg.zip'
-Run 'git archive' { & git archive --format=zip -o $arc HEAD kikan/api deploy/server docs/サーバー配置手順.md }
+Run 'git archive' { & git archive --format=zip -o $arc HEAD kikan/api deploy/server docs/サーバー配置手順.md docs/batの場所一覧.md }  # batの場所一覧.md はサーバーの置き場所の一番上に写す（2026-12-03）
 [IO.Compression.ZipFile]::ExtractToDirectory($arc, $work, [Text.Encoding]::UTF8)
 $arcWeb = Join-Path $tmpRoot 'src_web.zip'
 Run 'git archive' { & git archive --format=zip -o $arcWeb HEAD kikan/web }
