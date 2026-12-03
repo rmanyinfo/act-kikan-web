@@ -1,0 +1,2 @@
+-- 現行 FormKadorituSyukeiJoho_Load の CREATE TEMPORARY TABLE tmp_tenjicnt13 AS の SELECT をそのまま写した（Web版は一時テーブルを作らず WITH で使う）。2026-12-04 古屋さん依頼「集計：No.54 施設別稼働率集計情報」
+SELECT a.TAIYM, A.TAIYMD, A.type, A.DANKAI FROM (SELECT TAIYM , TAIYMD, '1' as type, DANKAI1 AS DANKAI FROM tmp_tenjicnt12 UNION ALL sELECT TAIYM , TAIYMD, '2' as type, DANKAI2 AS DANKAI FROM tmp_tenjicnt12 UNION ALL SELECT TAIYM , TAIYMD, '3' as type, DANKAI3 AS DANKAI FROM tmp_tenjicnt12 ) as a  order by TAIYM, TAIYMD,type

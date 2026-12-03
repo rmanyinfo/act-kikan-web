@@ -364,6 +364,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     $rh = \App\Http\Controllers\Ichiran\No058RyokinHosyoController::class;
     Route::get('/no058/list', [$rh, 'list']);
     Route::post('/no058/output', [$rh, 'output']);
+    // No.54 施設別稼働率集計情報（2026-12-04 古屋さん依頼「集計：No.54 施設別稼働率集計情報」）
+    $kd = \App\Http\Controllers\Ichiran\No054KadorituSyukeiJohoController::class;
+    Route::get('/no054/init', [$kd, 'init']);
+    Route::get('/no054/list', [$kd, 'list']);
+    Route::post('/no054/output', [$kd, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）

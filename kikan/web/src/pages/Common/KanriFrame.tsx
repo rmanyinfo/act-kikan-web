@@ -38,6 +38,8 @@ interface Props {
   noSort?: boolean
   /** 終了の前に足すボタン（現行のチェック出力など） */
   extra?: ReactNode
+  /** 帳票テンプレートの選択を出さない（現行 cmbExcel.Visible = False。先頭のテンプレートを使う）。2026-12-04 No.54 稼働率集計情報で追加 */
+  hideTemplate?: boolean
 }
 
 export default function KanriFrame(p: Props) {
@@ -73,7 +75,7 @@ export default function KanriFrame(p: Props) {
         </div>
         <select
           className="win-input"
-          style={{ width: 156, height: 22 }}
+          style={{ width: 156, height: 22, display: p.hideTemplate ? 'none' : undefined }}
           value={p.template}
           aria-label="帳票テンプレート"
           onChange={(e) => {
