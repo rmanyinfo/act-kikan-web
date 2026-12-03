@@ -45,6 +45,7 @@ import No049ShunyuNikkeiCheck from './pages/Kingaku/No049ShunyuNikkeiCheck'
 import No050ZandakaCheck from './pages/Kingaku/No050ZandakaCheck'
 import No051NyukinKakuteiJoho from './pages/Kingaku/No051NyukinKakuteiJoho'
 import No052SyunyuKakuteiJoho from './pages/Kingaku/No052SyunyuKakuteiJoho'
+import No031IventIchiran from './pages/Ichiran/No031IventIchiran'
 import No033ShisetuYoyakuJoho from './pages/Ichiran/No033ShisetuYoyakuJoho'
 import No025SeikyuKensaku from './pages/Seikyu/No025SeikyuKensaku'
 import No026SeikyuTaisho from './pages/Seikyu/No026SeikyuTaisho'
@@ -273,6 +274,9 @@ export default function App() {
       ) : path === '#/kingaku/no052' ? (
         // No.52 収入確定情報（2026-12-04 古屋さん依頼「お金：No.52 収入確定情報」）
         <No052SyunyuKakuteiJoho user={user} onClose={() => setHash('')} />
+      ) : path === '#/ichiran/no031' ? (
+        // No.31 イベント一覧表（2026-12-04 古屋さん依頼「一覧：No.31 イベント一覧表」）
+        <No031IventIchiran user={user} onClose={() => setHash('')} />
       ) : path === '#/ichiran/no033' ? (
         // No.33 施設予約情報（2026-12-04 古屋さん依頼「一覧：No.33 施設予約情報」）
         <No033ShisetuYoyakuJoho user={user} onClose={() => setHash('')} />

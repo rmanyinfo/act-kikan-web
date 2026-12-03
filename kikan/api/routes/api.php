@@ -330,6 +330,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no033/init', [$sy, 'init']);
     Route::get('/no033/list', [$sy, 'list']);
     Route::post('/no033/output', [$sy, 'output']);
+    // No.31 イベント一覧表（2026-12-04 古屋さん依頼「一覧：No.31 イベント一覧表」）
+    $iv = \App\Http\Controllers\Ichiran\No031IventIchiranController::class;
+    Route::get('/no031/init', [$iv, 'init']);
+    Route::get('/no031/list', [$iv, 'list']);
+    Route::post('/no031/output', [$iv, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）
