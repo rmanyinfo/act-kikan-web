@@ -23,7 +23,7 @@ import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../com
 import MessageDialog from '../../components/MessageDialog'
 import layout from '../../layouts/no011.json'
 import No011SyoshituDialog from './No011SyoshituDialog'
-import No011BihinDialog from './No011BihinDialog'
+import No011BihinDialog, { type BihinBody, type BihinData } from './No011BihinDialog'
 import No011ZatuDialog from './No011ZatuDialog'
 
 const TITLE = '予約詳細'
@@ -84,7 +84,7 @@ interface Confirm {
 type Kind = 'touroku' | 'torikesi' | 'syoshitu' | 'zatu' | 'bihin'
 type PostResult =
   | { ok: true; message: string; warnings: Message[]; form: Form }
-  | { ok: false; messages: Message[]; confirm: Confirm | null; form: Form | null; warnings: Message[] }
+  | { ok: false; messages: Message[]; confirm: Confirm | null; form: Form | null; warnings: Message[]; idou?: boolean; idouData?: BihinData }
 
 type Item = { value: string; label: string }
 const cdnm = (cs: Code[] | undefined): Item[] => (cs ?? []).map((c) => ({ value: c.cd, label: `${c.cd} : ${c.nm}` }))
@@ -134,6 +134,8 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   const [sub, setSub] = useState<'syoshitu' | 'zatu' | 'bihin' | null>(null)
   // 確認の答えを待っている登録・取消（押したときの画面の値と、それまでの答え）
   const pending = useRef<{ kind: Kind; form: Form; answers: Record<string, boolean>; back: Form | null } | null>(null)
+  // 備品移動を待っている登録（施設・部屋・使用日・時間帯を変えたとき。現行 FormSubBihinIdou）2026-12-03 区切り5
+  const [idou, setIdou] = useState<{ kind: Kind; form: Form; answers: Record<string, boolean>; warnings: Message[] } | null>(null)
 
   const fail = (e: unknown) => setMessages(e instanceof ApiError ? e.messages : [{ title: TITLE, message: String(e) }])
   const notYet = (t: string) => setMessages([{ title: TITLE, message: `「${t}」は準備中です。` }])
@@ -159,23 +161,55 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     setD((x) => (x ? { ...x, tx: { ...x.tx, ...f.tx }, sel: { ...x.sel, ...f.sel }, chk: { ...x.chk, ...f.chk } } : x))
   }
 
+  const isSubKind = (kind: Kind) => kind === 'syoshitu' || kind === 'zatu' || kind === 'bihin'
+  /** 登録・取消を送る（備品移動の読み込み・登録も同じ値で送る） */
+  const send = (kind: Kind, form: Form, answers: Record<string, boolean>, idouPart?: Record<string, unknown>) => {
+    const isSub = isSubKind(kind)
+    return apiSend<PostResult>('POST', `${API}/${isSub ? 'touroku' : kind}`, {
+      yoyano,
+      eda,
+      kakutei,
+      disp,
+      token: d?.token,
+      ...form,
+      memo: d?.memo,
+      answers,
+      sub: isSub,
+      bflg: kind === 'bihin',
+      ...(idouPart ? { idou: idouPart } : {}),
+    })
+  }
+
+  /** 登録できたあと（子画面のボタンなら子画面を開く） */
+  const done = (kind: Kind, r: { message: string; warnings: Message[] }, afterIdou: boolean) => {
+    if (isSubKind(kind)) {
+      // 備品移動のあとは設備備品の画面は出さない（現行 btnBihinEdit_Click：B_FLG の登録で備品移動を出したら終わり）
+      if (kind === 'bihin' && afterIdou) return read(r.warnings)
+      if (afterIdou) void read()
+      if (r.warnings.length > 0) setMessages(r.warnings)
+      setSub(kind)
+      return
+    }
+    return read([...r.warnings, { title: TITLE, message: r.message }])
+  }
+
   /** 登録・取消を送る（確認が返ってきたら答えを待つ） */
   const post = (kind: Kind, form: Form, answers: Record<string, boolean>) => {
     if (!d) return
     setBusy(true)
     // 子画面のボタンは、先に登録してから開く（現行 btnSyosituEdit_Click：CheckAndEdit → TourokuShori(False)。完了のメッセージは出さない）
     // 設備備品は現行 TourokuShori(True)（施設・部屋・使用日・時間帯を変えたら、備品が無くても備品移動を出す）
-    const isSub = kind === 'syoshitu' || kind === 'zatu' || kind === 'bihin'
-    apiSend<PostResult>('POST', `${API}/${isSub ? 'touroku' : kind}`, { yoyano, eda, kakutei, disp, token: d.token, ...form, memo: d.memo, answers, sub: isSub, bflg: kind === 'bihin' })
+    send(kind, form, answers)
       .then((r) => {
         if (r.ok) {
           pending.current = null
-          if (isSub) {
-            if (r.warnings.length > 0) setMessages(r.warnings)
-            setSub(kind)
-            return
-          }
-          return read([...r.warnings, { title: TITLE, message: r.message }])
+          return done(kind, r, false)
+        }
+        if (r.idou) {
+          // 備品移動を出す（登録は備品移動の登録といっしょに行う）
+          pending.current = null
+          setIdou({ kind, form, answers, warnings: r.warnings })
+          return
         }
         if (r.confirm) {
           pending.current = { kind, form, answers, back: r.form }
@@ -405,6 +439,35 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
             // 閉じたら予約を読み直す（現行 ReadZatuData・ReadShoriMain）
             setSub(null)
             void read()
+          }}
+        />
+      )}
+      {idou && (
+        <No011BihinDialog
+          yoyano={yoyano}
+          eda={eda}
+          tanto={combos?.tanto ?? []}
+          genmen={combos?.genmen ?? []}
+          idou={{
+            load: () =>
+              send(idou.kind, idou.form, idou.answers, { mode: 'open' }).then((r) =>
+                !r.ok && r.idouData ? r.idouData : { messages: r.ok ? [] : [...r.warnings, ...r.messages] },
+              ),
+            save: (b: BihinBody, answers: Record<string, boolean>) =>
+              send(idou.kind, idou.form, { ...idou.answers, ...answers }, { mode: 'touroku', ...b }).then((r) => {
+                if (r.ok) {
+                  const x = idou
+                  setIdou(null)
+                  void done(x.kind, { ...r, warnings: [...x.warnings, ...r.warnings] }, true)
+                  return { ok: true as const }
+                }
+                if (r.confirm) return { confirm: r.confirm }
+                return { messages: [...r.warnings, ...r.messages] }
+              }),
+          }}
+          onClose={(saved) => {
+            // 戻るは何も保存しない（現行 FormSubBihinIdou の戻る：予約詳細の登録もしない）
+            if (!saved) setIdou(null)
           }}
         />
       )}

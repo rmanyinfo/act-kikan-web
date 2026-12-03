@@ -5,6 +5,10 @@
 // ・使用場所・設備区分・「入力データのみ表示」で絞り込む（現行 ShiborikomiShori）
 // ・登録で設備備品を書き直して閉じる（料金はサーバーで計算し直す）。戻るは「保存しないで画面を閉じます」を聞いてから、備品使用中をはずして閉じる
 // 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）設備備品」
+//
+// 備品移動（現行 FormSubBihinIdou）も同じ画面で出す（idou を渡す）。2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）備品移動」
+// ・施設・部屋・使用日・時間帯を変えて登録したとき、変えたあとの予約で備品を入れ直す。使用中は付けない（現行どおり）
+// ・登録は予約詳細の登録といっしょにサーバーで行う（現行 UpdateYoyakuSyosaiMainWithBihin）。戻るは何も保存しない
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, apiSend, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -12,6 +16,8 @@ import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../com
 import MessageDialog from '../../components/MessageDialog'
 import WinDialog from '../../components/WinDialog'
 import layout from '../../layouts/no011_FormSubBihin.json'
+// 備品移動のレイアウト（設備備品と同じ並び。隠れた TEST ラベルだけ多い）
+import idouLayout from '../../layouts/no011_FormSubBihinIdou.json'
 
 const TITLE = '備品予約'
 const API = '/yoyaku/no011/bihin'
@@ -35,7 +41,7 @@ interface Row {
   /** セットで内訳マスタが無い（入力できない） */
   ro: boolean
 }
-interface Data {
+export interface BihinData {
   rows: Row[]
   /** 実数量に数える時間帯（現行 KAKIN_CHK_SEC） */
   kakin: boolean[]
@@ -47,12 +53,31 @@ interface Data {
   genmri: number
   total: string
 }
-interface Confirm {
+type Data = BihinData
+export interface BihinConfirm {
   id: string
   title: string
   message: string
   yesNo: boolean
   defaultCancel: boolean
+  proceedOnCancel?: boolean
+}
+type Confirm = BihinConfirm
+/** 登録で送る値 */
+export interface BihinBody {
+  q: Record<string, string[]>
+  dirty: string[]
+  all: boolean
+  keisan: boolean
+  uketuk: string
+  saisyu: string
+  genmcd: string
+  genmri: number
+}
+/** 備品移動のときの読み込み・登録（予約詳細の画面が送る） */
+export interface BihinIdou {
+  load: () => Promise<BihinData | { messages: Message[] }>
+  save: (b: BihinBody, answers: Record<string, boolean>) => Promise<{ ok: true } | { confirm: Confirm } | { messages: Message[] }>
 }
 type Code = { cd: string; nm: string }
 
@@ -63,6 +88,8 @@ interface Props {
   tanto: Code[]
   /** 減免理由の候補（m_code GENMCD） */
   genmen: Code[]
+  /** 備品移動のとき */
+  idou?: BihinIdou
   onClose: (saved: boolean) => void
 }
 
@@ -83,7 +110,7 @@ const fmt = (n: number): string => (n === 0 ? '' : n.toLocaleString('ja-JP'))
 const toInt = (s: string): number => (/^\d+$/.test(s.trim()) ? parseInt(s.trim(), 10) : 0)
 const num = (s: string): number => toInt(s.replace(/,/g, ''))
 
-export default function No011BihinDialog({ yoyano, eda, tanto, genmen, onClose }: Props) {
+export default function No011BihinDialog({ yoyano, eda, tanto, genmen, idou, onClose }: Props) {
   const [d, setD] = useState<Data | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [busy, setBusy] = useState(false)
@@ -105,8 +132,12 @@ export default function No011BihinDialog({ yoyano, eda, tanto, genmen, onClose }
 
   const open = (force: boolean) => {
     setBusy(true)
-    apiSend<Data | { confirm: Confirm }>('POST', `${API}/open?${q}`, { force })
+    ;(idou ? idou.load() : apiSend<Data | { confirm: Confirm }>('POST', `${API}/open?${q}`, { force }))
       .then((r) => {
+        if ('messages' in r) {
+          setMessages(r.messages.length > 0 ? r.messages : [{ title: TITLE, message: '備品移動の画面を開けませんでした。' }])
+          return
+        }
         if ('confirm' in r) {
           setConfirm({ ...r.confirm, then: (ok) => (ok ? open(true) : onClose(false)) })
           return
@@ -193,9 +224,8 @@ export default function No011BihinDialog({ yoyano, eda, tanto, genmen, onClose }
     if (!x) return
     if (Object.keys(draft).length > 0) return setMessages([{ title: TITLE, message: '数値が正しくありません。' }])
     setBusy(true)
-    const qs = Object.fromEntries(x.rows.map((r) => [r.key, r.q]))
-    apiSend<{ ok: true } | { confirm: Confirm }>('POST', `${API}/touroku?${q}`, {
-      q: qs,
+    const body: BihinBody = {
+      q: Object.fromEntries(x.rows.map((r) => [r.key, r.q])),
       dirty: [...dirty.current],
       all: all.current,
       keisan: keisan.current,
@@ -203,11 +233,16 @@ export default function No011BihinDialog({ yoyano, eda, tanto, genmen, onClose }
       saisyu: x.saisyu,
       genmcd: x.genmcd,
       genmri: x.genmri,
-      answers,
-    })
+    }
+    ;(idou ? idou.save(body, answers) : apiSend<{ ok: true } | { confirm: Confirm }>('POST', `${API}/touroku?${q}`, { ...body, answers }))
       .then((r) => {
         if ('confirm' in r) {
-          setConfirm({ ...r.confirm, then: (ok) => ok && touroku({ ...answers, [r.confirm.id]: true }) })
+          const c = r.confirm
+          setConfirm({ ...c, then: (ok) => (ok || c.proceedOnCancel) && touroku({ ...answers, [c.id]: ok }) })
+          return
+        }
+        if ('messages' in r) {
+          setMessages(r.messages)
           return
         }
         onClose(true)
@@ -225,6 +260,8 @@ export default function No011BihinDialog({ yoyano, eda, tanto, genmen, onClose }
       defaultCancel: true,
       then: (ok) => {
         if (!ok) return
+        // 備品移動は使用中を付けていないので、そのまま閉じる（何も保存しない）
+        if (idou) return onClose(false)
         // 閉じたら備品使用中をはずす（現行 FormClosed）
         apiSend('POST', `${API}/close?${q}`, {})
           .catch(() => undefined)
@@ -369,9 +406,10 @@ export default function No011BihinDialog({ yoyano, eda, tanto, genmen, onClose }
     </div>
   )
 
+  const lay = (idou ? idouLayout : layout) as DLayout
   return (
-    <WinDialog show layout={layout as DLayout}>
-      <DesignerForm layout={layout as DLayout} field={field} onButton={onButton} disabled={(n) => n !== 'btnClose' && (busy || !d)} render={{ dgvBihin: grid }} />
+    <WinDialog show layout={lay}>
+      <DesignerForm layout={lay} field={field} onButton={onButton} disabled={(n) => n !== 'btnClose' && (busy || !d)} render={{ dgvBihin: grid }} />
       <ConfirmDialog
         title={confirm?.title ?? TITLE}
         message={confirm?.message ?? null}

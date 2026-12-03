@@ -13,6 +13,7 @@ use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
 use App\Repositories\Yoyaku\No011ShisetuYoyakuSyosaiRepository;
 use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Common\Ryokin\HanteiService;
+use App\Services\Yoyaku\No011\BihinIdouOpenException;
 use App\Services\Yoyaku\No011\BihinService;
 use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
@@ -495,7 +496,10 @@ class No011ShisetuYoyakuSyosaiController extends Controller
             'answers' => ['nullable', 'array'],
             'sub' => ['nullable', 'boolean'],
             'bflg' => ['nullable', 'boolean'],
-        ]);
+            // 備品移動（現行 FormSubBihinIdou）の画面の値。open は画面を開く値をもらう、touroku は画面の値で登録する（2026-12-03 区切り5）
+            'idou' => ['nullable', 'array'],
+            'idou.mode' => ['required_with:idou', 'string', 'in:open,touroku'],
+        ] + ($request->input('idou.mode') === 'touroku' ? self::bihinRules('idou.') : []));
         $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
         if (strlen($no) < 7) {
             throw new KikanMessageException(self::TITLE, '該当の予約番号は未登録です。', 404);
@@ -508,13 +512,19 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         $opecd = No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
         $form = SyosaiForm::fromRequest($v);
         $answers = array_map(static fn ($a) => (bool) $a, is_array($v['answers'] ?? null) ? $v['answers'] : []);
+        $idou = null;
+        if (is_array($v['idou'] ?? null)) {
+            $idou = ['mode' => (string) $v['idou']['mode']] + ($v['idou']['mode'] === 'touroku' ? self::bihinInput($v['idou']) : []);
+        }
 
         try {
             $r = $touroku
-                ? $this->touroku->touroku($opecd, $yn, $yr, $eda, $kakutei, $disp, (string) ($v['token'] ?? ''), $form, $answers, (bool) ($v['sub'] ?? false), (bool) ($v['bflg'] ?? false))
+                ? $this->touroku->touroku($opecd, $yn, $yr, $eda, $kakutei, $disp, (string) ($v['token'] ?? ''), $form, $answers, (bool) ($v['sub'] ?? false), (bool) ($v['bflg'] ?? false), $idou)
                 : $this->touroku->torikesi($opecd, $yn, $yr, $eda, $kakutei, $disp, $form, $answers);
         } catch (SyosaiStopException $e) {
-            return response()->json(['ok' => false, 'messages' => $e->messages, 'confirm' => $e->confirm, 'form' => $e->form, 'warnings' => $e->warnings]);
+            return response()->json(['ok' => false, 'messages' => $e->messages, 'confirm' => $e->confirm, 'form' => $e->form, 'warnings' => $e->warnings, 'idou' => $e->idou]);
+        } catch (BihinIdouOpenException $e) {
+            return response()->json(['ok' => false, 'messages' => [], 'confirm' => null, 'form' => null, 'warnings' => $e->warnings, 'idouData' => $e->data]);
         }
 
         return response()->json(['ok' => true] + $r);
@@ -646,27 +656,48 @@ class No011ShisetuYoyakuSyosaiController extends Controller
     /** 登録（行のキー → 越前〜越後の数。出し直した行・再計算の有無・担当・減免） */
     public function bihinTouroku(Request $request): JsonResponse
     {
-        $v = $request->validate([
-            'q' => ['present', 'array'],
-            'q.*' => ['array', 'size:5'],
-            'q.*.*' => ['nullable', 'string', 'max:10'],
-            'dirty' => ['present', 'array'],
-            'dirty.*' => ['string', 'max:60'],
-            'all' => ['required', 'boolean'],
-            'keisan' => ['required', 'boolean'],
-            'uketuk' => ['nullable', 'string', 'max:5'],
-            'saisyu' => ['nullable', 'string', 'max:5'],
-            'genmcd' => ['nullable', 'string', 'max:2'],
-            'genmri' => ['required', 'integer', 'min:0', 'max:100'],
-            'answers' => ['nullable', 'array'],
-        ]);
+        $v = $request->validate(['answers' => ['nullable', 'array']] + self::bihinRules(''));
         [$yn, $yr, $ye] = $this->key3($request);
         $opecd = No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
         $answers = array_map(static fn ($x) => (bool) $x, (array) ($v['answers'] ?? []));
-        $q = array_map(static fn ($r) => array_map(static fn ($x) => (string) ($x ?? ''), array_values((array) $r)), (array) $v['q']);
-        $dirty = array_values(array_map('strval', (array) $v['dirty']));
 
-        return response()->json($this->bihin->touroku($opecd, $yn, $yr, $ye, $q, $dirty, (bool) $v['all'], (bool) $v['keisan'],
-            (string) ($v['uketuk'] ?? ''), (string) ($v['saisyu'] ?? ''), (string) ($v['genmcd'] ?? ''), (int) $v['genmri'], $answers));
+        return response()->json($this->bihin->touroku($opecd, $yn, $yr, $ye, self::bihinInput($v), $answers));
+    }
+
+    /**
+     * 設備備品・備品移動の画面の値の検査（$p は前に付ける名前。備品移動は「idou.」）
+     *
+     * @return array<string, list<string>>
+     */
+    private static function bihinRules(string $p): array
+    {
+        return [
+            "{$p}q" => ['present', 'array'],
+            "{$p}q.*" => ['array', 'size:5'],
+            "{$p}q.*.*" => ['nullable', 'string', 'max:10'],
+            "{$p}dirty" => ['present', 'array'],
+            "{$p}dirty.*" => ['string', 'max:60'],
+            "{$p}all" => ['required', 'boolean'],
+            "{$p}keisan" => ['required', 'boolean'],
+            "{$p}uketuk" => ['nullable', 'string', 'max:5'],
+            "{$p}saisyu" => ['nullable', 'string', 'max:5'],
+            "{$p}genmcd" => ['nullable', 'string', 'max:2'],
+            "{$p}genmri" => ['required', 'integer', 'min:0', 'max:100'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $v 検査した値
+     * @return array<string, mixed> BihinService::build の $in
+     */
+    private static function bihinInput(array $v): array
+    {
+        return [
+            'q' => array_map(static fn ($r) => array_map(static fn ($x) => (string) ($x ?? ''), array_values((array) $r)), (array) ($v['q'] ?? [])),
+            'dirty' => array_values(array_map('strval', (array) ($v['dirty'] ?? []))),
+            'all' => (bool) ($v['all'] ?? false), 'keisan' => (bool) ($v['keisan'] ?? false),
+            'uketuk' => (string) ($v['uketuk'] ?? ''), 'saisyu' => (string) ($v['saisyu'] ?? ''),
+            'genmcd' => (string) ($v['genmcd'] ?? ''), 'genmri' => (int) ($v['genmri'] ?? 0),
+        ];
     }
 }

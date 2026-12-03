@@ -229,10 +229,13 @@ class ZatuService
      * 設備備品（FormSubBihin）の KAKIN_CHK_SEC は、リハーサル・本番の 3 つ目の時間も見る（$third）。ほかは同じ
      * 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）設備備品」で設備備品からも使えるようにした
      *
+     * 備品移動（FormSubBihinIdou）は、リハ 3 つ目の夜間をまたぐ判定の開始がリハ 2 つ目の開始になっている（現行の写し違いのまま。$idou）
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）備品移動」
+     *
      * @param array<string, mixed> $S 予約詳細
      * @return array{0: list<bool>, 1: list<bool>}
      */
-    public function flags(array $S, bool $third = false): array
+    public function flags(array $S, bool $third = false, bool $idou = false): array
     {
         $heya = $this->koshinRepo->heya((string) $S['sisecd'], (string) $S['heyacd']);
         $uj = $this->ryokin->unyojyoken();
@@ -265,12 +268,14 @@ class ZatuService
                     $k[4] = true;
                 }
             }
-            foreach ($times as [$s, $e]) {
+            foreach ($times as $no => [$s, $e]) {
                 if ($s === 0) {
                     continue;
                 }
                 foreach ([1 => [$ASTA, $AEND], 2 => [$PSTA, $PEND], 3 => [$NSTA, $NEND]] as $slot => [$a, $b]) {
-                    if (($s >= $a && $s < $b) || ($e > $a && $e <= $b) || ($s < $a && $e > $b)) {
+                    // 備品移動のリハ 3 つ目（$times の 2 番）の夜間をまたぐ判定は、開始にリハ 2 つ目の開始を使う（現行どおり）
+                    $s2 = ($idou && $third && $no === 2 && $slot === 3) ? $i('r_sta2') : $s;
+                    if (($s >= $a && $s < $b) || ($e > $a && $e <= $b) || ($s2 < $a && $e > $b)) {
                         $k[$slot] = true;
                     }
                 }

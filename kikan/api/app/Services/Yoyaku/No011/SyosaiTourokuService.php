@@ -79,6 +79,9 @@ class SyosaiTourokuService
 
     private SiyouryoCalc $calc;
 
+    /** 備品移動の画面の値（mode：open／touroku と BihinService::build の値）。2026-12-03 区切り5 備品移動 */
+    private ?array $idou = null;
+
     private int $yn = 0;
     private int $yr = 0;
     private int $eda = 0;
@@ -88,6 +91,7 @@ class SyosaiTourokuService
         private readonly No011ShisetuYoyakuSyosaiRepository $repo11,
         private readonly RyokinMasterRepository $master,
         private readonly YoyakuSyosaiKoshinService $koshin,
+        private readonly BihinService $bihin,
     ) {
         $this->calc = new SiyouryoCalc();
     }
@@ -127,10 +131,11 @@ class SyosaiTourokuService
      * @param array<string, bool> $answers
      * @return array{message:string, warnings:list<array{title:string,message:string}>}
      */
-    public function touroku(int $opecd, int $yn, int $yr, int $eda, bool $kakutei, bool $disp, string $token, SyosaiForm $f, array $answers, bool $sub = false, bool $bflg = false): array
+    public function touroku(int $opecd, int $yn, int $yr, int $eda, bool $kakutei, bool $disp, string $token, SyosaiForm $f, array $answers, bool $sub = false, bool $bflg = false, ?array $idou = null): array
     {
-        return $this->repo->tx(function () use ($opecd, $yn, $yr, $eda, $kakutei, $disp, $token, $f, $answers, $sub, $bflg) {
+        return $this->repo->tx(function () use ($opecd, $yn, $yr, $eda, $kakutei, $disp, $token, $f, $answers, $sub, $bflg, $idou) {
             $this->load($yn, $yr, $eda, $f, $answers);
+            $this->idou = $idou;
             // 現行は「登録」を押せない状態（ほかの人が編集中・2019/09/30 以前の確認書）。画面を通さずに送られたときのため
             if ($disp) {
                 $this->stop('編集中のため閲覧のみ可能です');
@@ -987,17 +992,21 @@ class SyosaiTourokuService
 
         $bihin = count($this->repo11->bihinList($this->yn, $this->yr, $this->eda));
         $ne = static fn (string $c): bool => (string) $m[$c] !== (string) $d[$c];
+        // 備品移動（現行 FormSubBihinIdou）で予約詳細と備品をいっしょに登録したら、予約詳細の登録はしない（現行 blnTourokuSumi）
+        $sumi = false;
         if ($ne('sisecd') || $ne('heyacd') || $ne('siyoub') || $ne('siyouh1') || $ne('siyouh2')) {
             $this->askOrStop('henko', "施設、部屋、使用時間帯が変更されています。\n登録すると諸室予約がクリアされます。");
             if ($bihin > 0 || $bflg) {
-                $this->stop(self::BIHIN_IDOU);
+                $sumi = $this->bihinIdou($opecd, $m, $d, true);
             }
         } elseif (($ne('statim') || $ne('endtim')) && $bihin > 0) {
             $this->askOrStop('bihinSai', "使用時間が変更されています。\n備品の再登録をします。");
-            $this->stop(self::BIHIN_IDOU);
+            $sumi = $this->bihinIdou($opecd, $m, $d, false);
         }
 
-        $this->koshinMain($opecd, $d, '登録できませんでした。');
+        if (! $sumi) {
+            $this->koshinMain($opecd, $d, '登録できませんでした。');
+        }
 
         // 使用日を変えたら、他部屋規制（規制元としての印）を新しい使用日へ付け替える
         if ((int) $m['siyoub'] !== $f->ymd()) {
@@ -1005,8 +1014,50 @@ class SyosaiTourokuService
         }
     }
 
-    /** 備品があるときに、現行で「備品移動」の子画面を出していた所（Web版はまだ無い） */
-    private const BIHIN_IDOU = "備品が登録されているため、備品の移動（現行の「備品移動」の画面）が必要です。\nWeb版では備品移動の画面がまだ無いため、登録できません。備品を消してから登録するか、現行の画面で登録してください。";
+    /**
+     * 備品移動（現行 FormSubBihinIdou を出して、OK なら UpdateYoyakuSyosaiMainWithBihin）
+     *
+     * ・画面の値（$this->idou）が無ければ、備品移動の画面を出してもらう（SyosaiStopException の idou）
+     * ・mode が open なら、新しい予約詳細で一覧を作って返す（BihinIdouOpenException。書き込みはしない）
+     * ・mode が touroku なら、備品の行を作って（確認・エラーは備品移動の画面に出す）、予約詳細の登録と備品の登録をいっしょにする
+     *   消した行の数を予約状況から引くのは、施設・部屋・使用日・時間帯を変えないとき（時間だけ変えたとき）だけ。
+     *   現行は時間帯を変えたときだけ引かず、施設・部屋・使用日を変えたときは引いていたが、そのときは予約詳細の登録で備品をもう消して予約状況からも引いてあるため、
+     *   新しい使用日の予約状況から二重に引くことになる（確認事項 43）
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）備品移動」
+     *
+     * @param array<string, mixed> $m 今の予約詳細
+     * @param array<string, mixed> $d 登録する予約詳細
+     * @return bool 登録した
+     */
+    private function bihinIdou(int $opecd, array $m, array $d, bool $keyChanged): bool
+    {
+        $mode = (string) ($this->idou['mode'] ?? '');
+        if ($mode === 'open') {
+            throw new BihinIdouOpenException($this->bihin->listData($d, $this->yn, $this->yr, $this->eda, $opecd, true), $this->warnings);
+        }
+        if ($mode !== 'touroku') {
+            throw new SyosaiStopException([], null, $this->f->toArray(), $this->warnings, true);
+        }
+        try {
+            $b = $this->bihin->build($d, $this->yn, $this->yr, $this->eda, $this->idou, $this->answers, true);
+        } catch (KikanMessageException $e) {
+            throw new SyosaiStopException([['title' => $e->title, 'message' => $e->getMessage()]], null, $this->f->toArray(), $this->warnings);
+        }
+        if (isset($b['confirm'])) {
+            throw new SyosaiStopException([], $b['confirm'], $this->f->toArray(), $this->warnings);
+        }
+        try {
+            $this->koshin->main($opecd, $d);
+            $this->koshin->bihinUpdate($opecd, $this->yn, $this->yr, $this->eda, $b['list'] ?? [], $keyChanged ? [] : ($b['del'] ?? []), 1);
+        } catch (KikanMessageException $e) {
+            $this->warnings = [...$this->warnings, ...$this->koshin->warnings];
+            throw new SyosaiStopException([['title' => $e->title, 'message' => $e->getMessage()], ['title' => '備品予約', 'message' => '登録できませんでした。']],
+                null, $this->f->toArray(), $this->warnings);
+        }
+        $this->warnings = [...$this->warnings, ...$this->koshin->warnings];
+
+        return true;
+    }
 
     /**
      * 使用日を変えたときの他部屋規制の付け替え（現行 TourokuShori の jyokyo_read・o_jyokyo_read と jyokyo_torikesi）
