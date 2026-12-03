@@ -40,8 +40,8 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnSonotaKakutei: { no: 24, title: 'その他使用料', kind: 'ready', href: '#/kingaku/no024' }, // 2026-12-03 お金：No.24
   btnSeikyuKensaku: { no: 25, title: '請求データ検索', kind: 'ready', href: '#/seikyu/no025' }, // 2026-12-04 お金：No.25
   btnSeikyuTaishoKensaku: { no: 26, title: '請求対象検索', kind: 'ready', href: '#/seikyu/no026' }, // 2026-12-04 お金：No.26
-  btnNyukinIchiran: { no: 27, title: '入金一覧表', kind: 'notyet' },
-  btnMiNyukinIchiran: { no: 28, title: '未入金一覧表', kind: 'notyet' },
+  btnNyukinIchiran: { no: 27, title: '入金一覧表', kind: 'ready', href: '#/kingaku/no027' }, // 2026-12-04 お金：No.27
+  btnMiNyukinIchiran: { no: 28, title: '未入金一覧表', kind: 'ready', href: '#/kingaku/no028' }, // 2026-12-04 お金：No.28
   // ── 予約タブ ＜入金・収入確定処理＞
   btnNyukinKakutei: { no: 29, title: '入金確定', kind: 'ready', href: '#/kingaku/no029' }, // 2026-12-04 お金：No.29
   btnShunyuKakutei: { no: 30, title: '収入確定', kind: 'ready', href: '#/kingaku/no030' }, // 2026-12-04 お金：No.30

@@ -268,6 +268,16 @@ Route::prefix('kingaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no030/torikesi', [$sk, 'torikesi']);
     Route::post('/no030/nikkei', [$sk, 'nikkei']);
     Route::post('/no030/csv', [$sk, 'csv']);
+    // No.27 入金一覧表（2026-12-04 古屋さん依頼「お金：No.27 入金一覧表」）
+    $ni = \App\Http\Controllers\Kingaku\No027NyukinIchiranController::class;
+    Route::get('/no027/init', [$ni, 'init']);
+    Route::get('/no027/list', [$ni, 'list']);
+    Route::post('/no027/output', [$ni, 'output']);
+    // No.28 未入金一覧表（2026-12-04 古屋さん依頼「お金：No.28 未入金一覧表」）
+    $mn = \App\Http\Controllers\Kingaku\No028MiNyukinIchiranController::class;
+    Route::get('/no028/init', [$mn, 'init']);
+    Route::get('/no028/list', [$mn, 'list']);
+    Route::post('/no028/output', [$mn, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）

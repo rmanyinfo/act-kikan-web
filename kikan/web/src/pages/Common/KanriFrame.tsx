@@ -1,0 +1,117 @@
+// 管理帳票の画面の枠（現行 Act.BaseForm.Kanri の FormKanri の画面全体）
+//
+//   上：タイトル（lblTitle）と「行：件数」
+//   次の段：画面ごとの条件（PanelOther。呼ぶ側の other）／帳票テンプレートの選択（cmbExcel）・印刷・Excel書出・PDF書出・CSV書出・終了
+//   下：一覧（KanriList。交互の行は Linen）
+//   ・テンプレートを選び直すと、現行はそのテンプレートの SQL で読み直す（呼ぶ側の onTemplate）
+//   ・前に選んだテンプレートを覚える（現行は ini。Web版はブラウザに保存）
+//   ・汎用ボタン（全表示・絞込・並替）と簡易絞込は、現行で見えている画面だけ出す（hanyo）
+// 2026-12-04 古屋さん依頼「お金：No.27・28・45～52 一覧」
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Button } from 'react-bootstrap'
+import KanriList, { type KanriColumn, type KanriRow } from './KanriList'
+
+export type KanriOut = 'print' | 'excel' | 'pdf' | 'csv'
+
+interface Props {
+  title: string
+  /** 現行のプログラムID（ini の名前）。列幅・テンプレートの記憶に使う */
+  programId: string
+  templates: string[]
+  template: string
+  onTemplate: (name: string) => void
+  columns: KanriColumn[]
+  /** 行（withIndex で __i を付けたもの） */
+  rows: KanriRow[]
+  /** 画面ごとの条件（現行 PanelOther） */
+  other?: ReactNode
+  /** 汎用ボタンと簡易絞込を出すか（既定：出さない） */
+  hanyo?: boolean
+  /** 出力ボタン。rows は画面に出ている順の行 */
+  onOutput: (mode: KanriOut, rows: KanriRow[]) => void
+  onClose: () => void
+  onMessage: (title: string, message: string) => void
+  loginName?: string
+}
+
+export default function KanriFrame(p: Props) {
+  const view = useRef<KanriRow[]>([])
+  const [count, setCount] = useState(0)
+  const key = `kanri:${p.programId}:template`
+
+  // 現行：前回のテンプレートがあればそれ、無ければ一つ目
+  useEffect(() => {
+    if (p.templates.length === 0) return
+    const last = localStorage.getItem(key)
+    const pick = last && p.templates.includes(last) ? last : p.templates[0]
+    if (pick !== p.template) p.onTemplate(pick)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.templates])
+
+  const btn = (label: string, on: () => void) => (
+    <Button size="sm" variant="light" className="border" style={{ width: 75, height: 22, padding: 0 }} onClick={on}>
+      {label}
+    </Button>
+  )
+
+  return (
+    <div className="d-flex flex-column" style={{ height: '100vh' }}>
+      <div className="d-flex align-items-center" style={{ height: 35, background: '#b4b4b4', padding: '0 12px' }}>
+        <span style={{ fontSize: 16, fontWeight: 'bold' }}>{p.title}</span>
+        <span className="flex-grow-1" />
+        <span style={{ fontSize: 12 }}>行：{count}</span>
+      </div>
+      <div className="d-flex align-items-center gap-2" style={{ minHeight: 31, padding: '2px 6px', flexWrap: 'wrap' }}>
+        <div className="d-flex align-items-center gap-2 flex-grow-1" style={{ fontSize: 12 }}>
+          {p.other}
+        </div>
+        <select
+          className="win-input"
+          style={{ width: 156, height: 22 }}
+          value={p.template}
+          aria-label="帳票テンプレート"
+          onChange={(e) => {
+            localStorage.setItem(key, e.target.value)
+            p.onTemplate(e.target.value)
+          }}
+        >
+          {p.templates.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+        {btn('印刷', () => p.onOutput('print', view.current))}
+        {btn('Excel書出', () => p.onOutput('excel', view.current))}
+        {btn('PDF書出', () => p.onOutput('pdf', view.current))}
+        {btn('CSV書出', () => p.onOutput('csv', view.current))}
+        {btn('終了', p.onClose)}
+      </div>
+      <div className="flex-grow-1" style={{ minHeight: 0, padding: '0 4px' }}>
+        <KanriList
+          columns={p.columns}
+          rows={p.rows}
+          rowKey={(r) => String(r.__i)}
+          storageKey={p.programId}
+          startEmpty={false}
+          hideToolbar={!p.hanyo}
+          alternate
+          height={Math.max(200, window.innerHeight - 130)}
+          onViewChange={(v) => {
+            view.current = v
+            setCount(v.length)
+          }}
+          onMessage={p.onMessage}
+        />
+      </div>
+      <div className="win-status border">
+        <span className="win-status-item">{p.title}</span>
+        <span className="win-status-spring" />
+        <span className="win-status-item">オペレーター名：{p.loginName ?? ''}</span>
+      </div>
+    </div>
+  )
+}
+
+/** 行に通し番号（__i）を付ける（同じキーの行があっても一覧で区別できるように） */
+export const withIndex = (rows: KanriRow[]): KanriRow[] => rows.map((r, i) => ({ ...r, __i: i }))

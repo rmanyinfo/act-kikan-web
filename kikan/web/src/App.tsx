@@ -35,6 +35,8 @@ import No009SSInput from './pages/Yoyaku/No009SSInput'
 import No024Sonota from './pages/Kingaku/No024Sonota'
 import No029NyukinKakutei from './pages/Kingaku/No029NyukinKakutei'
 import No030ShunyuKakutei from './pages/Kingaku/No030ShunyuKakutei'
+import No027NyukinIchiran from './pages/Kingaku/No027NyukinIchiran'
+import No028MiNyukinIchiran from './pages/Kingaku/No028MiNyukinIchiran'
 import No025SeikyuKensaku from './pages/Seikyu/No025SeikyuKensaku'
 import No026SeikyuTaisho from './pages/Seikyu/No026SeikyuTaisho'
 
@@ -228,6 +230,12 @@ export default function App() {
       ) : path === '#/kingaku/no030' ? (
         // No.30 収入確定（2026-12-04 古屋さん依頼「お金：No.30 収入確定」）
         <No030ShunyuKakutei onClose={() => setHash('')} />
+      ) : path === '#/kingaku/no027' ? (
+        // No.27 入金一覧表（2026-12-04 古屋さん依頼「お金：No.27 入金一覧表」）
+        <No027NyukinIchiran user={user} onClose={() => setHash('')} />
+      ) : path === '#/kingaku/no028' ? (
+        // No.28 未入金一覧表（2026-12-04 古屋さん依頼「お金：No.28 未入金一覧表」）
+        <No028MiNyukinIchiran user={user} onClose={() => setHash('')} />
       ) : (
         <MenuForm user={user} onLogout={() => setUser(null)} onNavigate={setHash} />
       )}
