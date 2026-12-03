@@ -427,6 +427,17 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no039/dankai', [$ssk, 'dankai']);
     Route::post('/no039/output', [$ssk, 'output']);
     Route::post('/no039/csv', [$ssk, 'csv']);
+    // No.40 サポートサービス収入確定・支払（2026-12-04 古屋さん依頼「サポート：No.40 サポートサービス収入確定・支払」）
+    $ssy = \App\Http\Controllers\Ichiran\No040SsSyunyuController::class;
+    Route::get('/no040/init', [$ssy, 'init']);
+    Route::get('/no040/status', [$ssy, 'status']);
+    Route::get('/no040/list', [$ssy, 'list']);
+    Route::post('/no040/check', [$ssy, 'check']);
+    Route::post('/no040/kakutei', [$ssy, 'kakutei']);
+    Route::post('/no040/torikesi', [$ssy, 'torikesi']);
+    Route::post('/no040/nikkei', [$ssy, 'nikkei']);
+    Route::post('/no040/siharai', [$ssy, 'siharai']);
+    Route::post('/no040/siharaiTorikesi', [$ssy, 'siharaiTorikesi']);
 });
 
 // MS マスタメンテ（ログインが必要）
