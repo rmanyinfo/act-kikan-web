@@ -384,6 +384,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no061/init', [$my, 'init']);
     Route::get('/no061/list', [$my, 'list']);
     Route::post('/no061/output', [$my, 'output']);
+    // No.59 レイアウト指示書（2026-12-04 古屋さん依頼「集計：No.59 レイアウト指示書」）
+    $ls = \App\Http\Controllers\Ichiran\No059LayoutShijiController::class;
+    Route::get('/no059/init', [$ls, 'init']);
+    Route::get('/no059/list', [$ls, 'list']);
+    Route::post('/no059/output', [$ls, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）

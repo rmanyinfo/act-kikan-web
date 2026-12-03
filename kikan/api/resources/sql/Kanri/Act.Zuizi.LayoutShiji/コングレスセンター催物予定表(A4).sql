@@ -1,0 +1,27 @@
+-- 現行テンプレート「コングレスセンター催物予定表(A4)」の設定シートの CommandText（起動時・テンプレートを選び直したときの列。WHERE 0 = 1 で読む）。2026-12-04 古屋さん依頼「集計：No.59 レイアウト指示書」
+SELECT distinct
+'' as 部屋,
+'' AS 予約番号A,
+'' AS 主催者名A, 
+'' AS 開始A,
+'' AS 終了A,
+'' AS 予約番号P,
+'' AS 主催者名P, 
+'' AS 開始P,
+'' AS 終了P,
+''  AS 予約番号N,
+'' AS 主催者名N, 
+'' AS 開始N,
+'' AS 終了N,
+'' as 使用日, 
+'' as ソート, 
+'' as 段階A,
+'' as 催物A,
+'' as 打合A,
+'' as 段階P,
+'' as 催物P,
+'' as 打合P,
+'' as 段階N,
+'' as 催物N,
+'' as 打合N 
+FROM  f_yoyakukyotu
