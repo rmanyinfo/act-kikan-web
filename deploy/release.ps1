@@ -87,7 +87,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
 Write-Host ''
 Write-Host "できました：$zip（$mb MB）" -ForegroundColor Green
-Write-Host "この zip をサーバー（NASB）の C:\act-kikan\incoming に写して、サーバーで サーバー更新.bat を実行してください。"
+Write-Host "この zip をサーバー（NASB）の C:\Apache24\htdocs_kikan\incoming に写して、サーバーで一番上の サーバー更新.bat を実行してください。"  # 2026-12-03 置き場所を移したので直した
 # 一時フォルダを片付ける。先にジャンクションだけを外す（手元の node_modules を消さないため）
 if (-not (Test-Path $nm) -and (Test-Path (Join-Path $repoWeb 'node_modules\vite\package.json'))) {
     Remove-Item $tmpRoot -Recurse -Force
