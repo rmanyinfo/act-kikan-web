@@ -70,6 +70,17 @@ class YoyakuSyosaiKoshinRepository extends BaseRepository
         return $this->selectOne($this->sql(self::D . 'heya_Read'), ['sisecd' => $sisecd, 'heyacd' => $heyacd]);
     }
 
+    /**
+     * 規制マスタ（m_Kisei）のその施設・部屋・時間帯の行（現行 m_KiseiDAO.ReadKiseiList）
+     * 2026-12-03 古屋さん依頼「No.8 施設予約 区切り4（登録・新規作成）」：CehckAndUpdateYoyakuJyokyoTrn で使う
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function kiseiList(string $sisecd, string $heyacd, string $siyouh): array
+    {
+        return $this->select($this->sql(self::D . 'kisei_ReadList'), ['msisecd' => $sisecd, 'mheyacd' => $heyacd, 'msiyouh' => $siyouh]);
+    }
+
     /** @return array<string, mixed>|null 分割部屋 */
     public function bunkatuheya(string $sisecd, string $heyacd): ?array
     {

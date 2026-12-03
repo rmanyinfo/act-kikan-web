@@ -6,7 +6,11 @@ namespace App\Http\Controllers\Yoyaku;
 
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Seikyu\No023SeikyuJohoController;
 use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
+use App\Services\Yoyaku\No008\ShisetuTourokuService;
+use App\Services\Yoyaku\No011\SyosaiForm;
+use App\Services\Yoyaku\No011\SyosaiStopException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,14 +22,21 @@ use Illuminate\Http\Request;
  *   GET /api/yoyaku/no008/yoyaku?yoyano=    予約の読込（ReadYoyaku・btnYoyRead_Click のネット/工事・Can_chk・CheckCancelMati・SShac_chk・chkAzuzan）
  *   GET /api/yoyaku/no008/kokyaku?kokcd=    顧客の読込（ReadKokyaku・chkAzuzan）
  *   GET /api/yoyaku/no008/biko?yoyano=&outai=&desc=   応対履歴（biko1Set）
+ * 区切り4（登録）：
+ *   POST /api/yoyaku/no008/touroku          登録・点検登録・弾込登録（btnTouroku_Click・btnTenkenTouroku_Click・btnHikikomi_Click）
+ *     確認・止めるときは No.11 と同じ形（ok:false・messages・confirm・form・warnings）で返し、画面は答え（answers）を付けて送り直す。
+ *     予約の読込で返す token（予約共通の値の印）で、ほかの人が変えていないかを確かめる（現行 UpdateMaeCheck）。
+ *     2026-12-03 古屋さん依頼「No.8 施設予約 区切り4（登録・新規作成）」
  * 「編集中」の印は No.23 と同じ（/api/seikyu/no023/lock）。
  * ボタンの押せる・押せないは、現行 ReadYoyaku の順のとおりに組み立てて返す（btn）。
  * 2026-12-03 古屋さん依頼「施設予約（No.8）区切り1（表示）」
  */
 class No008ShisetuYoyakuController extends Controller
 {
-    public function __construct(private readonly No008ShisetuYoyakuRepository $repo)
-    {
+    public function __construct(
+        private readonly No008ShisetuYoyakuRepository $repo,
+        private readonly ShisetuTourokuService $touroku,
+    ) {
     }
 
     public function combos(): JsonResponse
@@ -159,6 +170,7 @@ class No008ShisetuYoyakuController extends Controller
 
         return response()->json([
             'yoyano' => $yoyano,
+            'token' => ShisetuTourokuService::token($k),
             'k' => [
                 'dankai' => $dankai, 'dankaiNm' => $label, 'jyoutai' => $this->repo->codeName('SEISYU', $s('seiinf')),
                 'startDate' => $ymd($sta !== 0 ? $sta : $i('staymd')), 'endDate' => $ymd($end !== 0 ? $end : $i('endymd')),
@@ -432,5 +444,35 @@ class No008ShisetuYoyakuController extends Controller
         $b['btnHTMout'] = (int) $k['sinseb'] !== 0;
 
         return $b;
+    }
+
+    /** 登録・点検登録・弾込登録（現行 btnTouroku_Click・btnTenkenTouroku_Click・btnHikikomi_Click） */
+    public function touroku(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['required', 'string', 'max:10'],
+            'mode' => ['required', 'string', 'in:登録,点検,弾込'],
+            'token' => ['nullable', 'string', 'max:100'],
+            'tx' => ['required', 'array'],
+            'sel' => ['required', 'array'],
+            'chk' => ['required', 'array'],
+            'answers' => ['nullable', 'array'],
+        ]);
+        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException('施設予約', '予約番号を正しく入力してください。', 422);
+        }
+        $yn = (int) substr($no, 0, 2);
+        $yr = (int) substr($no, 2, 5);
+        $opecd = No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
+        $form = SyosaiForm::fromRequest($v);
+        $answers = array_map(static fn ($a) => (bool) $a, is_array($v['answers'] ?? null) ? $v['answers'] : []);
+        try {
+            $r = $this->touroku->touroku($opecd, $yn, $yr, $v['mode'], (string) ($v['token'] ?? ''), $form, $answers);
+        } catch (SyosaiStopException $e) {
+            return response()->json(['ok' => false, 'messages' => $e->messages, 'confirm' => $e->confirm, 'form' => $e->form, 'warnings' => $e->warnings]);
+        }
+
+        return response()->json(['ok' => true] + $r);
     }
 }
