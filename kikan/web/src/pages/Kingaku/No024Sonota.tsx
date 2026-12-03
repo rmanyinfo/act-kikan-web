@@ -206,6 +206,8 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
   }
 
   useEffect(() => {
+    // 2026-12-04 古屋さん依頼「通し確認」：タブの名前が前の画面のまま残っていたので、現行のフォームの Text にする
+    document.title = 'その他使用料確定'
     apiGet<{ nyukoz: { cd: string; nihong: string }[] }>(`${API}/init?date=${isoToYmd(todayIso())}`)
       .then((x) => setNyukoz(x.nyukoz))
       .catch(fail)
