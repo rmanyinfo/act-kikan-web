@@ -81,7 +81,7 @@ interface Confirm {
   proceedOnCancel: boolean
 }
 /** 送る種類（登録・取消・子画面を開く前の登録） */
-type Kind = 'touroku' | 'torikesi' | 'syoshitu' | 'zatu' | 'bihin'
+type Kind = 'touroku' | 'torikesi' | 'syoshitu' | 'zatu' | 'bihin' | 'calc'
 type PostResult =
   | { ok: true; message: string; warnings: Message[]; form: Form }
   | { ok: false; messages: Message[]; confirm: Confirm | null; form: Form | null; warnings: Message[]; idou?: boolean; idouData?: BihinData }
@@ -181,7 +181,13 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   }
 
   /** 登録できたあと（子画面のボタンなら子画面を開く） */
-  const done = (kind: Kind, r: { message: string; warnings: Message[] }, afterIdou: boolean) => {
+  const done = (kind: Kind, r: { message: string; warnings: Message[]; form?: Form }, afterIdou: boolean) => {
+    if (kind === 'calc') {
+      // 使用料計算：計算した値を画面に出すだけ（書かない）
+      applyForm(r.form ?? null)
+      if (r.warnings.length > 0) setMessages(r.warnings)
+      return
+    }
     if (isSubKind(kind)) {
       // 備品移動のあとは設備備品の画面は出さない（現行 btnBihinEdit_Click：B_FLG の登録で備品移動を出したら終わり）
       if (kind === 'bihin' && afterIdou) return read(r.warnings)
@@ -340,6 +346,8 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   }
   const onButton = (n: string) => {
     if (n === 'btnClose') return onClose()
+    // 使用料計算（現行 btnCalc_Click → CheckAndEdit）2026-12-03 区切り5
+    if (n === 'btnCalc' && d) return post('calc', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     if (n === 'btnSyosituEdit' && d) return post('syoshitu', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     if (n === 'btnBihinEdit' && d) return post('bihin', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     if (n === 'btnZatuEdit' && d) {

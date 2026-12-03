@@ -169,6 +169,21 @@ class SyosaiTourokuService
         });
     }
 
+    /**
+     * 使用料計算（現行 btnCalc_Click → CheckAndEdit）：入力のチェックと料金の計算だけをして、画面の値を返す（書かない）
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）使用料計算」
+     *
+     * @param array<string, bool> $answers
+     * @return array{message:string, warnings:list<array{title:string,message:string}>, form:array<string,mixed>}
+     */
+    public function calc(int $yn, int $yr, int $eda, SyosaiForm $f, array $answers): array
+    {
+        $this->load($yn, $yr, $eda, $f, $answers);
+        $this->checkAndEdit();
+
+        return $this->done('');
+    }
+
     /** 編集できる状態か（現行 ReadShoriMain の EditOn・EditOff） */
     private function editable(bool $kakutei, bool $disp): bool
     {

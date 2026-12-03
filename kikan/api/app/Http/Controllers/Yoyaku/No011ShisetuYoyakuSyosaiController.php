@@ -481,7 +481,13 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         return $this->post($request, false);
     }
 
-    private function post(Request $request, bool $touroku): JsonResponse
+    /** 使用料計算（現行 btnCalc_Click → CheckAndEdit。書かない）2026-12-03 区切り5 */
+    public function calcPost(Request $request): JsonResponse
+    {
+        return $this->post($request, true, true);
+    }
+
+    private function post(Request $request, bool $touroku, bool $calc = false): JsonResponse
     {
         $v = $request->validate([
             'yoyano' => ['required', 'string', 'max:10'],
@@ -518,9 +524,11 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         }
 
         try {
-            $r = $touroku
+            $r = $calc
+                ? $this->touroku->calc($yn, $yr, $eda, $form, $answers)
+                : ($touroku
                 ? $this->touroku->touroku($opecd, $yn, $yr, $eda, $kakutei, $disp, (string) ($v['token'] ?? ''), $form, $answers, (bool) ($v['sub'] ?? false), (bool) ($v['bflg'] ?? false), $idou)
-                : $this->touroku->torikesi($opecd, $yn, $yr, $eda, $kakutei, $disp, $form, $answers);
+                : $this->touroku->torikesi($opecd, $yn, $yr, $eda, $kakutei, $disp, $form, $answers));
         } catch (SyosaiStopException $e) {
             return response()->json(['ok' => false, 'messages' => $e->messages, 'confirm' => $e->confirm, 'form' => $e->form, 'warnings' => $e->warnings, 'idou' => $e->idou]);
         } catch (BihinIdouOpenException $e) {
