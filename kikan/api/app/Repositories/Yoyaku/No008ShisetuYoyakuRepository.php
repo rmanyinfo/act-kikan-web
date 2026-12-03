@@ -135,6 +135,16 @@ class No008ShisetuYoyakuRepository extends BaseRepository
         return $this->select($this->sql(self::D . 'tanto_List'), ['kokcd' => $kokcd]);
     }
 
+    /** 応対備考の一覧（現行 FormBikoOT_UPD の bikoSet）2026-12-03 区切り5 */
+    public function outaiList(int $yoyano, int $bikokb, bool $desc): array
+    {
+        $d = $desc ? 1 : 0;
+
+        return $this->select($this->sql(self::D . 'outai_List'), [
+            'yoyano' => $yoyano, 'bikokb' => $bikokb, 'bikokb2' => $bikokb, 'desc' => $d, 'desc2' => $d, 'desc3' => $d, 'desc4' => $d,
+        ]);
+    }
+
     /** 特記事項の候補（現行 TokkiSelect）2026-12-03 区切り5 */
     public function tokkiList(): array
     {

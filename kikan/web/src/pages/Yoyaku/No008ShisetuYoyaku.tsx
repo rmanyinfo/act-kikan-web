@@ -35,6 +35,7 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import No008AzukinDialog from './No008AzukinDialog'
+import No008OutaiDialog from './No008OutaiDialog'
 import No008TokkiDialog from './No008TokkiDialog'
 import layout from '../../layouts/no008.json'
 import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
@@ -164,6 +165,8 @@ interface Kokyaku extends Record<string, unknown> {
 
 /** 顧客を読むと顧客の値になる欄（直した値は捨てる） */
 const REN_TX = ['cmbRenkj', 'txtRenkn', 'txtRensyo', 'txtTelNum', 'txtFaxNum', 'txtKeiNum', 'txtMail1', 'txtSeiJno']
+// 顧客備考・請求備考は「直した」に数えない（現行 btnTouroku_Color_CHG2：備考更新ボタンだけを赤紫にする）2026-12-03 区切り5
+const BIKO_TX = ['txtBiko2', 'txtbiko3']
 const KOK_TX = ['txtKokkj', 'txtKokkn', 'txtKokRya', 'txtZipNum', 'txtAddr1', 'txtAddr2', 'txtAddr3', 'txtAddr4', 'txtDaikj', 'txtDaikn', 'txtDaiyak', 'txtBiko2', ...REN_TX]
 /** 直したあと押せない帳票・料金情報のボタン（現行 disp1・disp2・btnRyokin） */
 const DIRTY_OFF = ['btnRyokin', 'btnPrtKeikaku', 'btnPrtKeikakuHT', 'btnPrtMoushikomi', 'btnPrtKakunin', 'btnPrtHenkou', 'btnHTMout']
@@ -202,7 +205,9 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   // 開いている子画面（2026-12-03 区切り5）
-  const [sub, setSub] = useState<'azukin' | 'tokki' | null>(null)
+  const [sub, setSub] = useState<'azukin' | 'tokki' | 'outai' | null>(null)
+  // 顧客備考・請求備考を直したか（現行 btnTouroku_Color_CHG2。備考更新で戻す）
+  const [bikoEdited, setBikoEdited] = useState(false)
   // 特記事項の子画面で設定した名前（現行 lblTokki。名前だけでは「直した」にしない）
   const [tokkiNm, setTokkiNm] = useState<string | null>(null)
   /** 開いている予約詳細（No.11）の枝番 */
@@ -270,6 +275,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       if (!keep) {
         setEd(EMPTY)
         setTokkiNm(null)
+        setBikoEdited(false)
         setKokDirty(false)
         setKokcd(String(r.k.kokcd))
         setKok(null)
@@ -316,6 +322,30 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     if (!dirty) return after()
     pending.current = { after }
     setConfirm({ id: '', title: TITLE, message: '予約データが変更されております。破棄してもよろしいですか。', yesNo: false, defaultCancel: true, proceedOnCancel: false })
+  }
+
+  /** 備考を直したまま閉じるときの確認（現行 btnClose_Click：備考更新ボタンが出ていて赤紫のとき）2026-12-03 区切り5 */
+  const bikoCheck = (after: () => void) => {
+    if (!(bikoDirty && b.btnBIKO)) return after()
+    pending.current = { after }
+    setConfirm({ id: '', title: TITLE, message: '備考データが変更されております。破棄してもよろしいですか。', yesNo: false, defaultCancel: true, proceedOnCancel: false })
+  }
+  /** 備考更新（現行 btnBIKO_Click：顧客備考・請求備考をすぐ書く）2026-12-03 区切り5 */
+  const bikoUpdate = () => {
+    if (!y) return
+    pending.current = {
+      after: () => {
+        setBusy(true)
+        apiSend<{ message: string }>('POST', `${API}/biko/update`, { yoyano: y.yoyano, kokcd, biko2: T.txtBiko2, biko3: T.txtbiko3 })
+          .then((r) => {
+            setBikoEdited(false)
+            setMessages([{ title: TITLE, message: r.message }])
+          })
+          .catch(fail)
+          .finally(() => setBusy(false))
+      },
+    }
+    setConfirm({ id: '', title: TITLE, message: '顧客備考及び請求備考を更新してもよろしいでしょうか？。', yesNo: false, defaultCancel: true, proceedOnCancel: false })
   }
 
   /** 作業用の詳細があるまま離れるときの確認（現行 btnClearAll_Click・btnClose_Click の ReadYoyakuSyosaiWorkList） */
@@ -417,6 +447,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     void deleteWork()
     setEd(EMPTY)
     setTokkiNm(null)
+    setBikoEdited(false)
     setKokDirty(false)
     if (locked.current) void apiSend('DELETE', '/seikyu/no023/lock', {}).catch(() => undefined)
     locked.current = false
@@ -530,7 +561,13 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const editable = !lockedByOther && !y?.kakutei
   // 直した（採番した・新規作成で詳細を足した も同じ。現行 btnSaiban_Click・btnNew_Click → 登録ボタンが赤紫）
   const dirty =
-    !!y?.isNew || !!y?.hasWork || kokDirty || kokcd !== String(k.kokcd ?? '') || Object.keys(ed.tx).length + Object.keys(ed.sel).length + Object.keys(ed.chk).length > 0
+    !!y?.isNew ||
+    !!y?.hasWork ||
+    kokDirty ||
+    kokcd !== String(k.kokcd ?? '') ||
+    Object.keys(ed.tx).filter((n) => !BIKO_TX.includes(n)).length + Object.keys(ed.sel).length + Object.keys(ed.chk).length > 0
+  // 備考を直した（現行 btnBIKO が赤紫。収入確定のときは色を変えない）
+  const bikoDirty = bikoEdited && !y?.kakutei
   // 段階に合う登録ボタン（現行 btnTouroku_Color_CHG）
   const dankaiNm = String(k.dankaiNm ?? '')
   const tourokuBtn = dankaiNm === '弾込' ? 'btnHikikomi' : dankaiNm === '点検' ? 'btnTenkenTouroku' : 'btnTouroku'
@@ -579,10 +616,14 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
 
   const field = (c: DCtl): FieldBind | undefined => {
     if (c.n in T) {
-      const ro = !!c.ro || !editable
+      // 顧客備考・請求備考は、備考更新ボタンがあるとき（収入確定・取消済）も直せる（現行はこの 2 つを止めていない）2026-12-03 区切り5
+      const ro = !!c.ro || (BIKO_TX.includes(c.n) ? lockedByOther || (!editable && !b.btnBIKO) : !editable)
       const bind: FieldBind = { value: tx(c.n), readOnly: ro, style: c.n === 'txtKKyokaDate' && kyp ? { color: 'red' } : undefined }
       if (ro) return bind
-      bind.onChange = (s) => setTx(c.n, s)
+      bind.onChange = (s) => {
+        setTx(c.n, s)
+        if (BIKO_TX.includes(c.n)) setBikoEdited(true)
+      }
       if (c.n === 'txtSaijiName') bind.onBlur = ryaku('txtSaijiName', 'txtSaijiRya')
       if (c.n === 'txtKokkj') bind.onBlur = ryaku('txtKokkj', 'txtKokRya')
       if (c.n === 'txtEventCnt' || c.n === 'txtWebNum') bind.align = 'right'
@@ -723,7 +764,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     if (n === 'btnCMSyokai' && y.cancelmati) return 'win-bc-info'
     if (n === 'btnCanCyu' && y.can !== 'なし') return 'win-fc-red win-bc-inactive'
     if (n === 'btnSShac' || n === 'btnSSinp') return `${y.supports.n > 0 ? 'win-bc-inactive ' : ''}${n === 'btnSShac' && y.supports.mihac > 0 ? 'win-fc-fuchsia' : 'win-fc-hot'}`
-    if (n === 'btnBIKO' && b.btnBIKO) return 'win-fc-hot'
+    if (n === 'btnBIKO' && b.btnBIKO) return bikoDirty ? 'win-fc-fuchsia' : 'win-fc-hot'
     return undefined
   }
   const onButton = (n: string) => {
@@ -732,7 +773,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
         // 現行 btnClose_Click：作業用の詳細の確認（OK ですぐ消す）→ 直した確認
         return workCheck(() => {
           if (y?.hasWork) void deleteWork()
-          discardCheck(onClose)
+          discardCheck(() => bikoCheck(onClose))
         })
       case 'btnClearAll':
         return workCheck(() => discardCheck(clearAll))
@@ -761,6 +802,11 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnRyokin':
         // 現行：請求入力（No.23）を予約番号で開く。Web版は同じ画面の中で移る
         return void (window.location.hash = `#/seikyu/no023?yoyano=${y?.yoyano ?? ''}`)
+      case 'btnOutai':
+        // 応対編集（現行 btnOutai_Click → FormBikoOT_UPD。閉じたら応対履歴を読み直す）2026-12-03 区切り5
+        return y ? setSub('outai') : undefined
+      case 'btnBIKO':
+        return bikoUpdate()
       case 'btnTokki':
         // 特記事項（現行 btnTokki_Click → TokkiSelect）2026-12-03 区切り5
         return setSub('tokki')
@@ -1018,6 +1064,17 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
         defaultCancel={confirm?.defaultCancel ?? true}
         onClose={onConfirm}
       />
+      {sub === 'outai' && y && (
+        <No008OutaiDialog
+          yoyano={y.yoyano}
+          outaiList={(combos?.outai ?? []).map((c) => ({ cd: c.cd, nm: c.nm }))}
+          outai={outai}
+          onClose={() => {
+            setSub(null)
+            void reloadBiko(outai, desc)
+          }}
+        />
+      )}
       {sub === 'tokki' && (
         <No008TokkiDialog
           value={ed.tx.wkTokkiCD ?? String(k.tokkijk ?? '')}

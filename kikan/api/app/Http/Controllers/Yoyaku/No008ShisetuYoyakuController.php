@@ -27,6 +27,8 @@ use Illuminate\Http\Request;
  * 区切り5（子画面）：
  *   GET /api/yoyaku/no008/azukin?kokcd=     預り金情報（FormAzukin）
  *   GET /api/yoyaku/no008/tokki             特記事項の候補（TokkiSelect）。選んだ値は登録で tx.wkTokkiCD として送る
+ *   POST /api/yoyaku/no008/biko/update      備考更新（btnBIKO_Click：顧客備考・請求備考をすぐ書く）
+ *   GET/POST/PUT/DELETE /api/yoyaku/no008/outai   応対備考の一覧・新規・更新・削除（FormBikoOT_UPD）
  * 区切り4（登録）：
  *   POST /api/yoyaku/no008/touroku          登録・点検登録・弾込登録（btnTouroku_Click・btnTenkenTouroku_Click・btnHikikomi_Click）
  *     確認・止めるときは No.11 と同じ形（ok:false・messages・confirm・form・warnings）で返し、画面は答え（answers）を付けて送り直す。
@@ -279,6 +281,101 @@ class No008ShisetuYoyakuController extends Controller
     }
 
     /** 応対履歴（現行 biko1Set） */
+    /**
+     * 備考更新（現行 btnBIKO_Click：顧客備考を顧客マスタに、請求備考を予約共通に、すぐ書く。登録ボタンとは別）
+     * 収入確定・取消済の予約で出るボタン。確認（「顧客備考及び請求備考を…」）は画面で聞く
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）備考更新」
+     */
+    public function bikoUpdate(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['required', 'string', 'max:10'],
+            'kokcd' => ['nullable', 'string', 'max:10'],
+            'biko2' => ['nullable', 'string', 'max:4000'],
+            'biko3' => ['nullable', 'string', 'max:4000'],
+        ]);
+        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException('施設予約', '予約番号を正しく入力してください。', 422);
+        }
+        try {
+            $this->trepo->kokyakuBiko((string) ($v['kokcd'] ?? ''), (string) ($v['biko2'] ?? ''));
+        } catch (\App\Exceptions\DbException) {
+            throw new KikanMessageException('施設予約', '顧客備考の更新に失敗しました。', 500);
+        }
+        try {
+            $this->trepo->kyotuSeikyuBiko((int) substr($no, 0, 2), (int) substr($no, 2, 5), (string) ($v['biko3'] ?? ''));
+        } catch (\App\Exceptions\DbException) {
+            throw new KikanMessageException('施設予約', '請求備考の更新に失敗しました。', 500);
+        }
+
+        return response()->json(['message' => '顧客備考、請求備考の更新が完了しました。']);
+    }
+
+    /**
+     * 応対備考（現行 FormBikoOT_UPD「応対備考 登録/更新」）
+     *   GET    一覧（区分 0 は全部、desc で降順）。担当名の見出し「(日付 名前)」用にログインした人の名前と今日も返す
+     *   POST   新規（区分・備考。登録日時・更新日時はいま、担当はログインした人）
+     *   PUT    更新（区分・登録日・登録時刻で選んだ行の備考を書き直す。担当は更新した人になる）
+     *   DELETE 削除（区分・登録日・登録時刻・担当で選んだ行）
+     * 確認（「…よろしいですか？」）は画面で聞く。2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）応対編集」
+     */
+    public function outai(Request $request): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'bikokb' => ['nullable', 'integer', 'min:0', 'max:99'], 'desc' => ['nullable', 'boolean']]);
+        $rows = array_map(static fn ($r) => [
+            'bikokb' => (int) $r['bikokb'], 'entymd' => (int) $r['entymd'], 'enthms' => (int) $r['enthms'], 'tantcd' => (int) $r['tantcd'],
+            'biko' => (string) ($r['biko'] ?? ''), 'updymd' => (string) ($r['updymd'] ?? ''),
+        ], $this->repo->outaiList($this->yoyanoInt($v['yoyano']), (int) ($v['bikokb'] ?? 0), (bool) ($v['desc'] ?? false)));
+
+        return response()->json(['rows' => $rows, 'loginName' => (string) $request->session()->get('login_name', ''), 'today' => now()->format('Y/m/d')]);
+    }
+
+    public function outaiStore(Request $request): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'bikokb' => ['required', 'integer', 'min:1', 'max:99'], 'biko' => ['nullable', 'string', 'max:10000']]);
+        $t = now();
+        $this->trepo->outaiInsert($this->yoyanoInt($v['yoyano']), (int) $v['bikokb'], (int) $t->format('Ymd'), (int) $t->format('His'), $this->loginId($request),
+            (string) ($v['biko'] ?? ''), (int) $t->format('YmdHis'));
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function outaiUpdate(Request $request): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'bikokb' => ['required', 'integer'], 'entymd' => ['required', 'integer'], 'enthms' => ['required', 'integer'],
+            'biko' => ['nullable', 'string', 'max:10000']]);
+        $this->trepo->outaiUpdate($this->yoyanoInt($v['yoyano']), (int) $v['bikokb'], (int) $v['entymd'], (int) $v['enthms'], $this->loginId($request),
+            (string) ($v['biko'] ?? ''), (int) now()->format('YmdHis'));
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function outaiDestroy(Request $request): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'bikokb' => ['required', 'integer'], 'entymd' => ['required', 'integer'], 'enthms' => ['required', 'integer'],
+            'tantcd' => ['required', 'integer']]);
+        $this->trepo->outaiDelete($this->yoyanoInt($v['yoyano']), (int) $v['bikokb'], (int) $v['entymd'], (int) $v['enthms'], (int) $v['tantcd']);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** 予約番号（7 桁の数字。f_yoyakubiko の yoyano は数） */
+    private function yoyanoInt(string $yoyano): int
+    {
+        $no = preg_replace('/\D/', '', $yoyano) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException('施設予約', '予約番号を正しく入力してください。', 422);
+        }
+
+        return (int) substr($no, 0, 7);
+    }
+
+    private function loginId(Request $request): int
+    {
+        return No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
+    }
+
     /**
      * 特記事項の候補（現行 TokkiSelect。コードは現行どおり 3 桁にして下 2 桁）
      * 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）特記事項」

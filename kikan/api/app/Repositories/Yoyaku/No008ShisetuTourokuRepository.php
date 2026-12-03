@@ -90,6 +90,31 @@ class No008ShisetuTourokuRepository extends BaseRepository
         $this->execute(DbException::UPDATE, $this->sql(self::D . 'kokyaku_BikoUpdate'), ['biko' => $biko, 'kokcd' => $kokcd]);
     }
 
+    /** 応対備考の新規・更新・削除（現行 FormBikoOT_UPD）。消した・直した行の数を返す 2026-12-03 区切り5 */
+    public function outaiInsert(int $yoyano, int $bikokb, int $entymd, int $enthms, int $tantcd, string $biko, int $updymd): int
+    {
+        return $this->execute(DbException::INSERT, $this->sql(self::D . 'outai_Insert'),
+            ['yoyano' => $yoyano, 'bikokb' => $bikokb, 'entymd' => $entymd, 'enthms' => $enthms, 'tantcd' => $tantcd, 'biko' => $biko, 'updymd' => $updymd]);
+    }
+
+    public function outaiUpdate(int $yoyano, int $bikokb, int $entymd, int $enthms, int $tantcd, string $biko, int $updymd): int
+    {
+        return $this->execute(DbException::UPDATE, $this->sql(self::D . 'outai_Update'),
+            ['yoyano' => $yoyano, 'bikokb' => $bikokb, 'entymd' => $entymd, 'enthms' => $enthms, 'tantcd' => $tantcd, 'biko' => $biko, 'updymd' => $updymd]);
+    }
+
+    public function outaiDelete(int $yoyano, int $bikokb, int $entymd, int $enthms, int $tantcd): int
+    {
+        return $this->execute(DbException::DELETE, $this->sql(self::D . 'outai_Delete'),
+            ['yoyano' => $yoyano, 'bikokb' => $bikokb, 'entymd' => $entymd, 'enthms' => $enthms, 'tantcd' => $tantcd]);
+    }
+
+    /** 請求備考だけを書く（現行 btnBIKO_Click）2026-12-03 区切り5 */
+    public function kyotuSeikyuBiko(int $ynendo, int $yrenbn, string $biko): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'kyotu_SeikyuBikoUpdate'), ['biko' => $biko, 'ynendo' => $ynendo, 'yrenbn' => $yrenbn]);
+    }
+
     public function idojyohounk(int $entymd, int $enttim, string $title, int $kakymd, string $seikyuno, int $sumi): void
     {
         $this->execute(DbException::INSERT, $this->sql(self::D . 'idojyohounk_Insert'),
