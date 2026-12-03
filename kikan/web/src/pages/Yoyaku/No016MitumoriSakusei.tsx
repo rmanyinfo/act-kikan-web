@@ -25,6 +25,7 @@ import No012YoyakuSyokai from './No012YoyakuSyokai'
 import no012Layout from '../../layouts/no012.json'
 import No018MitumoriSyokai from './No018MitumoriSyokai'
 import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
+import No009SSInput from './No009SSInput'
 import no018Layout from '../../layouts/no018.json'
 
 const TITLE = '見積作成'
@@ -230,6 +231,9 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
   const [detail, setDetail] = useState<number | null>(null)
   // 見積詳細から戻った（現行は No.17 を閉じると DialogResult が Cancel になり、登録/更新が赤紫になる）
   const [afterDetail, setAfterDetail] = useState(false)
+  // サポートサービス入力（No.9）を開いている・サポート料が変わって戻った（現行：登録/更新が赤紫、見積作成は押せない）2026-12-03 古屋さん依頼「予約の残り No.9 サポートサービス入力」
+  const [ss, setSs] = useState(false)
+  const [ssChanged, setSsChanged] = useState(false)
   const [ed, setEd] = useState<Form>(EMPTY)
   const [kokDirty, setKokDirty] = useState(false)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
@@ -276,6 +280,7 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
         setRenIdx(-1)
         setCopied(false)
         setAfterDetail(false)
+        setSsChanged(false)
       }
     } catch (e) {
       fail(e)
@@ -459,6 +464,7 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
     !!y?.hasWork ||
     copied ||
     afterDetail ||
+    ssChanged ||
     kokDirty ||
     kokcd !== String(k.kokcd ?? '') ||
     Object.keys(ed.tx).length + Object.keys(ed.sel).length + Object.keys(ed.chk).length > 0
@@ -589,6 +595,7 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
     if (n === 'btnKokyakuSyokai') return y ? !b.btnKokyakuSyokai : false
     if (!y) return true
     if (n === 'btnMitumoriTouroku') return busy || !(dirty || b.btnMitumoriTouroku)
+    if (n === 'btnPrtMitumori' && ssChanged) return true
     if (n in b) return !b[n] || busy
     return false
   }
@@ -637,6 +644,10 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
         setMituOpen(r.mituno)
         return setSub('mitumori')
       }
+      case 'btnSSinp':
+        // サポートサービス入力（現行 btnSSinp_Click：予約番号を渡して No.9 を開く。No.16 は直したあとでも開ける）
+        if (!y) return setMessages([{ title: '見積作成', message: '予約番号が未入力の場合はサポートサービスの入力はできません。' }])
+        return setSs(true)
       case 'btnHenkoRireki':
         // 予約変更履歴（現行：別のプログラムとして開く）。Web版は新しいタブで No.13
         return void window.open(`${window.location.pathname}#/yoyaku/no013?yoyano=${encodeURIComponent(y?.yoyano ?? '')}`, '_blank')
@@ -750,6 +761,21 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
     ['時間帯1', 30, 'center'], ['時間帯2', 30, 'center'], ['開始時刻', 45, 'right'], ['終了時刻', 45, 'right'], ['打合', 30, 'center'], ['諸室', 30, 'center'],
     ['備品', 30, 'center'], ['雑収', 30, 'center'], ['使用料', 100, 'right'], ['メモ', 30, 'center'], ['キャン中', 30, 'center'],
   ]
+
+  // サポートサービス入力（No.9）：現行は見積のみ登録の上に開く画面（ShowDialog）。閉じたらサポート料・合計を読み直す（入れた値はそのまま）。
+  // サポート料が変わったら登録/更新が赤紫、見積作成は押せない（現行 btnMitumoriTouroku_Color_CHG(33)・btnPrtMitumori.Enabled = False）
+  if (y && ss) {
+    return (
+      <No009SSInput
+        yoyano={y.yoyano}
+        onClose={(changed) => {
+          setSs(false)
+          document.title = TITLE
+          void readYoyaku(y.yoyano, [], true).then(() => changed && setSsChanged(true))
+        }}
+      />
+    )
+  }
 
   // 見積詳細（No.17）：現行は見積のみ登録の上に開く画面（ShowDialog）。Web版は同じ場所に出し、閉じたら予約を読み直す
   if (y && detail !== null) {

@@ -149,6 +149,17 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no017/touroku', [$ms, 'tourokuPost']);
     Route::post('/no017/calc', [$ms, 'calcPost']);
     Route::post('/no017/torikesi', [$ms, 'torikesiPost']);
+    // No.9 サポートサービス入力（施設予約・見積のみ登録の「サポートサービス入力」から開く）
+    // 2026-12-03 古屋さん依頼「予約の残り No.9 サポートサービス入力」
+    $ss = \App\Http\Controllers\Yoyaku\No009SSInputController::class;
+    Route::get('/no009/init', [$ss, 'init']);
+    Route::get('/no009/heya', [$ss, 'heya']);
+    Route::get('/no009/syubetu', [$ss, 'syubetu']);
+    Route::get('/no009/service', [$ss, 'service']);
+    Route::get('/no009/bihin', [$ss, 'bihin']);
+    Route::get('/no009/kokyaku', [$ss, 'kokyaku']);
+    Route::get('/no009/post', [$ss, 'post']);
+    Route::post('/no009/touroku', [$ss, 'touroku']);
     // 2026-12-03 区切り6 帳票（No.11 鍵使用書・備品明細書／No.8 予約詳細枝番情報一覧）
     $yp = \App\Http\Controllers\Yoyaku\No011PrintController::class;
     Route::post('/no011/print/uchiawase', [$yp, 'uchiawase']);

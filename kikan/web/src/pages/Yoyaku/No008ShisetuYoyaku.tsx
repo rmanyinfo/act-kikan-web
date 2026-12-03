@@ -43,6 +43,7 @@ import { downloadFile, openPrintPreview } from '../Common/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 import layout from '../../layouts/no008.json'
 import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
+import No009SSInput from './No009SSInput'
 import No015KokyakuSyokai from './No015KokyakuSyokai'
 import WinDialog from '../../components/WinDialog'
 import no015Layout from '../../layouts/no015.json'
@@ -244,6 +245,8 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [tokkiNm, setTokkiNm] = useState<string | null>(null)
   /** 開いている予約詳細（No.11）の枝番 */
   const [detail, setDetail] = useState<number | null>(null)
+  // サポートサービス入力（No.9）を開いている。2026-12-03 古屋さん依頼「予約の残り No.9 サポートサービス入力」
+  const [ss, setSs] = useState(false)
   const locked = useRef(false)
   /** 直した値（読み込んだ値との違いだけ持つ。空なら直していない） */
   const [ed, setEd] = useState<Form>(EMPTY)
@@ -890,6 +893,10 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnIchiranP':
         // 予約詳細枝番情報一覧（現行 btnIchiranP_Click）2026-12-03 区切り6
         return y ? setPrtIchiran(true) : undefined
+      case 'btnSSinp':
+        // サポートサービス入力（現行 btnSSinp_Click：予約番号を渡して No.9 を開く。直したあとは押せない）2026-12-03 古屋さん依頼「予約の残り No.9 サポートサービス入力」
+        if (!y) return setMessages([{ title: '施設予約', message: '予約番号が未入力の場合はサポートサービスの入力はできません。' }])
+        return setSs(true)
       case 'btnMail': {
         const m = T.txtMail1
         return m ? void (window.location.href = `mailto:${m}`) : undefined
@@ -1103,6 +1110,21 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     ['時間帯1', 30, 'center'], ['時間帯2', 30, 'center'], ['開始時刻', 45, 'right'], ['終了時刻', 45, 'right'], ['打合', 30, 'center'], ['諸室', 30, 'center'],
     ['備品', 30, 'center'], ['雑収', 30, 'center'], ['使用料', 100, 'right'], ['メモ', 30, 'center'], ['キャン中', 30, 'center'],
   ]
+
+  // サポートサービス入力（No.9）：現行は施設予約の上に開く画面（ShowDialog）。閉じたらサポート料・合計・発注の色を読み直す
+  // （現行は登録/更新を押さなくてよい＝2025-05-01。Web版は予約を読み直す。直したまま開くことはできないので、捨てる値は無い）
+  if (y && ss) {
+    return (
+      <No009SSInput
+        yoyano={y.yoyano}
+        onClose={() => {
+          setSs(false)
+          document.title = TITLE
+          void readYoyaku(y.yoyano, [], true)
+        }}
+      />
+    )
+  }
 
   // 予約詳細（No.11）：現行は施設予約の上に開く画面（ShowDialog）。Web版は同じ場所に出し、閉じたら予約を読み直す
   if (y && detail !== null) {
