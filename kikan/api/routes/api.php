@@ -379,6 +379,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no053/init', [$sy, 'init']);
     Route::get('/no053/list', [$sy, 'list']);
     Route::post('/no053/output', [$sy, 'output']);
+    // No.61 催物予定表（技術用）（2026-12-04 古屋さん依頼「集計：No.61 催物予定表（技術用）」）
+    $my = \App\Http\Controllers\Ichiran\No061MoyoshiYoteiController::class;
+    Route::get('/no061/init', [$my, 'init']);
+    Route::get('/no061/list', [$my, 'list']);
+    Route::post('/no061/output', [$my, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）

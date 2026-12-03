@@ -78,7 +78,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnRyokinHosyo: { no: 58, title: '補償金請求明細', kind: 'ready', href: '#/ichiran/no058' }, // 2026-12-04 一覧：No.58
   btnIventLayoutShiji: { no: 59, title: 'レイアウト指示書', kind: 'notyet' },
   btnGekkanRiyoYoyaku: { no: 60, title: '月間利用予定表', kind: 'ready', href: '#/ichiran/no060' }, // 2026-12-04 一覧：No.60
-  btnIventMoyoshiYotei: { no: 61, title: '催物予定表（技術用）', kind: 'notyet' },
+  btnIventMoyoshiYotei: { no: 61, title: '催物予定表（技術用）', kind: 'ready', href: '#/ichiran/no061' }, // 2026-12-04 集計：No.61
   btnDataMake: { no: 62, title: 'データ抽出（CSV出力）', kind: 'notyet' },
 }
 

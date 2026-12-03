@@ -1,0 +1,41 @@
+-- 現行リソース get_oku.sql を写した。対象年月の置きかえの印はバインド（:ym1・:ym2 …）にする。2026-12-04 古屋さん依頼「集計：No.61 催物予定表（技術用）」
+SELECT 
+ B.SIYOUB as 使用日, 
+ '1' AS 屋外,
+ SUBSTRING(A.kokrya,1,19) AS 主催者名, 
+ SUBSTRING(A.moyorya,1,21) AS 催事名
+FROM f_yoyakukyotu A INNER JOIN f_yoyakusyosai B ON (A.YRENBN = B.YRENBN) AND (A.YNENDO = B.YNENDO) 
+WHERE (A.DANKAI='1' Or A.DANKAI='2' Or A.DANKAI='3' Or A.DANKAI='4' Or A.DANKAI='5' Or A.DANKAI='9') 
+AND B.SISECD='05' AND B.HEYACD='4015' AND B.TORFLG=0 
+AND B.SIYOUB/100=@siyoub
+UNION ALL
+SELECT 
+ B.SIYOUB as 使用日, 
+ '2' AS 屋外,
+ SUBSTRING(A.kokrya,1,19) AS 主催者名, 
+ SUBSTRING(A.moyorya,1,21) AS 催事名
+FROM f_yoyakukyotu A INNER JOIN f_yoyakusyosai B ON (A.YRENBN = B.YRENBN) AND (A.YNENDO = B.YNENDO) 
+WHERE (A.DANKAI='1' Or A.DANKAI='2' Or A.DANKAI='3' Or A.DANKAI='4' Or A.DANKAI='5' Or A.DANKAI='9') 
+AND B.SISECD='06' AND B.HEYACD='6301' AND B.TORFLG=0 
+AND B.SIYOUB/100=@siyoub
+UNION ALL
+SELECT 
+ B.SIYOUB as 使用日, 
+ '3' AS 屋外,
+ SUBSTRING(A.kokrya,1,19) AS 主催者名, 
+ SUBSTRING(A.moyorya,1,21) AS 催事名
+FROM f_yoyakukyotu A INNER JOIN f_yoyakusyosai B ON (A.YRENBN = B.YRENBN) AND (A.YNENDO = B.YNENDO) 
+WHERE (A.DANKAI='1' Or A.DANKAI='2' Or A.DANKAI='3' Or A.DANKAI='4' Or A.DANKAI='5' Or A.DANKAI='9') 
+AND B.SISECD='06' AND B.HEYACD='6001' AND B.TORFLG=0 
+AND B.SIYOUB/100=@siyoub
+UNION ALL
+SELECT 
+ B.SIYOUB as 使用日, 
+ '4' AS 屋外,
+ SUBSTRING(A.kokrya,1,19) AS 主催者名, 
+ SUBSTRING(A.moyorya,1,21) AS 催事名
+FROM f_yoyakukyotu A INNER JOIN f_yoyakusyosai B ON (A.YRENBN = B.YRENBN) AND (A.YNENDO = B.YNENDO) 
+WHERE (A.DANKAI='1' Or A.DANKAI='2' Or A.DANKAI='3' Or A.DANKAI='4' Or A.DANKAI='5' Or A.DANKAI='9') 
+AND ((B.SISECD='06' AND B.HEYACD='6306') OR (B.SISECD='14' AND B.HEYACD='1401')) AND B.TORFLG=0 
+AND B.SIYOUB/100=@siyoub
+ORDER BY 使用日,屋外;
