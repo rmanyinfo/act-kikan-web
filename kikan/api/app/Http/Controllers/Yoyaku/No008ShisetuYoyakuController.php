@@ -13,8 +13,11 @@ use App\Services\Yoyaku\No008\ShisetuShinkiService;
 use App\Services\Yoyaku\No008\ShisetuTourokuService;
 use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
+use App\Services\Common\ReportService;
+use App\Services\Yoyaku\YoyakuPrint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * No.8 施設予約（現行 Act.Yoyaku.ShisetuYoyaku の FormShisetuYoyaku）
@@ -728,6 +731,33 @@ class No008ShisetuYoyakuController extends Controller
         $ymd = fn (int $d) => sprintf('%04d/%02d/%02d', intdiv($d, 10000), intdiv($d, 100) % 100, $d % 100);
 
         return response()->json(['syosai' => $syosai, 'hasWork' => $hasWork, 'startDate' => $ymd($s), 'endDate' => $ymd($e)]);
+    }
+
+    /**
+     * 予約詳細枝番情報一覧（現行 btnIchiranP_Click）。印刷・PDF は html、Excel は xlsx。読むだけ
+     *   一覧の行はサーバーで作り直す（画面の一覧と同じ。作業用の詳細も入る）。担当者・利用開始日・終了日・顧客名・催事名は画面の値
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り6（帳票）」
+     */
+    public function ichiranPrint(Request $request, YoyakuPrint $print, ReportService $report): Response
+    {
+        $v = $request->validate([
+            'yoyano' => ['required', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
+            'format' => ['required', 'in:xlsx,html'], 'tanto' => ['nullable', 'string', 'max:100'],
+            'startDate' => ['nullable', 'string', 'max:10'], 'endDate' => ['nullable', 'string', 'max:10'],
+            'kokkj' => ['nullable', 'string', 'max:200'], 'saiji' => ['nullable', 'string', 'max:200'], 'tDisp' => ['boolean'],
+        ]);
+        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException('施設予約', '予約番号を正しく入力してください。', 422);
+        }
+        [$syosai] = $this->syosaiDisp((int) substr($no, 0, 2), (int) substr($no, 2, 5), (string) ($v['sdhms'] ?? ''), $this->opecd($request));
+        $book = $print->ichiran($syosai, [
+            'yoyano' => substr($no, 0, 7), 'tanto' => (string) ($v['tanto'] ?? ''), 'startDate' => (string) ($v['startDate'] ?? ''),
+            'endDate' => (string) ($v['endDate'] ?? ''), 'kokkj' => (string) ($v['kokkj'] ?? ''), 'saiji' => (string) ($v['saiji'] ?? ''),
+            'tDisp' => (bool) ($v['tDisp'] ?? false),
+        ]);
+
+        return $v['format'] === 'html' ? $report->htmlResponse($book, true) : $report->xlsxResponse($book, '予約詳細枝番情報一覧');
     }
 
     /** 作業用の詳細を消す（現行 DeleteWorkData） */

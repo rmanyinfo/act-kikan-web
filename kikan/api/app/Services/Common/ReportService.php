@@ -59,7 +59,7 @@ class ReportService
 
         $book = IOFactory::load($templatePath);
         foreach ($book->getWorksheetIterator() as $ws) {
-            $this->trimEmptyColumns($ws);
+            self::trimColumns($ws);
         }
         $sheetName = pathinfo($templatePath, PATHINFO_FILENAME);
 
@@ -137,14 +137,72 @@ class ReportService
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
 
-    /** 印刷・プレビュー用に HTML で返す（ブラウザの印刷で紙に出す） */
-    public function htmlResponse(Spreadsheet $book): StreamedResponse
+    /**
+     * 印刷・プレビュー用に HTML で返す（ブラウザの印刷で紙に出す）
+     *
+     * $excelLike = true のとき、Excel の見え方に近づける CSS を足す（2026-12-03 No.8・No.11 区切り6 で追加）：
+     *   ・「折り返して全体を表示」でないセルは折り返さず、右の空いたセルにはみ出して見せる（Excel と同じ）
+     *   ・折り返すセルは改行もそのまま
+     *   ・列の幅はテンプレートどおりに固定（はみ出した文字で列が広がらない）
+     * 鍵使用書のように、結合していないセルに長い文を書いているテンプレートで、文字が縦に1字ずつ並んでしまうのを防ぐ。
+     * 既にある帳票（一覧表など）は見え方を変えないよう、使う帳票だけ true にする。
+     */
+    public function htmlResponse(Spreadsheet $book, bool $excelLike = false): StreamedResponse
     {
-        return response()->stream(function () use ($book) {
+        return response()->stream(function () use ($book, $excelLike) {
             $w = new Html($book);
             $w->writeAllSheets();
+            if ($excelLike) {
+                $css = self::excelLikeCss($book);
+                $w->setEditHtmlCallback(static fn (string $html): string => preg_replace('~</head>~i', $css . '</head>', $html, 1) ?? $html);
+            }
             $w->save('php://output');
         }, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+    }
+
+    /**
+     * Excel の見え方に近づける CSS（htmlResponse の $excelLike）
+     *
+     *   ・ページ（シート）ごとに、用紙（A4・A5、縦・横）の余白の内側の幅に収まるよう縮める（高さは縮めない。長いシートはブラウザが次の紙に送る）。
+     *     HTML の列幅は Excel より広く出るため、そのままだと用紙からはみ出す
+     */
+    public static function excelLikeCss(Spreadsheet $book): string
+    {
+        $css = "<style>\n  table { table-layout: fixed }\n  td { white-space: nowrap; overflow: visible }\n";
+        foreach ($book->getCellXfCollection() as $i => $xf) {
+            if ($xf->getAlignment()->getWrapText() || $xf->getAlignment()->getShrinkToFit()) {
+                $css .= "  td.style{$i} { white-space: pre-wrap; overflow: hidden }\n";
+            }
+        }
+        // 用紙の大きさ（インチ）。9＝A4、11＝A5、それ以外は A4 とみなす
+        $papers = [9 => [8.27, 11.69], 11 => [5.83, 8.27]];
+        $pages = [];
+        foreach ($book->getWorksheetIterator() as $n => $ws) {
+            $ps = $ws->getPageSetup();
+            $m = $ws->getPageMargins();
+            [$w, $h] = $papers[$ps->getPaperSize()] ?? $papers[9];
+            if ($ps->getOrientation() === \PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE) {
+                [$w, $h] = [$h, $w];
+            }
+            // 余白の内側の幅（96dpi の px）。ブラウザの印刷の余白ぶん少し小さめ（0.95）
+            $pages[$n] = [round(($w - $m->getLeft() - $m->getRight()) * 96 * 0.95)];
+        }
+        $json = json_encode($pages);
+
+        return $css . "</style>\n<script>\n"
+            . "(function () {\n"
+            . "  var p = {$json};\n"
+            . "  function fit() {\n"
+            . "    Object.keys(p).forEach(function (i) {\n"
+            . "      var t = document.getElementById('sheet' + i); if (!t || t.getAttribute('data-fit')) return;\n"
+            . "      t.setAttribute('data-fit', '1');\n"
+            . "      var z = Math.min(1, p[i][0] / t.offsetWidth);\n"
+            . "      if (z < 1) t.style.zoom = z;\n"
+            . "    });\n"
+            . "  }\n"
+            . "  document.addEventListener('DOMContentLoaded', fit);\n"
+            . "  window.addEventListener('load', fit);\n"
+            . "})();\n</script>\n";
     }
 
     /**
@@ -186,6 +244,8 @@ class ReportService
         $found = [];
         foreach ($ws->getCoordinates(true) as $coord) {
             $v = $ws->getCell($coord)->getValue();
+            // 書式つきの文字の「**名前」も名前として読む（2026-12-03 No.8・No.11 区切り6）
+            $v = $v instanceof \PhpOffice\PhpSpreadsheet\RichText\RichText ? $v->getPlainText() : $v;
             if (is_string($v) && str_starts_with($v, '**') && ! isset($found[$v])) {
                 [$col, $row] = Coordinate::coordinateFromString($coord);
                 $found[$v] = [Coordinate::columnIndexFromString($col), (int) $row];
@@ -202,18 +262,35 @@ class ReportService
      * PhpSpreadsheet ではこれが列ごとの部品になり、2ページ目以降のシートを作るたびに複製されてメモリが足りなくなる。
      * 幅が既定と同じで表示されている列だけのときに外す（見た目は変わらない）。それ以外のときは何もしない。
      * 2026-12-02 No.84 サポートサービス・雑収入の一覧表Excel で見つけたため追加
+     * 2026-12-03 セル単位の帳票（CellReport）でも使うため public static にした（No.8・No.11 区切り6）
+     *   $uniform = true のときは、右の列が全部同じ幅（既定でなくても）なら外す。
+     *   予約詳細枝番情報一覧は使っていない列（W～XFD）が全部 幅 9 で、外さないと HTML・ページの複製が重くなる。
+     *   外した列は既定の幅になるが、何も入っていない列なので印刷の見た目は変わらない。
      */
-    private function trimEmptyColumns(Worksheet $ws): void
+    public static function trimColumns(Worksheet $ws, bool $uniform = false): void
     {
         $last = Coordinate::columnIndexFromString($ws->getCellCollection()->getHighestColumn()); // セル（書式だけのセルも含む）のある最後の列
         $dims = $ws->getColumnDimensions();
         $default = $ws->getDefaultColumnDimension()->getWidth();
         $beyond = 0;
+        $width = null;
         foreach ($dims as $col => $d) {
             if (Coordinate::columnIndexFromString((string) $col) <= $last) {
                 continue;
             }
-            if (! $d->getVisible() || $d->getOutlineLevel() !== 0 || ($d->getWidth() !== $default && $d->getWidth() !== -1.0)) {
+            if (! $d->getVisible() || $d->getOutlineLevel() !== 0) {
+                return;
+            }
+            if ($uniform) {
+                // 列の幅を最後（XFD）まで付けているシートだけ（鍵使用書のように、少し右まで幅を決めているシートはそのまま）
+                if (! isset($dims['XFD'])) {
+                    return;
+                }
+                $width ??= $d->getWidth();
+                if ($d->getWidth() !== $width) {
+                    return;
+                }
+            } elseif ($d->getWidth() !== $default && $d->getWidth() !== -1.0) {
                 return;
             }
             $beyond++;
@@ -278,6 +355,7 @@ class ReportService
             $coord = Coordinate::stringFromColumnIndex($col) . $row;
             if (! isset($filled[$coord])) {
                 $v = $ws->getCell($coord)->getValue();
+                $v = $v instanceof \PhpOffice\PhpSpreadsheet\RichText\RichText ? $v->getPlainText() : $v;
                 if (is_string($v) && str_starts_with($v, '**')) {
                     $ws->getCell($coord)->setValue(null);
                 }

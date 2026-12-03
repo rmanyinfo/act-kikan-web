@@ -6,6 +6,7 @@ namespace App\Services\Common;
 
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
@@ -23,8 +24,11 @@ use RuntimeException;
  *   ・書かなかった「**」のセルは pageEnd で空にする（VBReport と同じ）
  *   ・「設定」シートの値は var('**明細最大行数1') で読む（VarCheck・GetVarNamePos・Pos(x, y+1)）
  *   ・最後に見本のシートと設定シートを外す
+ *   ・同じシートに同じ「**名前」が2つ以上あるときは、全部に書く（鍵使用書の **予約番号枝番 は上と下の2か所）
+ *   ・font('**名前', 9) で文字の大きさを変える（現行 .Cell(name).Attr.FontPoint）
  *
  * 2026-12-02 古屋さん依頼「No.23 請求情報 区切り5（帳票）」
+ * 2026-12-03 古屋さん依頼「No.8・No.11 区切り6（帳票）」同じ名前の全部に書く・文字の大きさ・使っていない列の書式を外す を追加
  */
 class CellReport
 {
@@ -33,8 +37,11 @@ class CellReport
     /** @var array<string, Worksheet> 見本（何も書いていないシート） */
     private array $protos = [];
 
-    /** @var array<string, array<string, array{0:int,1:int}>> 見本ごとの「**」の位置 */
+    /** @var array<string, array<string, array{0:int,1:int}>> 見本ごとの「**」の位置（最初の1つ） */
     private array $markers = [];
+
+    /** @var array<string, array<string, list<array{0:int,1:int}>>> 見本ごとの「**」の位置（同じ名前が2つ以上あるとき、全部） */
+    private array $markersAll = [];
 
     private ?Worksheet $sheet = null;
 
@@ -54,17 +61,27 @@ class CellReport
         }
         $this->book = IOFactory::load($templatePath);
         foreach ($this->book->getWorksheetIterator() as $ws) {
+            // 使っていない列の書式（XFD まで）を外す。ページを作るたびに複製されて重くなるため（ReportService と同じ）
+            ReportService::trimColumns($ws, true);
             $title = $ws->getTitle();
             $this->protos[$title] = $ws;
             $found = [];
+            $all = [];
             foreach ($ws->getCoordinates(true) as $coord) {
                 $v = $ws->getCell($coord)->getValue();
-                if (is_string($v) && str_starts_with($v, '**') && ! isset($found[$v])) {
+                if ($v instanceof RichText) {
+                    // 書式つきの文字（一部だけ色や大きさが違う）の「**名前」も名前として読む（予約詳細枝番情報一覧の **[利用終了日]）2026-12-03
+                    $v = $v->getPlainText();
+                }
+                if (is_string($v) && str_starts_with($v, '**')) {
                     [$col, $row] = Coordinate::coordinateFromString($coord);
-                    $found[$v] = [Coordinate::columnIndexFromString($col), (int) $row];
+                    $pos = [Coordinate::columnIndexFromString($col), (int) $row];
+                    $found[$v] ??= $pos;
+                    $all[$v][] = $pos;
                 }
             }
             $this->markers[$title] = $found;
+            $this->markersAll[$title] = $all;
         }
     }
 
@@ -108,20 +125,32 @@ class CellReport
      */
     public function cell(string $name, mixed $value, int $dx = 0, int $dy = 0, bool $shrink = false): void
     {
-        $pos = $this->markers[$this->sheetProto][$name] ?? null;
-        if ($this->sheet === null || $pos === null) {
+        if ($this->sheet === null || ! isset($this->markers[$this->sheetProto][$name])) {
             return; // 現行の VBReport も、無い名前には何もしない
         }
-        $cell = $this->sheet->getCell([$pos[0] + $dx, $pos[1] + $dy]);
-        if ($value instanceof \DateTimeInterface) {
-            $cell->setValue(ExcelDate::PHPToExcel($value));
-        } else {
-            $cell->setValue($value);
+        foreach ($this->markersAll[$this->sheetProto][$name] as $pos) {
+            $cell = $this->sheet->getCell([$pos[0] + $dx, $pos[1] + $dy]);
+            if ($value instanceof \DateTimeInterface) {
+                $cell->setValue(ExcelDate::PHPToExcel($value));
+            } else {
+                $cell->setValue($value);
+            }
+            if ($shrink) {
+                $cell->getStyle()->getAlignment()->setShrinkToFit(true)->setWrapText(true);
+            }
+            $this->filled[$cell->getCoordinate()] = true;
         }
-        if ($shrink) {
-            $cell->getStyle()->getAlignment()->setShrinkToFit(true)->setWrapText(true);
+    }
+
+    /** 「**名前」のセルの文字の大きさ（ポイント）を変える（現行 .Cell(name).Attr.FontPoint = pt） */
+    public function font(string $name, float $pt, int $dx = 0, int $dy = 0): void
+    {
+        if ($this->sheet === null || ! isset($this->markers[$this->sheetProto][$name])) {
+            return;
         }
-        $this->filled[$cell->getCoordinate()] = true;
+        foreach ($this->markersAll[$this->sheetProto][$name] as $pos) {
+            $this->sheet->getCell([$pos[0] + $dx, $pos[1] + $dy])->getStyle()->getFont()->setSize($pt);
+        }
     }
 
     /** 「**名前」のセルに画像を置く（現行 .Cell(name).Drawing.AddImage(path, 幅, 高さ)。幅・高さは mm） */
@@ -150,12 +179,15 @@ class CellReport
         if ($this->sheet === null) {
             return;
         }
-        foreach ($this->markers[$this->sheetProto] as [$col, $row]) {
-            $coord = Coordinate::stringFromColumnIndex($col) . $row;
-            if (! isset($this->filled[$coord])) {
-                $v = $this->sheet->getCell($coord)->getValue();
-                if (is_string($v) && str_starts_with($v, '**')) {
-                    $this->sheet->getCell($coord)->setValue(null);
+        foreach ($this->markersAll[$this->sheetProto] as $list) {
+            foreach ($list as [$col, $row]) {
+                $coord = Coordinate::stringFromColumnIndex($col) . $row;
+                if (! isset($this->filled[$coord])) {
+                    $v = $this->sheet->getCell($coord)->getValue();
+                    $v = $v instanceof RichText ? $v->getPlainText() : $v;
+                    if (is_string($v) && str_starts_with($v, '**')) {
+                        $this->sheet->getCell($coord)->setValue(null);
+                    }
                 }
             }
         }

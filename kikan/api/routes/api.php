@@ -97,6 +97,11 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no011/taheya', [$ys, 'taheya']);
     Route::post('/no011/taheya/touroku', [$ys, 'taheyaTouroku']);
     Route::post('/no011/taheya/close', [$ys, 'taheyaClose']);
+    // 2026-12-03 区切り6 帳票（No.11 鍵使用書・備品明細書／No.8 予約詳細枝番情報一覧）
+    $yp = \App\Http\Controllers\Yoyaku\No011PrintController::class;
+    Route::post('/no011/print/uchiawase', [$yp, 'uchiawase']);
+    Route::post('/no011/print/bihin', [$yp, 'bihin']);
+    Route::post('/no008/print/ichiran', [$sy, 'ichiranPrint']);
 });
 
 // SK 請求（ログインが必要）

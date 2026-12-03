@@ -37,6 +37,8 @@ import MessageDialog from '../../components/MessageDialog'
 import No008AzukinDialog from './No008AzukinDialog'
 import No008OutaiDialog from './No008OutaiDialog'
 import No008TokkiDialog from './No008TokkiDialog'
+import { downloadFile, openPrintPreview } from '../Common/download'
+import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 import layout from '../../layouts/no008.json'
 import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
 import No015KokyakuSyokai from './No015KokyakuSyokai'
@@ -209,6 +211,8 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [messages, setMessages] = useState<Message[]>([])
   // 開いている子画面（2026-12-03 区切り5）
   const [sub, setSub] = useState<'azukin' | 'tokki' | 'outai' | 'kokyaku' | null>(null)
+  // 予約詳細枝番情報一覧の出力様式選択を開いているか（区切り6a 2026-12-03）
+  const [prtIchiran, setPrtIchiran] = useState(false)
   // 顧客備考・請求備考を直したか（現行 btnTouroku_Color_CHG2。備考更新で戻す）
   const [bikoEdited, setBikoEdited] = useState(false)
   // 特記事項の子画面で設定した名前（現行 lblTokki。名前だけでは「直した」にしない）
@@ -820,6 +824,9 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnKokyakuSyokai':
         // 顧客照会（現行 btnKokyakuSyokai_Click：No.15 をモーダルで開き、「施設予約」で選んだ顧客を読む）2026-12-03 区切り5
         return setSub('kokyaku')
+      case 'btnIchiranP':
+        // 予約詳細枝番情報一覧（現行 btnIchiranP_Click）2026-12-03 区切り6
+        return y ? setPrtIchiran(true) : undefined
       case 'btnMail': {
         const m = T.txtMail1
         return m ? void (window.location.href = `mailto:${m}`) : undefined
@@ -828,6 +835,30 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
         const c = (layout as DLayout).ctls.find((x) => x.n === n)
         return notYet(String(c?.text ?? n).replace(/\s+/g, ''))
       }
+    }
+  }
+  /**
+   * 予約詳細枝番情報一覧の出力（現行 btnIchiranP_Click）
+   *   一覧の行はサーバーが作り直す（画面の一覧と同じ）。見出しの担当者・利用開始日・終了日・顧客名・催事名は画面の値。
+   *   「取消除く」（tDisp）なら取消の行を出さない（現行 chkTDisp）
+   */
+  const outputIchiran = async (mode: OutputMode) => {
+    if (!y) return
+    const body = {
+      yoyano: y.yoyano,
+      sdhms: sdhms.current,
+      tanto: (tantoList ?? []).find((c) => c.cd === sv('cmbTanto1'))?.nm ?? '',
+      startDate: tx('txtStartDate'),
+      endDate: tx('txtEndDate'),
+      kokkj: tx('txtKokkj'),
+      saiji: tx('txtSaijiName'),
+      tDisp,
+    }
+    try {
+      if (mode === 'excel') await downloadFile(`${API}/print/ichiran`, { ...body, format: 'xlsx' }, '予約詳細枝番情報一覧.xlsx')
+      else await openPrintPreview(`${API}/print/ichiran`, { ...body, format: 'html' }, true)
+    } catch (e) {
+      fail(e)
     }
   }
   /** 登録・予約取消を送る（確認が返ってきたら答えを待つ。No.11 と同じ） */
@@ -1112,6 +1143,14 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
         </WinDialog>
       )}
       {sub === 'azukin' && <No008AzukinDialog kokcd={kokcd.trim()} koknm={T.txtKokkj ?? ''} onClose={() => setSub(null)} />}
+      {/* 出力様式選択（現行 FormOutputSelect2：プリンタ・EXCEL・PDF）2026-12-03 区切り6 */}
+      <OutputSelectDialog
+        show={prtIchiran}
+        onClose={(mode) => {
+          setPrtIchiran(false)
+          if (mode) void outputIchiran(mode)
+        }}
+      />
       <MessageDialog messages={messages} onClose={setMessages} />
     </div>
   )

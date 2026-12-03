@@ -26,6 +26,8 @@ import No011SyoshituDialog from './No011SyoshituDialog'
 import No011BihinDialog, { type BihinBody, type BihinData } from './No011BihinDialog'
 import No011ZatuDialog from './No011ZatuDialog'
 import No011TaheyaKiseiDialog from './No011TaheyaKiseiDialog'
+import { downloadFile, openPrintPreview } from '../Common/download'
+import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 
 const TITLE = '予約詳細'
 const API = '/yoyaku/no011'
@@ -140,6 +142,19 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
 
   const fail = (e: unknown) => setMessages(e instanceof ApiError ? e.messages : [{ title: TITLE, message: String(e) }])
   const notYet = (t: string) => setMessages([{ title: TITLE, message: `「${t}」は準備中です。` }])
+  // 帳票（区切り6a）：出力様式選択を開いている帳票。打合せ＝研修交流センター鍵使用書、備品明細＝備品ご利用明細書
+  const [prt, setPrt] = useState<'uchiawase' | 'bihin' | null>(null)
+  /** 帳票の出力（現行 PrintUchiawase・PrintBihinMeisai。登録していない入力は使わず、DB の予約詳細で作る＝現行どおり） */
+  const output = async (kind: 'uchiawase' | 'bihin', mode: OutputMode) => {
+    const body = { yoyano, eda }
+    const name = kind === 'uchiawase' ? '研修交流センター鍵使用書.xlsx' : '備品ご利用明細書.xlsx'
+    try {
+      if (mode === 'excel') await downloadFile(`${API}/print/${kind}`, { ...body, format: 'xlsx' }, name)
+      else await openPrintPreview(`${API}/print/${kind}`, { ...body, format: 'html' }, true)
+    } catch (e) {
+      fail(e)
+    }
+  }
 
   const read = (before: Message[] = []) =>
     apiGet<Syosai>(`${API}/syosai?yoyano=${encodeURIComponent(yoyano)}&eda=${eda}&kakutei=${kakutei ? 1 : 0}&disp=${disp ? 1 : 0}`)
@@ -357,6 +372,9 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
         return setMessages([{ title: TITLE, message: '雑収入は本番時間を登録してから入力してください' }])
       return post('zatu', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     }
+    // 打合せ・備品明細（現行 btnUchiawase_Click・btnBihinMeisai_Click）2026-12-03 区切り6
+    if (n === 'btnUchiawase') return setPrt('uchiawase')
+    if (n === 'btnBihinMeisai') return setPrt('bihin')
     // 他部屋規制（現行 btnTKisei_Click：登録せずに開く）2026-12-03 区切り5
     if (n === 'btnTKisei' && d) return setSub('taheya')
     if ((n === 'btnTouroku' || n === 'btnTorikesi') && d) {
@@ -532,6 +550,15 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
           }}
         />
       )}
+      {/* 出力様式選択（現行 FormOutputSelect2：プリンタ・EXCEL・PDF）2026-12-03 区切り6 */}
+      <OutputSelectDialog
+        show={prt !== null}
+        onClose={(mode) => {
+          const k = prt
+          setPrt(null)
+          if (k && mode) void output(k, mode)
+        }}
+      />
       <MessageDialog messages={messages} onClose={setMessages} />
     </div>
   )
