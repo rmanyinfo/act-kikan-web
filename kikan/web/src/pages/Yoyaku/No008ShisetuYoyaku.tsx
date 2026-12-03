@@ -27,7 +27,7 @@
 // 区切り4c：予約取消（btnYoyakuTorikesi_Click）
 //   ・台帳メモの確認・作業用の詳細・優先理由・担当者・「予約を取り消してもよろしいですか？」・還付の確認はサーバーが現行の順で返す（登録と同じ形）
 //   ・終わったら「取消が完了しました。」を出して予約を読み直す
-// まだのもの（押すと「準備中」）：帳票（区切り6）、子画面（区切り5）
+// まだのもの（押すと「準備中」）：なし（2026-12-04 発注・イベント済みをつないで全部のボタンが動く）
 // 2026-12-03 古屋さん依頼「施設予約（No.8）区切り1（表示）」「No.8 施設予約 区切り4（登録・新規作成）」「区切り4c（予約取消）」
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
@@ -44,6 +44,7 @@ import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialo
 import layout from '../../layouts/no008.json'
 import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
 import No009SSInput from './No009SSInput'
+import No037SsHacchu from './No037SsHacchu'
 import No015KokyakuSyokai from './No015KokyakuSyokai'
 import WinDialog from '../../components/WinDialog'
 import no015Layout from '../../layouts/no015.json'
@@ -213,7 +214,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: initKokcd = '', onClose }: Props) {
+export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokcd: initKokcd = '', onClose }: Props) {
   const [combos, setCombos] = useState<Combos | null>(null)
   const [yoyano, setYoyano] = useState(initYoyano)
   const [kokcd, setKokcd] = useState(initKokcd)
@@ -247,6 +248,8 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [detail, setDetail] = useState<number | null>(null)
   // サポートサービス入力（No.9）を開いている。2026-12-03 古屋さん依頼「予約の残り No.9 サポートサービス入力」
   const [ss, setSs] = useState(false)
+  // サポートサービス発注（No.37）を開いているときの予約番号（2026-12-04 古屋さん依頼「No.8 施設予約の残り（発注）」）
+  const [ssHac, setSsHac] = useState<string | null>(null)
   const locked = useRef(false)
   /** 直した値（読み込んだ値との違いだけ持つ。空なら直していない） */
   const [ed, setEd] = useState<Form>(EMPTY)
@@ -384,6 +387,27 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     setConfirm({ id: '', title: TITLE, message: '顧客備考及び請求備考を更新してもよろしいでしょうか？。', yesNo: false, defaultCancel: true, proceedOnCancel: false })
   }
 
+  /**
+   * イベント済み（現行 btnChkEvent_Click）2026-12-04 古屋さん依頼「No.8 施設予約の残り（イベント済み）」
+   *   OutputCheck（段階 3 で「決裁中」に印があるとき、使用目的・催物名がなければ止める）→ 使用人数が 0・空なら止める
+   *   → サーバーで 本予約⇔イベント済み を切り替え（顧客の利用終了日・次回利用日も）→ 予約を読み直す（現行 ReadYoyaku・InsertBeforeSyosai）
+   *   メッセージは出さない（現行どおり）
+   */
+  const chkEvent = () => {
+    if (!y) return
+    if (String(k.dankai ?? '') === '3' && ck('ChkMou1')) {
+      if (Number(k.mokucd ?? 0) === 0) return setMessages([{ title: TITLE, message: '使用目的を選択して、登録処理を行ってください。' }])
+      if (String(k.moyonm ?? '') === '') return setMessages([{ title: TITLE, message: '催物名を入力して、登録処理を行ってください。' }])
+    }
+    const ninzu = tx('txtNinzu')
+    if (ninzu.length === 0) return setMessages([{ title: TITLE, message: '使用人数が空のためイベント済みとする事はできません。' }])
+    if (Number(ninzu) === 0) return setMessages([{ title: TITLE, message: '使用人数が0のためイベント済みとする事はできません。' }])
+    setBusy(true)
+    apiSend('POST', `${API}/event`, { yoyano: y.yoyano, kokcd, endDate: tx('txtEndDate') })
+      .then(() => readYoyaku(y.yoyano))
+      .catch(fail)
+      .finally(() => setBusy(false))
+  }
   /** 作業用の詳細があるまま離れるときの確認（現行 btnClearAll_Click・btnClose_Click の ReadYoyakuSyosaiWorkList） */
   const workCheck = (after: () => void) => {
     if (!y?.hasWork) return after()
@@ -893,6 +917,17 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnIchiranP':
         // 予約詳細枝番情報一覧（現行 btnIchiranP_Click）2026-12-03 区切り6
         return y ? setPrtIchiran(true) : undefined
+      case 'btnSShac': {
+        // サポートサービス発注（現行 btnSShac_Click：予約番号（頭の 0 を外す）を渡して No.37 を施設予約の上に開き、閉じたら発注の色を読み直す（SShac_chk））
+        // 現行は担当者（担当者1→担当者2→ログインした人）も渡すが、No.37 は予約を読んだあと予約の担当者1を選ぶので、Web版は渡さない（結果は同じ）
+        // 2026-12-04 古屋さん依頼「No.8 施設予約の残り（発注）」
+        const no = y?.yoyano ?? yoyano
+        if (no === '') return setMessages([{ title: TITLE, message: '施設予約からサポートサービスの発注を行いたい場合は、予約番号を入力してください。' }])
+        return setSsHac(String(Number(no)))
+      }
+      case 'btnChkEvent':
+        // イベント済み（現行 btnChkEvent_Click）2026-12-04 古屋さん依頼「No.8 施設予約の残り（イベント済み）」
+        return chkEvent()
       case 'btnSSinp':
         // サポートサービス入力（現行 btnSSinp_Click：予約番号を渡して No.9 を開く。直したあとは押せない）2026-12-03 古屋さん依頼「予約の残り No.9 サポートサービス入力」
         if (!y) return setMessages([{ title: '施設予約', message: '予約番号が未入力の場合はサポートサービスの入力はできません。' }])
@@ -1111,6 +1146,20 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     ['備品', 30, 'center'], ['雑収', 30, 'center'], ['使用料', 100, 'right'], ['メモ', 30, 'center'], ['キャン中', 30, 'center'],
   ]
 
+  // サポートサービス発注（No.37）：現行は施設予約の上に開く画面（ShowDialog）。閉じたら予約を読み直す（発注の色）2026-12-04
+  if (ssHac !== null) {
+    return (
+      <No037SsHacchu
+        user={user}
+        yoyano={ssHac}
+        onClose={() => {
+          setSsHac(null)
+          document.title = TITLE
+          if (y) void readYoyaku(y.yoyano, [], true)
+        }}
+      />
+    )
+  }
   // サポートサービス入力（No.9）：現行は施設予約の上に開く画面（ShowDialog）。閉じたらサポート料・合計・発注の色を読み直す
   // （現行は登録/更新を押さなくてよい＝2025-05-01。Web版は予約を読み直す。直したまま開くことはできないので、捨てる値は無い）
   if (y && ss) {

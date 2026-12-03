@@ -117,6 +117,18 @@ class No008ShisetuTourokuRepository extends BaseRepository
         $this->execute(DbException::UPDATE, $this->sql(self::D . 'kokyaku_NexymdUpdate'), ['nexymd' => $nexymd, 'kokcd' => $kokcd]);
     }
 
+    /** イベント済みの切り替え（段階・karitb）。2026-12-04 古屋さん依頼「No.8 施設予約の残り（イベント済み）」 */
+    public function kyotuEvent(int $yn, int $yr, int $karitb, string $dankai): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'kyotu_EventUpdate'), ['karitb' => $karitb, 'dankai' => $dankai, 'ynendo' => $yn, 'yrenbn' => $yr]);
+    }
+
+    /** イベント済みにしたときの顧客の利用終了日・次回利用日（次回が null なら変えない）。2026-12-04 同上 */
+    public function kokyakuEvent(string $kokcd, int $endymd, ?int $nexymd): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'kokyaku_EventUpdate'), ['endymd' => $endymd, 'nexymd' => $nexymd, 'kokcd' => $kokcd]);
+    }
+
     public function kokyakuBiko(string $kokcd, string $biko): void
     {
         $this->execute(DbException::UPDATE, $this->sql(self::D . 'kokyaku_BikoUpdate'), ['biko' => $biko, 'kokcd' => $kokcd]);

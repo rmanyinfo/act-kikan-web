@@ -323,6 +323,50 @@ class No008ShisetuYoyakuController extends Controller
     }
 
     /**
+     * イベント済み（現行 btnChkEvent_Click）。2026-12-04 古屋さん依頼「No.8 施設予約の残り（イベント済み）」
+     *   本予約（4）→ イベント済み（5）・karitb に今日。顧客があれば、利用終了日を画面の利用終了日に、
+     *   次回利用日を今日以降のいちばん早い本予約の使用開始日にする（無ければ変えない）
+     *   イベント済み（5）→ 本予約（4）・karitb を 0（顧客は変えない）
+     *   ほかの段階は何もしない（画面は予約を読み直す）。使用人数・OutputCheck の確認は画面で（現行も画面の値で見る）
+     * 現行は読んだときの段階で決めていた。Web版は押したときの DB の段階で決める（同じ人が続けて押す分には同じ）
+     */
+    public function event(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['required', 'string', 'max:10'],
+            'kokcd' => ['nullable', 'string', 'max:10'],
+            'endDate' => ['nullable', 'string', 'max:10'],
+        ]);
+        $no = $this->yoyanoInt($v['yoyano']);
+        $yn = intdiv($no, 100000);
+        $yr = $no % 100000;
+        $k = $this->repo->kyotu($yn, $yr);
+        if ($k === null) {
+            throw new KikanMessageException('施設予約', '予約データの読込に失敗しました。', 422);
+        }
+        $dankai = (string) $k['dankai'];
+        $kokcd = (string) ($v['kokcd'] ?? '');
+        $end = preg_replace('/\D/', '', (string) ($v['endDate'] ?? '')) ?? '';
+        try {
+            $this->trepo->tx(function () use ($dankai, $yn, $yr, $kokcd, $end): void {
+                $today = (int) now()->format('Ymd');
+                if ($dankai === '4') {
+                    $this->trepo->kyotuEvent($yn, $yr, $today, '5');
+                    if ($kokcd !== '' && strlen($end) === 8 && $this->trepo->kokyaku($kokcd) !== null) {
+                        $this->trepo->kokyakuEvent($kokcd, (int) $end, $this->trepo->nextYoyaku($kokcd, $today));
+                    }
+                } elseif ($dankai === '5') {
+                    $this->trepo->kyotuEvent($yn, $yr, 0, '4');
+                }
+            });
+        } catch (\App\Exceptions\DbException) {
+            throw new KikanMessageException('施設予約', 'イベント済みの更新に失敗しました。', 500);
+        }
+
+        return response()->json(['dankai' => $dankai === '4' ? '5' : ($dankai === '5' ? '4' : $dankai)]);
+    }
+
+    /**
      * 応対備考（現行 FormBikoOT_UPD「応対備考 登録/更新」）
      *   GET    一覧（区分 0 は全部、desc で降順）。担当名の見出し「(日付 名前)」用にログインした人の名前と今日も返す
      *   POST   新規（区分・備考。登録日時・更新日時はいま、担当はログインした人）
