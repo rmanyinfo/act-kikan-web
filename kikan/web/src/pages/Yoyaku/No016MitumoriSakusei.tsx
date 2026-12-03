@@ -10,7 +10,7 @@
 //   ・見積作成（btnPrtMitumori）：作業用の詳細の確認・詳細の件数・市負担/減免率の確認・略称の長さを画面で見てから、サーバーが見積を作る。
 //     作った見積番号で No.18 見積照会を開き、閉じたら見積履歴を読み直す
 //   ・見積履歴（dgvRireki）：行を選んで「見積照会」で No.18 を見積番号で開く
-//   ・一覧の「詳細」は No.17 見積詳細（準備中）
+//   ・一覧の「選択」は No.17 見積詳細（No.11 予約詳細の画面を見積詳細として開く。2026-12-03 古屋さん依頼「見積：No.17 見積詳細（予約の残り）」）
 // 2026-12-03 古屋さん依頼「見積：No.8「見積作成」・No.16 見積のみ登録（予約の残り）」
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
@@ -24,6 +24,7 @@ import no015Layout from '../../layouts/no015.json'
 import No012YoyakuSyokai from './No012YoyakuSyokai'
 import no012Layout from '../../layouts/no012.json'
 import No018MitumoriSyokai from './No018MitumoriSyokai'
+import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
 import no018Layout from '../../layouts/no018.json'
 
 const TITLE = '見積作成'
@@ -225,6 +226,10 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
   const [rirekiSel, setRirekiSel] = useState(-1)
   // 予約をコピーした（現行 CopyFLG。登録/更新するまで一覧の「詳細」は開かない）
   const [copied, setCopied] = useState(false)
+  // 開いている見積詳細（No.17）の枝番。2026-12-03 古屋さん依頼「見積：No.17 見積詳細（予約の残り）」
+  const [detail, setDetail] = useState<number | null>(null)
+  // 見積詳細から戻った（現行は No.17 を閉じると DialogResult が Cancel になり、登録/更新が赤紫になる）
+  const [afterDetail, setAfterDetail] = useState(false)
   const [ed, setEd] = useState<Form>(EMPTY)
   const [kokDirty, setKokDirty] = useState(false)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
@@ -270,6 +275,7 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
         setKok(null)
         setRenIdx(-1)
         setCopied(false)
+        setAfterDetail(false)
       }
     } catch (e) {
       fail(e)
@@ -452,6 +458,7 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
     !!y?.isNew ||
     !!y?.hasWork ||
     copied ||
+    afterDetail ||
     kokDirty ||
     kokcd !== String(k.kokcd ?? '') ||
     Object.keys(ed.tx).length + Object.keys(ed.sel).length + Object.keys(ed.chk).length > 0
@@ -734,7 +741,8 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
     if (copied) return setMessages([{ title: TITLE, message: '予約をコピーした場合、いったん登録を行ってください。' }])
     discardCheck(() => {
       if (r.work) return setMessages([{ title: TITLE, message: '予約の登録を行ってから、見積詳細の編集を行ってください。' }])
-      notYet('見積詳細（No.17）')
+      // 現行：予約番号・枝番・収入確定済（kakflg = 2）・担当者の表示を渡して No.17 を開く（No.17 は収入確定済を見ない）
+      setDetail(r.yoyeda)
     })
   }
   const SY_COLS: [string, number, 'left' | 'center' | 'right'][] = [
@@ -742,6 +750,29 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
     ['時間帯1', 30, 'center'], ['時間帯2', 30, 'center'], ['開始時刻', 45, 'right'], ['終了時刻', 45, 'right'], ['打合', 30, 'center'], ['諸室', 30, 'center'],
     ['備品', 30, 'center'], ['雑収', 30, 'center'], ['使用料', 100, 'right'], ['メモ', 30, 'center'], ['キャン中', 30, 'center'],
   ]
+
+  // 見積詳細（No.17）：現行は見積のみ登録の上に開く画面（ShowDialog）。Web版は同じ場所に出し、閉じたら予約を読み直す
+  if (y && detail !== null) {
+    const tantoText = (n: string) => opt(combos?.tanto).find((o) => o.value === sv(n))?.label ?? ''
+    return (
+      <No011ShisetuYoyakuSyosai
+        mitu
+        yoyano={y.yoyano}
+        eda={detail}
+        kakutei={false}
+        disp={false}
+        tanto1={tantoText('cmbTanto1')}
+        tanto2={tantoText('cmbTanto2')}
+        onClose={() => {
+          setDetail(null)
+          document.title = TITLE
+          // 現行：一覧を取消も表示にしてから読み直す（ReadYoyaku(0)）。閉じると登録/更新が赤紫になる
+          setTDisp(false)
+          void readYoyaku(y.yoyano).then(() => setAfterDetail(true))
+        }}
+      />
+    )
+  }
 
   return (
     <div className="p-2">

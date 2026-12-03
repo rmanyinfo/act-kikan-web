@@ -141,6 +141,14 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no011/taheya', [$ys, 'taheya']);
     Route::post('/no011/taheya/touroku', [$ys, 'taheyaTouroku']);
     Route::post('/no011/taheya/close', [$ys, 'taheyaClose']);
+    // No.17 見積詳細（No.11 の API を見積詳細として動かす。子画面・備品明細書は /no011/* を使う）
+    // 2026-12-03 古屋さん依頼「見積：No.17 見積詳細（予約の残り）」
+    $ms = \App\Http\Controllers\Yoyaku\No017MitumoriSyosaiController::class;
+    Route::get('/no017/combos', [$ms, 'combos']);
+    Route::get('/no017/syosai', [$ms, 'syosai']);
+    Route::post('/no017/touroku', [$ms, 'tourokuPost']);
+    Route::post('/no017/calc', [$ms, 'calcPost']);
+    Route::post('/no017/torikesi', [$ms, 'torikesiPost']);
     // 2026-12-03 区切り6 帳票（No.11 鍵使用書・備品明細書／No.8 予約詳細枝番情報一覧）
     $yp = \App\Http\Controllers\Yoyaku\No011PrintController::class;
     Route::post('/no011/print/uchiawase', [$yp, 'uchiawase']);

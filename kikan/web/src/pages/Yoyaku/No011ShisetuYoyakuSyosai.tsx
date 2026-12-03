@@ -16,12 +16,20 @@
 //   ・できたら、予約詳細を読み直す（次の登録で「ほかの人が変えていないか」を見る印を新しくするため）
 //   現行との違い：現行は値を変えたとき（TextChanged など）に画面の中で時間や料金を出し直していたが、Web版は登録のときにサーバーで出し直す。
 // 2026-12-03 古屋さん依頼「No.11 予約詳細 区切り3（登録・取消）」
+//
+// No.17 見積詳細（現行 Act.Yoyaku.MitumoriSyosai）も、この画面を mitu で使う（現行の No.17 は No.11 の写しを直したもの）。
+//   ・API は /yoyaku/no017（表示・登録・使用料計算・取消。子画面と備品明細書は No.11 と同じ）
+//   ・配置は No.11 の配置から、No.17 に無いボタン・チェック（キャンセル待ち・打合せ情報出力・変更履歴・音注意・ネット・看板・メモの表示）を
+//     隠したもの（No.17 の画面設計のソースが資料に無いため。ボタンの文字は現行の No.17 のプログラムにあるもの）
+//   ・他部屋規制・メモ（A・P・N）・キャン中は、現行の No.17 では押しても何もしないので、押せなくしている
+// 2026-12-03 古屋さん依頼「見積：No.17 見積詳細（予約の残り）」
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, apiGet, apiSend, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
-import layout from '../../layouts/no011.json'
+import layout11 from '../../layouts/no011.json'
+import layout17 from '../../layouts/no017.json'
 import No011SyoshituDialog from './No011SyoshituDialog'
 import No011BihinDialog, { type BihinBody, type BihinData } from './No011BihinDialog'
 import No011ZatuDialog from './No011ZatuDialog'
@@ -32,8 +40,8 @@ import no006Layout from '../../layouts/no006.json'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 
-const TITLE = '予約詳細'
-const API = '/yoyaku/no011'
+const TITLE11 = '予約詳細'
+const API11 = '/yoyaku/no011'
 
 interface Code {
   cd: string
@@ -129,9 +137,17 @@ interface Props {
   tanto1: string
   tanto2: string
   onClose: () => void
+  /** No.17 見積詳細として開く（No.16 見積のみ登録の一覧の「選択」から）2026-12-03 古屋さん依頼「見積：No.17 見積詳細（予約の残り）」 */
+  mitu?: boolean
 }
 
-export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, tanto1, tanto2, onClose }: Props) {
+/** No.17 で押しても何もしないボタン（現行 No.17 には処理が無い） */
+const DEAD17 = ['btnTKisei', 'btnMemA', 'btnMemP', 'btnMemN']
+
+export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, tanto1, tanto2, onClose, mitu = false }: Props) {
+  const TITLE = mitu ? '見積詳細' : TITLE11
+  const API = mitu ? '/yoyaku/no017' : API11
+  const layout = (mitu ? layout17 : layout11) as DLayout
   const [combos, setCombos] = useState<Combos | null>(null)
   const [d, setD] = useState<Syosai | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
@@ -156,8 +172,8 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     const body = { yoyano, eda }
     const name = kind === 'uchiawase' ? '研修交流センター鍵使用書.xlsx' : '備品ご利用明細書.xlsx'
     try {
-      if (mode === 'excel') await downloadFile(`${API}/print/${kind}`, { ...body, format: 'xlsx' }, name)
-      else await openPrintPreview(`${API}/print/${kind}`, { ...body, format: 'html' }, true)
+      if (mode === 'excel') await downloadFile(`${API11}/print/${kind}`, { ...body, format: 'xlsx' }, name)
+      else await openPrintPreview(`${API11}/print/${kind}`, { ...body, format: 'html' }, true)
     } catch (e) {
       fail(e)
     }
@@ -278,7 +294,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     })
 
   // 部品の親（GroupBox・Panel）をたどる。親が押せなければ中も押せない（現行の Enabled と同じ）
-  const parent = useMemo(() => new Map((layout as DLayout).ctls.map((c) => [c.n, c.p])), [])
+  const parent = useMemo(() => new Map(layout.ctls.map((c) => [c.n, c.p])), [layout])
   const enabled = (n: string): boolean => {
     if (!d) return false
     for (let x: string | undefined = n; x; x = parent.get(x)) if (d.en[x] === false) return false
@@ -359,9 +375,10 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     return undefined
   }
 
-  const disabled = (n: string) => (n === 'btnClose' ? false : busy || !enabled(n))
+  const disabled = (n: string) => (n === 'btnClose' ? false : (mitu && DEAD17.includes(n)) || busy || !enabled(n))
   const buttonClass = (n: string): string | undefined => {
     if (!d) return undefined
+    if (mitu && DEAD17.includes(n)) return undefined
     if (n === 'btnMemA' || n === 'btnMemP' || n === 'btnMemN') return d.memo['APN'.indexOf(n.slice(-1))] ? 'win-fc-fuchsia' : 'win-fc-hot'
     if (n === 'btnTKisei') return d.tkiseiBack === 'GradientInactiveCaption' ? 'win-bc-inactive' : d.tkiseiBack === 'ControlLightLight' ? 'win-bc-lightlight' : 'win-bc-light'
     if (n === 'btnTouroku' && d.touColor) return 'win-fc-fuchsia'
@@ -371,7 +388,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   const closeMemo = () => {
     setMemoAt(null)
     if (!d) return
-    apiSend<{ memo: [boolean, boolean, boolean]; memoD: string }>('POST', `${API}/memobtn`, {
+    apiSend<{ memo: [boolean, boolean, boolean]; memoD: string }>('POST', `${API11}/memobtn`, {
       memo: d.memo,
       sisecd: selValue('cmbSisecd'),
       heyacd: selValue('cmbHeyacd'),
@@ -384,6 +401,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   }
   const onButton = (n: string) => {
     if (n === 'btnClose') return onClose()
+    if (mitu && DEAD17.includes(n)) return
     // 使用料計算（現行 btnCalc_Click → CheckAndEdit）2026-12-03 区切り5
     if (n === 'btnCalc' && d) return post('calc', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     if (n === 'btnSyosituEdit' && d) return post('syoshitu', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
@@ -415,7 +433,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     if ((n === 'btnTouroku' || n === 'btnTorikesi') && d) {
       return post(n === 'btnTouroku' ? 'touroku' : 'torikesi', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     }
-    const c = (layout as DLayout).ctls.find((x) => x.n === n)
+    const c = layout.ctls.find((x) => x.n === n)
     return notYet(String(c?.text ?? n).replace(/\s+/g, ''))
   }
 
@@ -451,7 +469,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   return (
     <div className="p-2">
       <DesignerForm
-        layout={layout as DLayout}
+        layout={layout}
         field={field}
         onButton={onButton}
         disabled={disabled}
@@ -535,7 +553,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
           onClose={() => {
             // 閉じたら他部屋規制ボタンの色・押せるか・音注意だけを直す（現行 btnTKisei_Click の ShowDialog のあと。予約詳細は読み直さない）
             setSub(null)
-            apiSend<{ tkiseiBack: string; enabled: boolean | null; otoOff: boolean }>('POST', `${API}/taheya/close`, { yoyano, eda })
+            apiSend<{ tkiseiBack: string; enabled: boolean | null; otoOff: boolean }>('POST', `${API11}/taheya/close`, { yoyano, eda })
               .then((r) =>
                 setD((x) =>
                   x

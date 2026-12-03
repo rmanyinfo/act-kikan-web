@@ -46,10 +46,32 @@ use Illuminate\Http\Request;
  *       キャンセル（いいえ）なら、proceedOnCancel が true のときは false を足して送り直し、そうでなければ form を画面に入れて終わる。
  *   GET syosai に token（表示したときの印）と、市負担適用（chkTeki）が押せるかを足した。
  * 2026-12-03 古屋さん依頼「No.11 予約詳細 区切り3（登録・取消）」
+ *
+ * No.17 見積詳細（現行 Act.Yoyaku.MitumoriSyosai）も、このクラスを No017MitumoriSyosaiController で $mitu にして使う。
+ * 現行の No.17 は No.11 の写しを直したもので、違うところだけを $mitu で分ける。
+ * 2026-12-03 古屋さん依頼「見積：No.17 見積詳細（予約の残り）」
  */
 class No011ShisetuYoyakuSyosaiController extends Controller
 {
     private const TITLE = '予約詳細';
+
+    /** No.17 見積詳細として動かす */
+    protected bool $mitu = false;
+
+    /** メッセージの見出し */
+    protected string $title = self::TITLE;
+
+    /** No.17 の印を付ける（登録・取消のサービスも No.17 として動かす） */
+    protected function forMitu(): void
+    {
+        $this->mitu = true;
+        $this->title = '見積詳細';
+        $this->touroku->mitu();
+    }
+
+    /** No.17 の EditOff で押せなくする部品（収入確定後も入場者数を変えられるようにした現行 No.11 の作りの残り。打合せ情報（grp5）も） */
+    private const EDIT_OFF_MITU = ['pnlSub1', 'grp1', 'cmbMokucd1', 'cmbMokucd2', 'txtSubnm1', 'txtSubnm2', 'cmbReisyb1', 'cmbReisyb2', 'txtBiko',
+        'txtNinzu1', 'txtNinzu2', 'txtNinzu3', 'grp3', 'grp4', 'btnSyosituEdit', 'btnBihinEdit', 'btnZatuEdit', 'btnTorikesi', 'btnTouroku', 'GroupBox1'];
 
     /** 収入確定後もペナルティなどを変えられるようにした部品（現行 EditOff で押せなくするもの） */
     private const EDIT_OFF = ['numGenmri', 'cmbGenmcd', 'chkTeki', 'chkEiri', 'chkRihaT', 'chkPena', 'txtPenar', 'chkWariflg', 'txtWarikin',
@@ -127,20 +149,21 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         ]);
         $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
         if (strlen($no) < 7) {
-            throw new KikanMessageException(self::TITLE, '該当の予約番号は未登録です。', 404);
+            throw new KikanMessageException($this->title, '該当の予約番号は未登録です。', 404);
         }
         $no = substr($no, 0, 7);
         $yn = (int) substr($no, 0, 2);
         $yr = (int) substr($no, 2, 5);
         $eda = (int) $v['eda'];
-        $kakutei = (bool) ($v['kakutei'] ?? false);
-        $disp = (bool) ($v['disp'] ?? false);
+        // No.17 は収入確定済・編集中を見ない（現行 No.17 は受け取らない・コメントにしてある）
+        $kakutei = ! $this->mitu && (bool) ($v['kakutei'] ?? false);
+        $disp = ! $this->mitu && (bool) ($v['disp'] ?? false);
 
         // ReadYoyakuKyotu・ReadYoyakuSyosai（無ければ現行と同じメッセージ）
         $k = $this->yoyaku->kyotu($yn, $yr);
         $s = $k === null ? null : $this->repo->syosai($yn, $yr, $eda);
         if ($k === null || $s === null) {
-            throw new KikanMessageException(self::TITLE, '該当の予約番号は未登録です。', 404);
+            throw new KikanMessageException($this->title, '該当の予約番号は未登録です。', 404);
         }
         $ki = fn (string $c) => (int) ($k[$c] ?? 0);
         $i = fn (string $c) => (int) ($s[$c] ?? 0);
@@ -149,7 +172,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         $n0 = fn (int $n) => number_format($n);                      // 現行 ToString("#,##0")
         $messages = [];
         $msg = function (string $m) use (&$messages) {
-            $messages[] = ['title' => self::TITLE, 'message' => $m];
+            $messages[] = ['title' => $this->title, 'message' => $m];
         };
 
         // ── SetDispData
@@ -250,6 +273,11 @@ class No011ShisetuYoyakuSyosaiController extends Controller
             default => [false, false, false],
         };
         $canChk = [$i('canflg1') === 1 && $canEn[0], $i('canflg2') === 1 && $canEn[1], $i('canflg3') === 1 && $canEn[2]];
+        if ($this->mitu) {
+            // No.17 にはキャン中が無い（時間帯・部屋はいつも選べる）
+            $canEn = [false, false, false];
+            $canChk = [false, false, false];
+        }
 
         // 減免の印
         $genmri = $i('genmri');
@@ -308,7 +336,20 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         $editable = ! $cancelled && ! $kakutei && ! $disp;
         $updateChk = $editable;
         $cancelmati = false;
-        if ($editable) {
+        if ($this->mitu) {
+            if ($editable) {
+                // No.17 EditOn（見積のみ作成は打合せ情報を入力させない。キャンセル待ちのボタンは無い）
+                foreach (['pnlSub1', 'grp1', 'grp3', 'grp4', 'btnSyosituEdit', 'btnBihinEdit', 'btnZatuEdit'] as $c) {
+                    $en[$c] = true;
+                }
+                $en['GroupBox1'] = false;
+            } else {
+                // No.17 EditOff（取消済のメッセージだけ。収入確定済・確認書の日付は見ない）
+                foreach (self::EDIT_OFF_MITU as $c) {
+                    $en[$c] = false;
+                }
+            }
+        } elseif ($editable) {
             // EditOn
             foreach (['pnlSub1', 'grp1', 'grp3', 'grp4', 'GroupBox1', 'GroupBox2', 'btnBihinMeisai', 'btnSyosituEdit', 'btnBihinEdit', 'btnZatuEdit', 'pnlAction'] as $c) {
                 $en[$c] = true;
@@ -384,8 +425,8 @@ class No011ShisetuYoyakuSyosaiController extends Controller
             }
         }
 
-        // 他部屋規制のボタンの色（Load）
-        $kc = $this->repo->kiseiCount((int) $no, $eda);
+        // 他部屋規制のボタンの色（Load。No.17 には無い）
+        $kc = $this->mitu ? ['n1' => 0, 'n2' => 0] : $this->repo->kiseiCount((int) $no, $eda);
         $tkiseiBack = $kc['n1'] > 0 ? ($kc['n2'] > 0 ? 'GradientInactiveCaption' : 'ControlLightLight') : 'ControlLight';
 
         $sumSonota = $i('denkir') + $i('suidor') + $i('cyusyar') + $i('zatur') + $i('telr');
@@ -539,13 +580,13 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         ] + ($request->input('idou.mode') === 'touroku' ? self::bihinRules('idou.') : []));
         $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
         if (strlen($no) < 7) {
-            throw new KikanMessageException(self::TITLE, '該当の予約番号は未登録です。', 404);
+            throw new KikanMessageException($this->title, '該当の予約番号は未登録です。', 404);
         }
         $yn = (int) substr($no, 0, 2);
         $yr = (int) substr($no, 2, 5);
         $eda = (int) $v['eda'];
-        $kakutei = (bool) ($v['kakutei'] ?? false);
-        $disp = (bool) ($v['disp'] ?? false);
+        $kakutei = ! $this->mitu && (bool) ($v['kakutei'] ?? false);
+        $disp = ! $this->mitu && (bool) ($v['disp'] ?? false);
         $opecd = No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
         $form = SyosaiForm::fromRequest($v);
         $answers = array_map(static fn ($a) => (bool) $a, is_array($v['answers'] ?? null) ? $v['answers'] : []);
@@ -576,7 +617,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
     {
         $no = preg_replace('/\D/', '', (string) $request->input('yoyano', '')) ?? '';
         if (strlen($no) < 7) {
-            throw new KikanMessageException(self::TITLE, '該当の予約番号は未登録です。', 404);
+            throw new KikanMessageException($this->title, '該当の予約番号は未登録です。', 404);
         }
 
         return [(int) substr($no, 0, 2), (int) substr($no, 2, 5), (int) $request->input('eda', 0)];
