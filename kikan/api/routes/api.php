@@ -406,6 +406,12 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no042/init', [$ssm, 'init']);
     Route::get('/no042/read', [$ssm, 'read']);
     Route::post('/no042/output', [$ssm, 'output']);
+    // No.41 日別サービス提供一覧（2026-12-04 古屋さん依頼「サポート：No.41 日別サービス提供一覧」）
+    $ssd = \App\Http\Controllers\Ichiran\No041SsDayController::class;
+    Route::get('/no041/init', [$ssd, 'init']);
+    Route::get('/no041/read', [$ssd, 'read']);
+    Route::post('/no041/output', [$ssd, 'output']);
+    Route::post('/no041/csv', [$ssd, 'csv']);
 });
 
 // MS マスタメンテ（ログインが必要）
