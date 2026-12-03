@@ -38,6 +38,7 @@ import No008AzukinDialog from './No008AzukinDialog'
 import No008OutaiDialog from './No008OutaiDialog'
 import No008TokkiDialog from './No008TokkiDialog'
 import { No008DateDialog, No008PrintDataDialog, type PrtMode } from './No008PrintDialogs'
+import No008HenToriDialog from './No008HenToriDialog'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 import layout from '../../layouts/no008.json'
@@ -225,6 +226,9 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [prtIchiran, setPrtIchiran] = useState(false)
   // 書類の小窓（区切り6b）：日付の小窓（仮予約締日・予約確認書出力日）と施設予約帳票出力（PrintDataForm）
   const [prtDate, setPrtDate] = useState<{ btn: string; dlg: 'shime' | 'ykakunin' } | null>(null)
+  // 変更取消申込書（区切り6c 2026-12-03）：0 事業計画・1 ご利用。htmOut はご利用を出したあとの「ご利用変更・取消」の日（現行は画面だけ今日にした）
+  const [htm, setHtm] = useState<0 | 1 | null>(null)
+  const [htmOut, setHtmOut] = useState<string | null>(null)
   const [prtData, setPrtData] = useState<{ btn: string; date: string } | null>(null)
   // 顧客備考・請求備考を直したか（現行 btnTouroku_Color_CHG2。備考更新で戻す）
   const [bikoEdited, setBikoEdited] = useState(false)
@@ -290,6 +294,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     try {
       const r = await apiGet<Yoyaku>(`${API}/yoyaku?yoyano=${encodeURIComponent(v)}&sdhms=${sdhms.current}`)
       setY(r)
+      setHtmOut(null)
       if (before.length > 0 || r.messages.length > 0) setMessages([...before, ...r.messages])
       setYoyano(r.yoyano)
       if (!keep) {
@@ -525,7 +530,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     txtEventDate: String(k.karitb ?? ''),
     txtKKyokaDate: String(k.kypymd ?? ''),
     txtShimeDate: String(k.kysymd ?? ''),
-    txtHTMout: String(k.htmout ?? ''),
+    txtHTMout: htmOut ?? String(k.htmout ?? ''),
     txtMitumoribn: y?.mituno ?? '',
     txtCanC: y?.can ?? 'なし',
     txtBiko1: biko1,
@@ -844,6 +849,11 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnPrtKKakunin':
         // 書類（現行 btnPrtKeikaku_Click など）2026-12-03 区切り6b
         return startShorui(n)
+      case 'btnPrtKeikakuHT':
+      case 'btnHTMout':
+        // 変更取消申込書（現行 btnPrtKeikakuHT_Click・btnHTMout_Click → FormHenToriMouOut）2026-12-03 区切り6c
+        if (!y) return setMessages([{ title: TITLE, message: '予約登録されていないと変更取消申込書は出力できません。' }])
+        return setHtm(n === 'btnHTMout' ? 1 : 0)
       case 'btnIchiranP':
         // 予約詳細枝番情報一覧（現行 btnIchiranP_Click）2026-12-03 区切り6
         return y ? setPrtIchiran(true) : undefined
@@ -1241,6 +1251,19 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
         onCancel={() => setPrtDate(null)}
       />
       <No008PrintDataDialog prtName={prtData ? SHORUI[prtData.btn][1] : null} onPrint={(m, kg) => outputShorui(m, kg)} onClose={() => setPrtData(null)} />
+      <No008HenToriDialog
+        syori={htm}
+        yoyano={y?.yoyano ?? ''}
+        sdhms={sdhms.current}
+        onClose={(out) => {
+          // ご利用を出したら「ご利用変更・取消」の日を今日にする（現行 btnHTMout_Click。事業計画は変えない）
+          if (out && htm === 1) {
+            const d = new Date()
+            setHtmOut(`${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`)
+          }
+          setHtm(null)
+        }}
+      />
       <MessageDialog messages={messages} onClose={setMessages} />
     </div>
   )
