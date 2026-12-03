@@ -369,6 +369,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no054/init', [$kd, 'init']);
     Route::get('/no054/list', [$kd, 'list']);
     Route::post('/no054/output', [$kd, 'output']);
+    // No.55 部屋別稼働率集計情報（2026-12-04 古屋さん依頼「集計：No.55 部屋別稼働率集計情報」）
+    $sk = \App\Http\Controllers\Ichiran\No055ShisetuKadorituController::class;
+    Route::get('/no055/init', [$sk, 'init']);
+    Route::get('/no055/list', [$sk, 'list']);
+    Route::post('/no055/output', [$sk, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）
