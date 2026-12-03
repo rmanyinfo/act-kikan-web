@@ -58,6 +58,12 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no008/biko', [$sy, 'biko']);
     // No.8 区切り4（登録）。2026-12-03 古屋さん依頼
     Route::post('/no008/touroku', [$sy, 'touroku']);
+    // No.8 区切り4b（採番・新規作成・作業用テーブル）。2026-12-03 古屋さん依頼
+    Route::post('/no008/saiban', [$sy, 'saiban']);
+    Route::get('/no008/heya', [$sy, 'heya']);
+    Route::post('/no008/shinki', [$sy, 'shinki']);
+    Route::get('/no008/grid', [$sy, 'grid']);
+    Route::delete('/no008/work', [$sy, 'workDelete']);
     // No.11 予約詳細（区切り2：表示。2026-12-03）
     $ys = \App\Http\Controllers\Yoyaku\No011ShisetuYoyakuSyosaiController::class;
     Route::get('/no011/combos', [$ys, 'combos']);

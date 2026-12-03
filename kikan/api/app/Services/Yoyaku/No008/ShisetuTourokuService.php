@@ -26,7 +26,13 @@ use App\Services\Yoyaku\YoyakuSyosaiKoshinService;
  *   → 利用終了日が変わっていれば異動情報 → KyotuTouroku → SyosaiDispTouroku → 顧客備考 → 「登録が完了しました。」
  * 点検登録・弾込登録：予約詳細が1件以上 → InputCheck → 「このまま登録してもよろしいですか？」→ KyotuTouroku → SyosaiDispTouroku → 「登録が完了しました。」
  *
- * 区切り4a（この版）は「読み込んだ予約」の登録だけ。新しい予約番号（採番）と、作業用テーブル（w_yoyakusyosai）の詳細の追加は区切り4b。
+ * 区切り4a：「読み込んだ予約」の登録。
+ * 区切り4b：新しい予約番号（採番した番号。予約共通がまだ無い）の登録と、作業用テーブル（w_yoyakusyosai。新規作成で足した詳細）を予約詳細に書くところ。
+ *   ・画面の一覧（現行 mdtSyosai）は、予約詳細と、この画面（sdhms）の作業用の詳細を合わせたもの
+ *   ・登録の確認のあと、作業用の詳細の時間帯に予約状況が入っていないかを見る（現行 TourokuShori）。入っていれば
+ *     「{日付} 「{部屋}」の予約が重複しました。」「登録に失敗しました。」を出し、その詳細とそれより後の枝番の作業用の詳細を消す（消すのは確定する＝現行どおり）
+ *   ・新しい予約は予約共通を追加し（段階は 登録＝1・点検＝9・弾込＝H、登録日は今日）、変更履歴に「予約番号」を1件書く（現行 InsertYoyakuKyotuTrn）
+ *   ・作業用の詳細は、予約詳細に書いて作業用テーブルから消し、その部屋の予約状況を作り直す（現行 SyosaiDispTouroku）
  *
  * 現行は画面の部品の値を読みながら進む。Web版は画面の値（SyosaiForm：tx・sel・chk）を受け取り、同じ順で読み書きして、
  * 止めるときは SyosaiStopException（メッセージ・確認・画面の値）を投げる（No.11 予約詳細と同じやり方）。
@@ -79,6 +85,18 @@ class ShisetuTourokuService
     private int $opecd = 0;
     private int $today;
 
+    /** この画面の印（現行 strsdhms。作業用の詳細を読むときに使う） */
+    private string $sdhms = '';
+
+    /** 予約共通がまだ無い（採番した新しい予約番号） */
+    private bool $isNew = false;
+
+    /** 止めたあと（ロールバックのあと）に消す作業用の詳細の枝番（現行 SyosaiWORKLIST_DELETE。重なりがあったとき） */
+    private ?int $workDeleteFrom = null;
+
+    /** 作業用の詳細を消したので、画面は一覧を読み直す */
+    public bool $reloadGrid = false;
+
     public function __construct(
         private readonly No008ShisetuTourokuRepository $repo,
         private readonly No008ShisetuYoyakuRepository $repo8,
@@ -86,6 +104,7 @@ class ShisetuTourokuService
         private readonly RyokinMasterRepository $master,
         private readonly YoyakuSyosaiKoshinService $koshin,
         private readonly YoyakuJyokyoSyosaiService $jyokyo,
+        private readonly ShisetuShinkiService $shinki,
     ) {
         $this->calc = new SiyouryoCalc();
         $this->today = (int) date('Ymd');
@@ -108,24 +127,53 @@ class ShisetuTourokuService
 
     /**
      * @param string               $mode    登録・点検・弾込
+     * @param string               $sdhms   この画面の印（作業用の詳細）
+     * @param bool                 $saibanZumi この予約番号はこの人が採番した（予約共通が無いとき、新しい予約として登録してよい）
      * @param array<string, bool>  $answers
      * @return array{message:string, warnings:list<array{title:string,message:string}>, form:array<string,mixed>}
      */
-    public function touroku(int $opecd, int $yn, int $yr, string $mode, string $token, SyosaiForm $f, array $answers): array
+    public function touroku(int $opecd, int $yn, int $yr, string $mode, string $token, SyosaiForm $f, array $answers, string $sdhms = '', bool $saibanZumi = false): array
     {
-        return $this->repo->tx(function () use ($opecd, $yn, $yr, $mode, $token, $f, $answers) {
+        $this->workDeleteFrom = null;
+        $this->reloadGrid = false;
+        try {
+            return $this->tourokuTx($opecd, $yn, $yr, $mode, $token, $f, $answers, $sdhms, $saibanZumi);
+        } catch (SyosaiStopException $e) {
+            if ($this->workDeleteFrom !== null) {
+                // 現行 SyosaiWORKLIST_DELETE：重なった作業用の詳細とそれより後の枝番を消す（登録はしないが、消すのは確定する）
+                $from = $this->workDeleteFrom;
+                $this->repo->tx(fn () => $this->repo->workDeleteFrom($sdhms, $opecd, $yn, $yr, $from));
+                $this->reloadGrid = true;
+            }
+            throw $e;
+        }
+    }
+
+    /** @param array<string, bool> $answers @return array{message:string, warnings:list<array{title:string,message:string}>, form:array<string,mixed>} */
+    private function tourokuTx(int $opecd, int $yn, int $yr, string $mode, string $token, SyosaiForm $f, array $answers, string $sdhms, bool $saibanZumi): array
+    {
+        return $this->repo->tx(function () use ($opecd, $yn, $yr, $mode, $token, $f, $answers, $sdhms, $saibanZumi) {
             $this->opecd = $opecd;
             $this->yn = $yn;
             $this->yr = $yr;
             $this->f = $f;
             $this->answers = $answers;
             $this->warnings = [];
+            $this->sdhms = $sdhms;
             $bf = $this->koshinRepo->kyotu($yn, $yr);
+            $this->isNew = $bf === null;
             if ($bf === null) {
-                $this->stop('予約情報が見つかりませんでした。');
+                if (! $saibanZumi) {
+                    $this->stop('予約情報が見つかりませんでした。');
+                }
+                // 新しい予約（現行 New YoyakuKyotuData・dankai "0"）
+                $bf = $this->repo->blankKyotu();
+                $bf['ynendo'] = $yn;
+                $bf['yrenbn'] = $yr;
+                $bf['dankai'] = '0';
             }
             $this->BF = $bf;
-            $this->grid = $this->koshinRepo->syosaiList($yn, $yr);
+            $this->grid = $this->shinki->grid($yn, $yr, $sdhms, $opecd);
             // 現行は収入確定済のときボタンを押せない。Web版は送られてきても書かない（念のため）
             $kyokab = (int) $bf['kyokab'];
             if ((int) $bf['kakflg'] === 2 || ($kyokab !== 0 && $kyokab <= 20190930)) {
@@ -156,7 +204,8 @@ class ShisetuTourokuService
         if ($this->grid === []) {
             $this->stop('予約詳細データを1件以上持っていない場合は登録できません。');
         }
-        if (! hash_equals(self::token($this->BF), $token)) {
+        // 新しい予約は比べない（現行 UpdateMaeCheck：予約共通が読めなければそのまま進む）
+        if (! $this->isNew && ! hash_equals(self::token($this->BF), $token)) {
             $this->stop('処理中の予約情報が他の方に変更されたため、再度取得しなおしてください。');
         }
         // 優先予約の解除（ChkUsenM は読み込んだときの優先）
@@ -194,7 +243,8 @@ class ShisetuTourokuService
         }
         $this->askOrStop('kakunin', 'このまま予約登録してもよろしいですか？');
 
-        // 作業用テーブルの詳細の予約の重なり（区切り4b）
+        // 作業用の詳細の時間帯に、ほかの予約が入っていないか（現行 TourokuShori）
+        $this->workJyufuku();
 
         // 利用終了日が変わったら異動情報（現行：請求の一覧の先頭の1件）
         [, $opEnd] = $this->staEndDisp();
@@ -295,6 +345,58 @@ class ShisetuTourokuService
         }
     }
 
+    /** 作業用の詳細の重なり（現行 TourokuShori の ReadYoyakuSyosaiWorkList の後） */
+    private function workJyufuku(): void
+    {
+        foreach ($this->grid as $g) {
+            if (! ($g['work'] ?? false) || (int) $g['torflg'] === 2) {
+                continue;
+            }
+            $sise = trim((string) $g['sisecd']);
+            $hey = trim((string) $g['heyacd']);
+            $ymd = (int) $g['siyoub'];
+            $h1 = trim((string) $g['siyouh1']);
+            $h2 = trim((string) $g['siyouh2']);
+            // 現行：時間帯2 が Z のときは見ていない（時間帯1 の Z だけ全部の時間帯）
+            $a = $h1 === 'A' || $h2 === 'A' || $h1 === 'Z';
+            $p = $h1 === 'P' || $h2 === 'P' || $h1 === 'Z';
+            $n = $h1 === 'N' || $h2 === 'N' || $h1 === 'Z';
+            $heya = $this->koshinRepo->heya($sise, $hey);
+            if ($heya === null) {
+                $this->stop('部屋データの読み込みに失敗しました。');
+            }
+            $rooms = [$hey];
+            if ((int) ($heya['bunkbn'] ?? 0) !== 0) {
+                $bun = $this->koshinRepo->bunkatuheya($sise, $hey);
+                if ($bun === null) {
+                    $this->stop('部屋分割データの読み込みに失敗しました。');
+                }
+                $rooms = [];
+                for ($i = 1; $i <= 30; $i++) {
+                    $b = YoyakuJyokyoSyosaiService::buncd($bun, $i);
+                    if ($b === '') {
+                        break;
+                    }
+                    if ($this->koshinRepo->heya($sise, $b) === null) {
+                        $this->stop('部屋データの読み込みに失敗しました。');
+                    }
+                    $rooms[] = $b;
+                }
+            }
+            foreach ($rooms as $r) {
+                $j = $this->repo->jyokyoYoyaku($ymd, $sise, $r, $a, $p, $n);
+                if ($j !== null) {
+                    $this->workDeleteFrom = (int) $g['yoyeda'];
+                    $d = sprintf('%08d', $ymd);
+                    throw new SyosaiStopException([
+                        ['title' => self::TITLE, 'message' => substr($d, 0, 4) . '/' . substr($d, 4, 2) . '/' . substr($d, 6, 2) . ' 「' . (string) ($j['heyanm'] ?? '') . "」\nの予約が重複しました。"],
+                        ['title' => self::TITLE, 'message' => '登録に失敗しました。'],
+                    ], null, $this->f->toArray(), $this->warnings);
+                }
+            }
+        }
+    }
+
     // ================================================================ 書くところ
 
     /** 現行 TourokuShori の異動情報（f_idojyohounk「利用終了日変更」） */
@@ -314,10 +416,31 @@ class ShisetuTourokuService
         // KyotuBFToAF → GetInputData
         $this->AF = $this->BF;
         $this->getInputData();
-        // 区切り4a は読み込んだ予約だけ（新しい予約の追加は区切り4b）
-        $torik = $mode === '登録' ? '51' : '0';
-        $this->koshin->kyotuAndRireki($this->opecd, $torik, $this->AF);
-        // 入金額は登録の前に読んだ値に戻す（現行どおり）
+        if (! $this->isNew) {
+            $torik = $mode === '登録' ? '51' : '0';
+            $this->koshin->kyotuAndRireki($this->opecd, $torik, $this->AF);
+        } else {
+            // 新しい予約（現行 KyotuTouroku の readflg = 1）
+            if ($mode === '登録') {
+                if ((int) $this->AF['saiji'] >= 1) {
+                    $this->AF['dankai'] = '1';
+                }
+            } elseif ($mode === '点検') {
+                $this->AF['dankai'] = '9';
+            } elseif ($mode === '弾込') {
+                $this->AF['dankai'] = 'H';
+            }
+            $this->AF['yoyakb'] = $this->today;
+            $this->AF['entymd'] = $this->today;
+            $this->repo->kyotuInsert($this->AF);
+            // 変更履歴（現行 InsertYoyakuHenkoRirekiKyotuTrn に予約番号を 0 にした写しを渡すので、「予約番号」の1件だけになる）
+            $this->koshinRepo->henkoRirekiInsert([
+                'ynendo' => $this->yn, 'yrenbn' => $this->yr, 'yoyeda' => 0, 'chgymd' => $this->today, 'chgcd' => $this->opecd, 'chgnm' => '予約番号',
+                'chgkbn' => 'X', 'maesuj' => 0, 'maekbn' => '', 'atosuj' => 0, 'atokbn' => sprintf('%02d%05d', $this->yn, $this->yr),
+                'wsid' => '', 'rewymd' => 0, 'entymd' => $this->today,
+            ]);
+        }
+        // 入金額は登録の前に読んだ値に戻す（現行どおり。新しい予約は 0）
         $this->repo->kyotuNyukin($this->yn, $this->yr, (int) $this->BF['nyukin']);
 
         $kokcd = $this->f->t('txtKokcd');
@@ -334,6 +457,8 @@ class ShisetuTourokuService
         $i = static fn (string $v): int => $v === '' ? 0 : SyosaiForm::cint($v);
         $ymd = static fn (string $v): int => $v === '' ? 0 : SyosaiForm::cint(str_replace('/', '', $v));
         $a = &$this->AF;
+        $a['ynendo'] = $this->yn;
+        $a['yrenbn'] = $this->yr;
         $a['maxeda'] = count($this->grid);
         [$sta, $end] = $this->staEndGrid();
         $a['staymd'] = $sta;
@@ -415,7 +540,8 @@ class ShisetuTourokuService
         $yr = $this->yr;
         $flgGenm = (int) $this->BF['genmri'] !== (int) $this->AF['genmri'];
         // 現行 DaiOto_F：読み込んだとき催事規模のコンボが選べなかった（台帳から新規登録で来た）予約は、最初の詳細で予約状況を作り直す
-        $daiOto = $this->saijiSelectable((int) $this->BF['saiji']);
+        // 新しい予約（読み込んでいない）は True のまま
+        $daiOto = $this->isNew || $this->saijiSelectable((int) $this->BF['saiji']);
         $oto = $this->f->c('chkOto') ? 1 : 0;
 
         foreach ($this->grid as $g) {
@@ -434,8 +560,15 @@ class ShisetuTourokuService
                     $this->repo->syosaiOto($yn, $yr, $ye, $oto, $this->today);
                 }
             } elseif ($row === null) {
-                // 作業用テーブルの詳細の追加（区切り4b）
-                $this->stop('予約詳細の追加は準備中です。');
+                // 作業用の詳細を予約詳細に書く
+                $w = $this->repo->workRead($this->sdhms, $this->opecd, $ye);
+                if ($w === null) {
+                    $this->stop('予約詳細データの登録に失敗しました。');
+                }
+                $wCount = 1;
+                $this->workToSyosai($w, $ye, $flgGenm, $oto);
+                $wSise = trim((string) $w['sisecd']);
+                $wHeya = trim((string) $w['heyacd']);
             } else {
                 if ((int) $this->BF['saiji'] === 0 && $this->repo->kiseiExists((string) $row['sisecd'], (string) $row['heyacd'])) {
                     $this->repo->syosaiOto($yn, $yr, $ye, $oto, $this->today);
@@ -507,6 +640,47 @@ class ShisetuTourokuService
 
         [$sta, $end] = $this->koshinRepo->staEnd($yn, $yr);
         $this->repo->kyotuStaEnd($yn, $yr, $sta, $end);
+    }
+
+    /**
+     * 作業用の詳細を予約詳細に書いて、作業用テーブルから消す（現行 SyosaiDispTouroku の tmpTable.Rows.Count = 0 のところ）
+     *
+     * @param array<string, mixed> $w w_yoyakusyosai の1行
+     */
+    private function workToSyosai(array $w, int $ye, bool $flgGenm, int $oto): void
+    {
+        if ($flgGenm) {
+            $w['genmcd'] = $this->AF['genmcd'];
+            $w['genmri'] = $this->AF['genmri'];
+        }
+        // 点検・弾込は料金を 0
+        if (in_array((string) $this->AF['dankai'], ['9', 'H'], true)) {
+            foreach (['skijyr', 'kihonr', 'gokeir', 'akihon', 'akijun', 'atanka', 'pkihon', 'pkijun', 'ptanka', 'nkihon', 'nkijun', 'ntanka'] as $c) {
+                $w[$c] = 0;
+            }
+        }
+        $zei = ShisetuShinkiService::zeiritu($this->master->unyojyoken() ?? [], $this->today);
+        $sise = trim((string) $w['sisecd']);
+        $hey = trim((string) $w['heyacd']);
+        // 音注意：規制マスタにある部屋で、画面の音注意に印があれば 1
+        $otoflg = $this->repo->kiseiExists($sise, $hey) && $oto === 1 ? 1 : 0;
+        $ymd = (int) $w['siyoub'];
+        $syu = HanteiService::syukubi($this->master->calendar($sise, intdiv($ymd, 100)), $sise, $ymd);
+        if ($syu['RET'] === 9) {
+            $this->stop('カレンダーマスタに登録されていない日付が指定されたため、休日区分の判定ができません。');
+        } elseif ($syu['RET'] !== 0) {
+            $this->stop('休日区分の判定に失敗しました。');
+        }
+        $kyukbn = $this->kyukbnGrid((int) $syu['TEKIKBN'], $ymd, $ye);
+        $r = ['ynendo' => $this->yn, 'yrenbn' => $this->yr, 'yoyeda' => $ye, 'entymd' => $this->today, 'kyukbn' => $kyukbn,
+            'zei1' => $zei, 'zei2' => $zei, 'otoflg' => $otoflg];
+        foreach (['siyoub', 'youbcd', 'siyouh1', 'siyouh2', 'statim', 'endtim', 'sisecd', 'heyacd', 'ryoh1', 'ryoh2', 'ryoh3', 'enchoa', 'enchob',
+            'kihonr', 'akihon', 'pkihon', 'nkihon', 'skijyr', 'akijun', 'pkijun', 'nkijun', 'schokr', 'atanka', 'ptanka', 'ntanka', 'junbih',
+            'rihah1', 'rihah2', 'honh1', 'honh2', 'tekyoh', 'sueokih', 'kyurit', 'gokeir', 'genmcd', 'genmri'] as $c) {
+            $r[$c] = $w[$c];
+        }
+        $this->repo->syosaiInsert($r);
+        $this->repo->workDelete($this->sdhms, $this->opecd, $ye);
     }
 
     /** 延長の印を移す（現行：m_eheya の部屋の予約状況に延長の印があれば、その部屋の予約状況に付ける） */

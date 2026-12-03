@@ -110,4 +110,112 @@ class No008ShisetuTourokuRepository extends BaseRepository
         $sql = str_replace('@COL', $col, $this->sql(self::D . 'jyokyo_EnchoSet'));
         $this->execute(DbException::UPDATE, $sql, ['taiymd' => $taiymd, 'sisecd' => $sisecd, 'heyacd' => $heyacd]);
     }
+    // ---------------------------------------------------------------- 区切り4b（採番・新規作成・作業用テーブル）
+
+    /** @return array{newno:int,maxno:int,siyouy:int}|null 予約番号の採番の行（FOR UPDATE） */
+    public function saibanLock(): ?array
+    {
+        $r = $this->selectOne($this->sql(self::D . 'saiban_YoyanoLock'));
+
+        return $r === null ? null : ['newno' => (int) $r['newno'], 'maxno' => (int) $r['maxno'], 'siyouy' => (int) $r['siyouy']];
+    }
+
+    public function saibanUpdate(int $newno, int $rewymd): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'saiban_YoyanoUpdate'), ['newno' => $newno, 'rewymd' => $rewymd]);
+    }
+
+    /** @return list<array{cd:string,nm:string}> 部屋のコンボ（現行 m_code_HeyaComboInit） */
+    public function heyaCombo(string $sisecd, int $siyoub): array
+    {
+        return array_map(static fn ($r) => ['cd' => trim((string) $r['cd']), 'nm' => (string) ($r['nm'] ?? '')],
+            $this->select($this->sql(self::D . 'heya_Combo'), ['sisecd' => $sisecd, 'siyoub' => $siyoub]));
+    }
+
+    /** @return array{cd:string,nm:string}|null コンボに無い部屋コード（現行 m_code_HeyaComboChk） */
+    public function heyaComboChk(string $sisecd, string $heyacd, int $siyoub): ?array
+    {
+        $r = $this->selectOne($this->sql(self::D . 'heya_ComboChk'), ['sisecd' => $sisecd, 'heyacd' => $heyacd, 'siyoub' => $siyoub]);
+
+        return $r === null ? null : ['cd' => trim((string) $r['cd']), 'nm' => (string) ($r['nm'] ?? '')];
+    }
+
+    /** @return array<string, mixed>|null その時間帯に入っている予約状況の1行（無ければ null） */
+    public function jyokyoYoyaku(int $taiymd, string $sisecd, string $heyacd, bool $a, bool $p, bool $n): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'jyokyo_Yoyaku'),
+            ['taiymd' => $taiymd, 'sisecd' => $sisecd, 'heyacd' => $heyacd, 'a' => $a ? 1 : 0, 'p' => $p ? 1 : 0, 'n' => $n ? 1 : 0]);
+    }
+
+    /** @return list<array<string, mixed>> 作業用の予約詳細（施設名・部屋名つき。枝番の順） */
+    public function workList(string $sdhms, int $opeid): array
+    {
+        return $this->select($this->sql(self::D . 'work_List'), ['sdhms' => $sdhms, 'opeid' => $opeid]);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function workRead(string $sdhms, int $opeid, int $yoyeda): ?array
+    {
+        return $this->selectOne($this->sql(self::D . 'work_Read'), ['sdhms' => $sdhms, 'opeid' => $opeid, 'yoyeda' => $yoyeda]);
+    }
+
+    /** @param array<string, mixed> $r */
+    public function workInsert(array $r): void
+    {
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'work_Insert'), $r);
+    }
+
+    public function workDelete(string $sdhms, int $opeid, int $yoyeda): void
+    {
+        $this->execute(DbException::DELETE, $this->sql(self::D . 'work_Delete'), ['sdhms' => $sdhms, 'opeid' => $opeid, 'yoyeda' => $yoyeda]);
+    }
+
+    public function workDeleteFrom(string $sdhms, int $opeid, int $yn, int $yr, int $yoyeda): void
+    {
+        $this->execute(DbException::DELETE, $this->sql(self::D . 'work_DeleteFrom'),
+            ['sdhms' => $sdhms, 'opeid' => $opeid, 'ynendo' => $yn, 'yrenbn' => $yr, 'yoyeda' => $yoyeda]);
+    }
+
+    public function workDeleteAll(string $sdhms, int $opeid): void
+    {
+        $this->execute(DbException::DELETE, $this->sql(self::D . 'work_DeleteAll'), ['sdhms' => $sdhms, 'opeid' => $opeid]);
+    }
+
+    /** @param array<string, mixed> $r 予約詳細に書く値（syosai_Insert の列） */
+    public function syosaiInsert(array $r): void
+    {
+        $this->execute(DbException::INSERT, $this->sql(self::D . 'syosai_Insert'), $r);
+    }
+
+    /** @param array<string, mixed> $r 予約共通の1行（kyotu_Insert の列が全部あること） */
+    public function kyotuInsert(array $r): void
+    {
+        $sql = $this->sql(self::D . 'kyotu_Insert');
+        $body = preg_replace('/^--.*$/m', '', $sql) ?? $sql;
+        preg_match_all('/(?<![:\w]):([a-z_]\w*)/', $body, $m);
+        $p = [];
+        foreach (array_unique($m[1]) as $c) {
+            if (! array_key_exists($c, $r)) {
+                throw new InvalidArgumentException("予約共通の列 {$c} がありません");
+            }
+            $p[$c] = $r[$c];
+        }
+        $this->execute(DbException::INSERT, $sql, $p);
+    }
+
+    /**
+     * 空の予約共通（列の型で、文字は ''・数は 0。新しい予約番号の「読み込んだときの値」＝現行 New YoyakuKyotuData）
+     *
+     * @return array<string, mixed>
+     */
+    public function blankKyotu(): array
+    {
+        $r = [];
+        foreach ($this->select("SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'f_yoyakukyotu' ORDER BY ordinal_position") as $c) {
+            $t = (string) $c['data_type'];
+            $r[(string) $c['column_name']] = in_array($t, ['integer', 'smallint', 'bigint', 'numeric', 'double precision', 'real'], true) ? 0 : '';
+        }
+
+        return $r;
+    }
 }

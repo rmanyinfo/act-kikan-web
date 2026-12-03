@@ -15,7 +15,16 @@
 //   ・打合の「済み」「不要」は押すと打合日に今日（外すと 0000/00/00）を入れ、もう片方を押せなくする。決裁中・決裁済（事業計画）はどちらか1つ
 //   ・減免理由が空なら減免率は 0 で直せない。催物名・顧客名から離れたとき略称が空なら先頭15文字を入れる。音注意顧客は音注意を外せない
 //   ・登録の確認・止めるメッセージはサーバーが現行の順で返す（No.11 と同じ形）。終わったら予約を読み直す
-// まだのもの（押すと「準備中」）：採番・新規作成・予約取消（区切り4b・4c）、帳票（区切り6）、子画面（区切り5）
+// 区切り4b：採番（btnSaiban_Click）・新規作成（btnNew_Click）
+//   ・「採番」で新しい予約番号を取り、施設・部屋・使用日・午前/午後/夜間を選んで「新規作成」で詳細を足す（作業用テーブル w_yoyakusyosai。
+//     一覧に足した行は「登録/更新」「点検」「弾込」で予約詳細に書く）。部屋のコンボは施設と使用日で読み直す（SetShisetu）。
+//     部屋は一覧に無いコードも入れられる（cmbHeya_Validating）。採番・新規作成のあとは登録ボタンが赤紫（btnTouroku_Color_CHG）
+//   ・作業用の詳細があるまま「初期化」「閉じる」は「未登録の予約詳細データがあります。破棄してもよろしいですか。」を聞いて消す（DeleteWorkData）
+//   ・登録のとき作業用の詳細の時間帯がほかの予約と重なったら、サーバーがその詳細から後を消すので一覧を読み直す
+//   ・一覧の「詳細」：台帳から来た予約（催事規模がコンボに無い）は「催事規模を入力し登録/更新してから…」、直したあとは「破棄してもよろしいですか。」を聞く。
+//     作業用の詳細（まだ予約詳細に無い）は開かない（現行も何もしない）
+//   ・現行どおり、予約を読む前・採番の前から入力欄に入れられる
+// まだのもの（押すと「準備中」）：予約取消（区切り4c）、帳票（区切り6）、子画面（区切り5）
 // 2026-12-03 古屋さん依頼「施設予約（No.8）区切り1（表示）」「No.8 施設予約 区切り4（登録・新規作成）」
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
@@ -48,6 +57,8 @@ interface Combos {
 interface Syosai {
   eda: string
   yoyeda: number
+  /** 作業用の詳細（新規作成で足して、まだ登録していない） */
+  work: boolean
   sisenm: string
   heyanm: string
   siyou: string
@@ -94,7 +105,7 @@ interface Confirm {
 }
 type PostResult =
   | { ok: true; message: string; warnings: Message[]; form: Form }
-  | { ok: false; messages: Message[]; confirm: Confirm | null; form: Form | null; warnings: Message[] }
+  | { ok: false; messages: Message[]; confirm: Confirm | null; form: Form | null; warnings: Message[]; reloadGrid?: boolean }
 type Mode = '登録' | '点検' | '弾込'
 const EMPTY: Form = { tx: {}, sel: {}, chk: {} }
 const today = () => {
@@ -103,6 +114,12 @@ const today = () => {
 }
 interface Yoyaku {
   yoyano: string
+  /** 採番した新しい予約番号（予約共通がまだ無い） */
+  isNew: boolean
+  /** 作業用の詳細がある */
+  hasWork: boolean
+  /** 現行 DaiSyoSai（false なら登録するまで詳細を開けない） */
+  daiSyoSai: boolean
   token: string
   k: K
   seikyuZG: number
@@ -150,6 +167,13 @@ const opt = (cs: Code[] | undefined) => (cs ?? []).map((c) => ({ value: c.cd, la
 /** コンボの選び方：コードを数で比べる（現行 CInt(...) = 値） */
 const pick = (cs: Code[] | undefined, v: unknown) => (cs ?? []).find((c) => Number(c.cd) === Number(v) && String(v) !== '')?.cd ?? ''
 const pickS = (cs: Code[] | undefined, v: unknown) => (cs ?? []).find((c) => c.cd === String(v ?? ''))?.cd ?? ''
+/** 画面を開いたときの印（現行 strsdhms = Now.ToString("yyMMddHHmmss")） */
+const makeSdhms = () => {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getFullYear() % 100)}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
+}
+const isoToday = () => today().replace(/\//g, '-')
 
 interface Props {
   user: LoginUser
@@ -182,6 +206,13 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   // 確認の答えを待っている登録（モード・押したときの画面の値・それまでの答え・止めたときの画面の値）。画面だけの確認は after に続きを持つ
   const pending = useRef<{ mode: Mode; form: Form; answers: Record<string, boolean>; back: Form | null } | { after: () => void } | null>(null)
+  const sdhms = useRef(makeSdhms())
+  // 新規作成の施設・部屋・使用日・時間帯（現行 cmbShisetu・cmbHeya・dtpShiyoubi・chkAM・chkPM・chkNT）
+  const [sise, setSise] = useState('')
+  const [heyaList, setHeyaList] = useState<Code[]>([])
+  const [heyaTxt, setHeyaTxt] = useState('')
+  const [siyoub, setSiyoub] = useState(isoToday())
+  const [amPmNt, setAmPmNt] = useState({ chkAM: false, chkPM: false, chkNT: false })
 
   const fail = (e: unknown) => setMessages(e instanceof ApiError ? e.messages : [{ title: TITLE, message: String(e) }])
   const notYet = (t: string) => setMessages([{ title: TITLE, message: `「${t}」は準備中です。` }])
@@ -199,6 +230,8 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     // 閉じたら編集中の印を消す（現行 FormClosed → yoyaku_fdel）
     return () => {
       if (locked.current) void apiSend('DELETE', '/seikyu/no023/lock', {}).catch(() => undefined)
+      // 現行 FormClosed → DeleteWorkData
+      void apiSend('DELETE', `${API}/work`, { sdhms: sdhms.current }).catch(() => undefined)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -214,25 +247,27 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     }
   }
 
-  /** 予約読込（現行 btnYoyRead_Click → ReadYoyaku） */
-  const readYoyaku = async (no: string, before: Message[] = []) => {
+  /** 予約読込（現行 btnYoyRead_Click → ReadYoyaku）。keep：採番のあと（入れた値・読んだ顧客はそのまま） */
+  const readYoyaku = async (no: string, before: Message[] = [], keep = false) => {
     const v = no.trim()
     if (v === '') return setMessages([{ title: TITLE, message: '予約番号を入力してください。' }])
     if (v.length < 7) return setMessages([{ title: TITLE, message: '予約番号を正しく入力してください。' }])
     setBusy(true)
     try {
-      const r = await apiGet<Yoyaku>(`${API}/yoyaku?yoyano=${encodeURIComponent(v)}`)
+      const r = await apiGet<Yoyaku>(`${API}/yoyaku?yoyano=${encodeURIComponent(v)}&sdhms=${sdhms.current}`)
       setY(r)
-      setEd(EMPTY)
-      setKokDirty(false)
       if (before.length > 0 || r.messages.length > 0) setMessages([...before, ...r.messages])
       setYoyano(r.yoyano)
-      setKokcd(String(r.k.kokcd))
+      if (!keep) {
+        setEd(EMPTY)
+        setKokDirty(false)
+        setKokcd(String(r.k.kokcd))
+        setKok(null)
+        setRenIdx(-1)
+      }
       setBiko1(r.biko1)
       setDesc(false)
       setOutai(combos?.outai[0]?.cd ?? '')
-      setKok(null)
-      setRenIdx(-1)
       await lock(r.yoyano)
     } catch (e) {
       fail(e)
@@ -248,11 +283,9 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       const r = await apiGet<Kokyaku>(`${API}/kokyaku?kokcd=${encodeURIComponent(cd.trim())}`)
       setKok(r)
       setRenIdx(r.tanto.length > 0 ? 0 : -1)
-      if (y) {
-        // 顧客の欄は読んだ顧客の値になる（直した値は捨てる）
-        setKokDirty(true)
-        setEd((x) => ({ tx: Object.fromEntries(Object.entries(x.tx).filter(([n]) => !KOK_TX.includes(n))), sel: x.sel, chk: x.chk }))
-      }
+      // 顧客の欄は読んだ顧客の値になる（直した値は捨てる）
+      if (y) setKokDirty(true)
+      setEd((x) => ({ tx: Object.fromEntries(Object.entries(x.tx).filter(([n]) => !KOK_TX.includes(n))), sel: x.sel, chk: x.chk }))
     } catch (e) {
       fail(e)
     }
@@ -275,8 +308,103 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     setConfirm({ id: '', title: TITLE, message: '予約データが変更されております。破棄してもよろしいですか。', yesNo: false, defaultCancel: true, proceedOnCancel: false })
   }
 
+  /** 作業用の詳細があるまま離れるときの確認（現行 btnClearAll_Click・btnClose_Click の ReadYoyakuSyosaiWorkList） */
+  const workCheck = (after: () => void) => {
+    if (!y?.hasWork) return after()
+    pending.current = { after }
+    setConfirm({ id: '', title: TITLE, message: '未登録の予約詳細データがあります。破棄してもよろしいですか。', yesNo: false, defaultCancel: true, proceedOnCancel: false })
+  }
+  /** 作業用の詳細を消す（現行 DeleteWorkData） */
+  const deleteWork = () => apiSend('DELETE', `${API}/work`, { sdhms: sdhms.current }).catch(() => undefined)
+
+  /** 採番（現行 btnSaiban_Click → YoyakuSaiban） */
+  const saiban = async () => {
+    setBusy(true)
+    try {
+      const r = await apiSend<{ yoyano: string }>('POST', `${API}/saiban`, {})
+      await readYoyaku(r.yoyano, [], true)
+    } catch (e) {
+      fail(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** 予約詳細の一覧だけ読み直す（新規作成のあと・登録で重なった作業用の詳細を消したあと） */
+  const reloadGrid = async (no: string, canIchibu: boolean) => {
+    const r = await apiGet<{ syosai: Syosai[]; hasWork: boolean; startDate: string; endDate: string }>(`${API}/grid?yoyano=${no}&sdhms=${sdhms.current}`)
+    setY((x) =>
+      x
+        ? {
+            ...x,
+            syosai: r.syosai,
+            hasWork: r.hasWork,
+            // 現行 btnNew_Click：詳細を足すと「キャン中」の全部は一部
+            can: canIchibu && x.can === '全部' ? '一部' : x.can,
+            k: { ...x.k, startDate: r.startDate, endDate: r.endDate },
+          }
+        : x,
+    )
+  }
+
+  /** 部屋のコンボ（現行 SetShisetu：施設と使用日で読み直す。選んでいた部屋はそのまま） */
+  const loadHeya = async (cd: string, ymd: string) => {
+    if (cd === '') return setHeyaList([])
+    try {
+      const r = await apiGet<{ list: Code[] }>(`${API}/heya?sisecd=${cd}&siyoub=${ymd.replace(/-/g, '')}`)
+      setHeyaList(r.list)
+    } catch (e) {
+      fail(e)
+    }
+  }
+  /** 部屋のコードを入れて離れたとき（現行 cmbHeya_Validating） */
+  const checkHeya = async () => {
+    let t = heyaTxt.trim()
+    if (t === '') return
+    if (/^\d+$/.test(t)) t = t.padStart(4, '0')
+    const hit = heyaList.find((h) => t.startsWith(h.cd))
+    if (hit) return setHeyaTxt(`${hit.cd} : ${hit.nm}`)
+    try {
+      const r = await apiGet<{ heya: Code | null }>(`${API}/heya?sisecd=${sise}&siyoub=${siyoub.replace(/-/g, '')}&heyacd=${encodeURIComponent(t.slice(0, 4))}`)
+      if (r.heya) {
+        setHeyaList((x) => [...x, r.heya as Code])
+        return setHeyaTxt(`${r.heya.cd} : ${r.heya.nm}`)
+      }
+    } catch {
+      // 見つからなければ下のメッセージ
+    }
+    setHeyaTxt('')
+    setMessages([{ title: '警告', message: '部屋コードが正しくありません。' }])
+  }
+  /** 新規作成（現行 btnNew_Click） */
+  const shinki = async () => {
+    const hcd = heyaTxt.slice(0, 4)
+    setBusy(true)
+    try {
+      const r = await apiSend<{ warnings: Message[] }>('POST', `${API}/shinki`, {
+        yoyano: y?.yoyano ?? '',
+        sdhms: sdhms.current,
+        sisecd: sise,
+        heyacd: heyaList.some((h) => h.cd === hcd) ? hcd : '',
+        siyoub: Number(siyoub.replace(/-/g, '')),
+        am: amPmNt.chkAM,
+        pm: amPmNt.chkPM,
+        nt: amPmNt.chkNT,
+        genmcd: sv('cmbGenmencd'),
+        genmri: Number(sv('numGenmenRate') || 0),
+      })
+      if (r.warnings.length > 0) setMessages(r.warnings)
+      if (y) await reloadGrid(y.yoyano, true)
+    } catch (e) {
+      fail(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   /** 初期化（現行 btnClearAll_Click） */
   const clearAll = () => {
+    void deleteWork()
     setEd(EMPTY)
     setKokDirty(false)
     if (locked.current) void apiSend('DELETE', '/seikyu/no023/lock', {}).catch(() => undefined)
@@ -287,6 +415,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     setKokcd('')
     setBiko1('')
     setEditName('')
+    sdhms.current = makeSdhms()
   }
 
   // ── 表示する値（予約を読んだときは予約の値、顧客だけ読んだときは顧客の値。現行も同じ欄に入れていた）
@@ -386,9 +515,11 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const ck = (n: string) => (n in ed.chk ? ed.chk[n] : !!baseChk[n])
   const form = (): Form => ({ tx: { ...baseTx, ...ed.tx }, sel: { ...baseSel, ...ed.sel }, chk: { ...baseChk, ...ed.chk } })
   const lockedByOther = editName !== ''
-  // 直せるのは、読み込んだ予約で、ほかの人が編集中でなく、収入確定でないとき（現行 Update_Chk・SkakFlg）
-  const editable = !!y && !lockedByOther && !y.kakutei
-  const dirty = !!y && (kokDirty || kokcd !== String(k.kokcd ?? '') || Object.keys(ed.tx).length + Object.keys(ed.sel).length + Object.keys(ed.chk).length > 0)
+  // 直せるのは、ほかの人が編集中でなく、収入確定でないとき（現行 Update_Chk・SkakFlg。現行は予約を読む前・採番の前も入れられる）
+  const editable = !lockedByOther && !y?.kakutei
+  // 直した（採番した・新規作成で詳細を足した も同じ。現行 btnSaiban_Click・btnNew_Click → 登録ボタンが赤紫）
+  const dirty =
+    !!y?.isNew || !!y?.hasWork || kokDirty || kokcd !== String(k.kokcd ?? '') || Object.keys(ed.tx).length + Object.keys(ed.sel).length + Object.keys(ed.chk).length > 0
   // 段階に合う登録ボタン（現行 btnTouroku_Color_CHG）
   const dankaiNm = String(k.dankaiNm ?? '')
   const tourokuBtn = dankaiNm === '弾込' ? 'btnHikikomi' : dankaiNm === '点検' ? 'btnTenkenTouroku' : 'btnTouroku'
@@ -497,11 +628,27 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'cmbOutai':
         return { value: outai, noBlank: true, items: opt(combos?.outai), disabled: !y, onChange: (s) => { setOutai(s); void reloadBiko(s, desc) } }
       case 'cmbShisetu':
-        return { value: '', items: opt(combos?.shisetu), disabled: true }
-      case 'cmbHeya':
-        return { value: '', items: [], disabled: true }
+        return {
+          value: sise,
+          items: opt(combos?.shisetu),
+          disabled: !editable,
+          onChange: (s) => {
+            setSise(s)
+            void loadHeya(s, siyoub)
+          },
+        }
       case 'dtpShiyoubi':
-        return { value: '', disabled: true }
+        return {
+          value: siyoub,
+          disabled: !editable,
+          onChange: (s) => {
+            if (s === '') return
+            setSiyoub(s)
+            // 現行 dtpShiyoubi_Validating
+            if (sise === '') return setMessages([{ title: '警告', message: '施設コードをセットしてください。' }])
+            void loadHeya(sise, s)
+          },
+        }
       case 'chkKounou':
       case 'chkRieki':
       case 'chkWebReg':
@@ -524,7 +671,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'chkAM':
       case 'chkPM':
       case 'chkNT':
-        return { checked: false, disabled: true }
+        return { checked: amPmNt[c.n], disabled: !editable, onCheck: (v) => setAmPmNt((x) => ({ ...x, [c.n]: v })) }
       case 'chkTDisp':
         return { checked: tDisp, onCheck: setTDisp, disabled: !y }
     }
@@ -539,7 +686,8 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const disabled = (n: string) => {
     if (n === 'btnClose' || n === 'btnClearAll') return false
     if (n === 'btnYoyRead') return !!y || busy
-    if (n === 'btnSaiban') return !!y
+    if (n === 'btnSaiban') return !!y || busy
+    if (n === 'btnNew') return busy || !editable || (!!y && !b.btnNew)
     if (n === 'btnKokRead') return y ? !b.btnKokRead : false
     if (!y) return !['btnKokyakuSyokai', 'btnYoyakuSyokai', 'btnMitusyo', 'btnNew', 'btnCancelMati'].includes(n)
     if (lockedByOther && LOCK_OFF.includes(n)) return true
@@ -557,6 +705,8 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const buttonClass = (n: string): string | undefined => {
     if (!y) return undefined
     if (dirty && n === tourokuBtn) return 'win-fc-fuchsia'
+    // 現行 btnSaiban_Click：採番すると3つの登録ボタンが赤紫
+    if (y.isNew && (n === 'btnTouroku' || n === 'btnTenkenTouroku' || n === 'btnHikikomi')) return 'win-fc-fuchsia'
     if (n === 'btnPrtKKakunin' && kyp) return 'win-fc-red'
     if (n === 'btnAzukin' && (kok ? kok.azukin : y.azukin)) return 'win-fc-red'
     if (n === 'btnCMSyokai' && y.cancelmati) return 'win-bc-info'
@@ -568,9 +718,17 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const onButton = (n: string) => {
     switch (n) {
       case 'btnClose':
-        return discardCheck(onClose)
+        // 現行 btnClose_Click：作業用の詳細の確認（OK ですぐ消す）→ 直した確認
+        return workCheck(() => {
+          if (y?.hasWork) void deleteWork()
+          discardCheck(onClose)
+        })
       case 'btnClearAll':
-        return discardCheck(clearAll)
+        return workCheck(() => discardCheck(clearAll))
+      case 'btnSaiban':
+        return void saiban()
+      case 'btnNew':
+        return void shinki()
       case 'btnTouroku':
         return post('登録', form(), {})
       case 'btnTenkenTouroku':
@@ -603,7 +761,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const post = (mode: Mode, f: Form, answers: Record<string, boolean>) => {
     if (!y) return
     setBusy(true)
-    apiSend<PostResult>('POST', `${API}/touroku`, { yoyano: y.yoyano, mode, token: y.token, ...f, answers })
+    apiSend<PostResult>('POST', `${API}/touroku`, { yoyano: y.yoyano, mode, token: y.token, sdhms: sdhms.current, ...f, answers })
       .then((r) => {
         if (r.ok) {
           pending.current = null
@@ -619,6 +777,8 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
         applyForm(r.form)
         const ms = [...r.warnings, ...r.messages]
         if (ms.length > 0) setMessages(ms)
+        // 重なった作業用の詳細をサーバーが消した（現行 SyosaiWORKLIST_DELETE → InsertBeforeSyosai）
+        if (r.reloadGrid) return reloadGrid(y.yoyano, false)
       })
       .catch(fail)
       .finally(() => setBusy(false))
@@ -674,6 +834,13 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   }
 
   const rows = (y?.syosai ?? []).filter((r) => !tDisp || r.torflg !== 2)
+  /** 一覧の「詳細」（現行 dgvSyosai_CellContentClick） */
+  const openDetail = (r: Syosai) => {
+    if (!y) return
+    if (!y.daiSyoSai) return setMessages([{ title: TITLE, message: '催事規模を入力し登録/更新してから予約詳細を選択してください。' }])
+    // 作業用の詳細はまだ予約詳細に無いので開かない（現行も何もしない）
+    discardCheck(() => (r.work ? undefined : setDetail(r.yoyeda)))
+  }
   const SY_COLS: [string, number, 'left' | 'center' | 'right'][] = [
     [' ', 45, 'center'], ['枝番', 40, 'left'], ['使用施設', 150, 'left'], ['使用部屋', 210, 'left'], ['使用日', 90, 'center'], ['曜日', 30, 'center'],
     ['時間帯1', 30, 'center'], ['時間帯2', 30, 'center'], ['開始時刻', 45, 'right'], ['終了時刻', 45, 'right'], ['打合', 30, 'center'], ['諸室', 30, 'center'],
@@ -719,6 +886,27 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
           btnBIKO: !!b.btnBIKO,
         }}
         render={{
+          // 部屋（現行は一覧から選ぶか、部屋コードを入れる ComboBox。Web版は候補つきの文字の欄）
+          cmbHeya: (
+            <>
+              <input
+                className="win-input"
+                style={{ width: '100%', height: '100%' }}
+                aria-label="cmbHeya"
+                list="no008-heya"
+                value={heyaTxt}
+                disabled={!editable}
+                maxLength={40}
+                onChange={(e) => setHeyaTxt(e.target.value)}
+                onBlur={() => void checkHeya()}
+              />
+              <datalist id="no008-heya">
+                {heyaList.map((h) => (
+                  <option key={h.cd} value={`${h.cd} : ${h.nm}`} />
+                ))}
+              </datalist>
+            </>
+          ),
           cmbRenkj: kok ? undefined : (
             <input
               className="win-input"
@@ -750,7 +938,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
                     return (
                       <tr key={r.yoyeda} style={{ background: bg, height: 30 }}>
                         <td style={{ padding: 1, textAlign: 'center' }}>
-                          <button type="button" className="win-btn" style={{ fontSize: 12, padding: '0 6px' }} onClick={() => setDetail(r.yoyeda)}>
+                          <button type="button" className="win-btn" style={{ fontSize: 12, padding: '0 6px' }} onClick={() => openDetail(r)}>
                             詳細
                           </button>
                         </td>

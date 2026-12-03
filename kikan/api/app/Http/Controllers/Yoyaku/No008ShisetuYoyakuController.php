@@ -7,7 +7,9 @@ namespace App\Http\Controllers\Yoyaku;
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Seikyu\No023SeikyuJohoController;
+use App\Repositories\Yoyaku\No008ShisetuTourokuRepository;
 use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
+use App\Services\Yoyaku\No008\ShisetuShinkiService;
 use App\Services\Yoyaku\No008\ShisetuTourokuService;
 use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
@@ -27,15 +29,26 @@ use Illuminate\Http\Request;
  *     確認・止めるときは No.11 と同じ形（ok:false・messages・confirm・form・warnings）で返し、画面は答え（answers）を付けて送り直す。
  *     予約の読込で返す token（予約共通の値の印）で、ほかの人が変えていないかを確かめる（現行 UpdateMaeCheck）。
  *     2026-12-03 古屋さん依頼「No.8 施設予約 区切り4（登録・新規作成）」
+ *   POST /api/yoyaku/no008/saiban           予約番号の採番（btnSaiban_Click → YoyakuSaiban）。採番した番号はセッションに覚え、その番号だけ「新しい予約」として読み・登録できる
+ *   GET  /api/yoyaku/no008/heya?sisecd=&siyoub=[&heyacd=]   部屋のコンボ（SetShisetu）・コンボに無い部屋コード（cmbHeya_Validating）
+ *   POST /api/yoyaku/no008/shinki           新規作成（btnNew_Click）：作業用テーブル w_yoyakusyosai に詳細を足す
+ *   GET  /api/yoyaku/no008/grid?yoyano=&sdhms=   予約詳細の一覧（予約詳細＋この画面の作業用の詳細）
+ *   DELETE /api/yoyaku/no008/work           作業用の詳細を消す（DeleteWorkData：初期化・閉じる・読み直す前）
+ *   sdhms は画面を開いたときの印（現行 strsdhms＝yyMMddHHmmss）。画面が作って送る。作業用の詳細はこの印とログインした人で読む。
  * 「編集中」の印は No.23 と同じ（/api/seikyu/no023/lock）。
  * ボタンの押せる・押せないは、現行 ReadYoyaku の順のとおりに組み立てて返す（btn）。
  * 2026-12-03 古屋さん依頼「施設予約（No.8）区切り1（表示）」
  */
 class No008ShisetuYoyakuController extends Controller
 {
+    /** 採番した予約番号を覚えるセッションのキー（2026-12-03 区切り4b） */
+    private const SAIBAN_KEY = 'no008_saiban';
+
     public function __construct(
         private readonly No008ShisetuYoyakuRepository $repo,
         private readonly ShisetuTourokuService $touroku,
+        private readonly ShisetuShinkiService $shinki,
+        private readonly No008ShisetuTourokuRepository $trepo,
     ) {
     }
 
@@ -60,16 +73,27 @@ class No008ShisetuYoyakuController extends Controller
     /** 予約の読込（現行 ReadYoyaku） */
     public function yoyaku(Request $request): JsonResponse
     {
-        $v = $request->validate(['yoyano' => ['required', 'string', 'max:10']]);
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/']]);
         $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
         if (strlen($no) < 7) {
             throw new KikanMessageException('施設予約', '予約番号を正しく入力してください。', 422);
         }
         $yn = (int) substr($no, 0, 2);
         $yr = (int) substr($no, 2, 5);
+        $sdhms = (string) ($v['sdhms'] ?? '');
+        $opecd = $this->opecd($request);
         $k = $this->repo->kyotu($yn, $yr);
+        $isNew = false;
         if ($k === null) {
-            throw new KikanMessageException('施設予約', '予約情報が見つかりませんでした。', 404);
+            if (! $this->saibanZumi($request, $yn, $yr)) {
+                throw new KikanMessageException('施設予約', '予約情報が見つかりませんでした。', 404);
+            }
+            // 採番した新しい予約番号（予約共通はまだ無い。現行 btnSaiban のあとの画面）
+            $isNew = true;
+            $k = $this->trepo->blankKyotu();
+            $k['ynendo'] = $yn;
+            $k['yrenbn'] = $yr;
+            $k['dankai'] = '0';
         }
         $dankai = trim((string) $k['dankai']);
         if ($dankai === 'M') {
@@ -94,7 +118,7 @@ class No008ShisetuYoyakuController extends Controller
 
         // 予約段階（コードマスタの名前を、段階と日付・決裁で読み替える）
         $kypymd = $i('kypymd');
-        $label = $this->repo->codeName('DANKAI', $dankai);
+        $label = $isNew ? '' : $this->repo->codeName('DANKAI', $dankai);
         if ($dankai === '1' && $kypymd !== 0) {
             $label = '仮予約';
         }
@@ -111,23 +135,8 @@ class No008ShisetuYoyakuController extends Controller
             $label = '申込書決裁中';
         }
 
-        // 予約詳細の一覧（取消（torflg=2）は灰色。メモは台帳メモの有無で上書き＝現行どおり）
-        $syosai = [];
-        foreach ($this->repo->syosaiList($yn, $yr) as $r) {
-            $m = $this->repo->memoCount((string) $r['施設コード'], (string) $r['部屋コード'], (int) $r['処理日付']);
-            $memo = ($m['a'] ? 'A' : '') . ($m['p'] ? 'P' : '') . ($m['n'] ? 'N' : '');
-            $syosai[] = [
-                'eda' => (string) $r['枝番'], 'yoyeda' => (int) $r['処理枝番'],
-                'sisecd' => trim((string) $r['施設コード']), 'sisenm' => (string) ($r['使用施設'] ?? ''),
-                'heyacd' => trim((string) $r['部屋コード']), 'heyanm' => (string) ($r['使用部屋'] ?? ''),
-                'siyou' => (string) $r['使用日'], 'siyoub' => (int) $r['処理日付'], 'youbi' => (string) ($r['曜日'] ?? ''),
-                'h1' => trim((string) ($r['時間帯1'] ?? '')), 'h2' => trim((string) ($r['時間帯2'] ?? '')),
-                'sta' => (string) ($r['開始時刻'] ?? ''), 'end' => (string) ($r['終了時刻'] ?? ''),
-                'torflg' => (int) $r['取消'], 'torDisp' => (string) $r['表示取消'], 'biko' => (string) ($r['備考'] ?? ''),
-                'uchi' => (string) $r['打合'], 'syo' => (string) $r['諸室'], 'bih' => (string) $r['備品'], 'zatu' => (string) $r['雑収'],
-                'ryo' => trim((string) ($r['使用料'] ?? '')), 'memo' => $memo === 'APN' ? 'Z' : $memo, 'can' => (string) $r['キャン中'],
-            ];
-        }
+        // 予約詳細の一覧（予約詳細＋この画面の作業用の詳細）
+        [$syosai, $hasWork] = $this->syosaiDisp($yn, $yr, $sdhms, $opecd);
 
         // 請求の一覧（未納は入金日を出さない）と入金状態の表示
         $seikyu = array_map(fn ($r) => [
@@ -142,6 +151,10 @@ class No008ShisetuYoyakuController extends Controller
         $cancelmati = $this->cancelmati($syosai);
         $sup = $this->repo->supports($yn, $yr);
         $can = $this->canCount($yn, $yr);
+        // 現行 btnNew_Click：詳細を足すと「キャン中」の全部は一部になる
+        if ($hasWork && $can === '全部') {
+            $can = '一部';
+        }
         $net = '';
         foreach ($this->repo->syosaiNet($yn, $yr) as $r) {
             if ((string) $r['net'] === '0') {
@@ -168,12 +181,23 @@ class No008ShisetuYoyakuController extends Controller
             $messages[] = ['title' => '施設予約', 'message' => '収入確定が終わっているため、データの変更はできません。'];
         }
 
+        [$staDisp, $endDisp] = $this->staEndDisp($syosai, $hasWork, $sta !== 0 ? $sta : $i('staymd'), $end !== 0 ? $end : $i('endymd'));
+        $btn = $this->buttons($k, $label, $syosai !== [], $kakutei, $sup);
+        if ($isNew) {
+            // 現行 btnSaiban_Click：サポートサービス入力・料金情報（btnRyokin）・帳票（disp1・disp2）は押せない
+            $btn['btnSSinp'] = false;
+        }
+
         return response()->json([
             'yoyano' => $yoyano,
+            'isNew' => $isNew,
+            'hasWork' => $hasWork,
+            // 現行 DaiSyoSai：読み込んだ予約の催事規模がコンボに無い（台帳から新規登録で来た）ときは、登録するまで詳細を開けない
+            'daiSyoSai' => $isNew || in_array($i('saiji'), array_map(static fn ($c) => (int) trim((string) $c['cd']), array_filter($this->repo->codes('SAIJI', false), static fn ($c) => trim((string) $c['cd']) !== '')), true),
             'token' => ShisetuTourokuService::token($k),
             'k' => [
                 'dankai' => $dankai, 'dankaiNm' => $label, 'jyoutai' => $this->repo->codeName('SEISYU', $s('seiinf')),
-                'startDate' => $ymd($sta !== 0 ? $sta : $i('staymd')), 'endDate' => $ymd($end !== 0 ? $end : $i('endymd')),
+                'startDate' => $ymd($staDisp), 'endDate' => $ymd($endDisp),
                 'evesu' => $i('evesu'), 'ninzu' => $i('ninzu'), 'moyonm' => $s('moyonm'), 'moyorya' => $s('moyorya'),
                 'kokcd' => trim($s('kokcd')), 'kokkj' => $s('kokkj'), 'kokkn' => $s('kokkn'), 'kokrya' => $s('kokrya'), 'kokpst' => $s('kokpst'),
                 'addr1' => $s('addr1'), 'addr2' => $s('addr2'), 'addr3' => $s('addr3'), 'addr4' => $s('addr4'),
@@ -217,7 +241,7 @@ class No008ShisetuYoyakuController extends Controller
             'kakutei' => $kakutei,
             // 予約詳細（No.11）に渡す「収入確定済」（現行 kakflg = 2 だけ。2026-12-03 区切り2）
             'kakflg2' => $i('kakflg') === 2,
-            'btn' => $this->buttons($k, $label, $syosai !== [], $kakutei, $sup),
+            'btn' => $btn,
             'messages' => $messages,
         ]);
     }
@@ -457,6 +481,7 @@ class No008ShisetuYoyakuController extends Controller
             'sel' => ['required', 'array'],
             'chk' => ['required', 'array'],
             'answers' => ['nullable', 'array'],
+            'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
         ]);
         $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
         if (strlen($no) < 7) {
@@ -468,11 +493,182 @@ class No008ShisetuYoyakuController extends Controller
         $form = SyosaiForm::fromRequest($v);
         $answers = array_map(static fn ($a) => (bool) $a, is_array($v['answers'] ?? null) ? $v['answers'] : []);
         try {
-            $r = $this->touroku->touroku($opecd, $yn, $yr, $v['mode'], (string) ($v['token'] ?? ''), $form, $answers);
+            $r = $this->touroku->touroku($opecd, $yn, $yr, $v['mode'], (string) ($v['token'] ?? ''), $form, $answers,
+                (string) ($v['sdhms'] ?? ''), $this->saibanZumi($request, $yn, $yr));
         } catch (SyosaiStopException $e) {
-            return response()->json(['ok' => false, 'messages' => $e->messages, 'confirm' => $e->confirm, 'form' => $e->form, 'warnings' => $e->warnings]);
+            return response()->json(['ok' => false, 'messages' => $e->messages, 'confirm' => $e->confirm, 'form' => $e->form, 'warnings' => $e->warnings,
+                'reloadGrid' => $this->touroku->reloadGrid]);
         }
 
         return response()->json(['ok' => true] + $r);
+    }
+
+    // ================================================================ 区切り4b（採番・新規作成・作業用テーブル）2026-12-03
+
+    /** 予約番号の採番（現行 btnSaiban_Click → YoyakuSaiban） */
+    public function saiban(Request $request): JsonResponse
+    {
+        $no = $this->shinki->saiban((int) date('Ymd'));
+        $list = (array) $request->session()->get(self::SAIBAN_KEY, []);
+        $list[] = $no;
+        $request->session()->put(self::SAIBAN_KEY, array_values(array_unique(array_slice($list, -50))));
+
+        return response()->json(['yoyano' => $no]);
+    }
+
+    /** 部屋のコンボ（現行 SetShisetu）。heyacd を付けるとコンボに無い部屋コードを見る（現行 cmbHeya_Validating の m_code_HeyaComboChk） */
+    public function heya(Request $request): JsonResponse
+    {
+        $v = $request->validate(['sisecd' => ['required', 'string', 'max:2'], 'siyoub' => ['required', 'integer'], 'heyacd' => ['nullable', 'string', 'max:4']]);
+        if (($v['heyacd'] ?? '') !== '') {
+            return response()->json(['heya' => $this->trepo->heyaComboChk($v['sisecd'], (string) $v['heyacd'], (int) $v['siyoub'])]);
+        }
+
+        return response()->json(['list' => $this->trepo->heyaCombo($v['sisecd'], (int) $v['siyoub'])]);
+    }
+
+    /** 新規作成（現行 btnNew_Click） */
+    public function shinki(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['nullable', 'string', 'max:10'], 'sdhms' => ['required', 'string', 'regex:/^\d{12}$/'],
+            'sisecd' => ['nullable', 'string', 'max:2'], 'heyacd' => ['nullable', 'string', 'max:4'], 'siyoub' => ['required', 'integer', 'between:19000101,29991231'],
+            'am' => ['required', 'boolean'], 'pm' => ['required', 'boolean'], 'nt' => ['required', 'boolean'],
+            'genmcd' => ['nullable', 'string', 'max:10'], 'genmri' => ['nullable', 'integer'],
+        ]);
+        $no = preg_replace('/\D/', '', (string) ($v['yoyano'] ?? '')) ?? '';
+        if (strlen($no) >= 7) {
+            $yn = (int) substr($no, 0, 2);
+            $yr = (int) substr($no, 2, 5);
+            $k = $this->repo->kyotu($yn, $yr);
+            // 現行は、予約が無い番号・取消・収入確定の予約では新規作成のボタンが押せない（念のためサーバーでも見る）
+            if ($k === null ? ! $this->saibanZumi($request, $yn, $yr)
+                : ((int) $k['torflg'] !== 0 || (int) $k['kakflg'] === 2 || ((int) $k['kyokab'] !== 0 && (int) $k['kyokab'] <= 20190930))) {
+                throw new KikanMessageException('施設予約', '予約詳細を追加できない予約です。', 422);
+            }
+        }
+        $warnings = $this->shinki->shinki($this->opecd($request), $v['sdhms'], $no, [
+            'sisecd' => trim((string) ($v['sisecd'] ?? '')), 'heyacd' => trim((string) ($v['heyacd'] ?? '')), 'siyoub' => (int) $v['siyoub'],
+            'am' => (bool) $v['am'], 'pm' => (bool) $v['pm'], 'nt' => (bool) $v['nt'],
+            'genmcd' => trim((string) ($v['genmcd'] ?? '')), 'genmri' => (int) ($v['genmri'] ?? 0),
+        ], (int) date('Ymd'));
+
+        return response()->json(['warnings' => $warnings]);
+    }
+
+    /** 予約詳細の一覧だけ（新規作成のあと・重なりで作業用の詳細を消したあと） */
+    public function grid(Request $request): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/']]);
+        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException('施設予約', '予約番号を正しく入力してください。', 422);
+        }
+        $yn = (int) substr($no, 0, 2);
+        $yr = (int) substr($no, 2, 5);
+        [$syosai, $hasWork] = $this->syosaiDisp($yn, $yr, (string) ($v['sdhms'] ?? ''), $this->opecd($request));
+        [$sta, $end] = $this->repo->staEnd($yn, $yr);
+        $k = $this->repo->kyotu($yn, $yr);
+        [$s, $e] = $this->staEndDisp($syosai, $hasWork, $sta !== 0 ? $sta : (int) ($k['staymd'] ?? 0), $end !== 0 ? $end : (int) ($k['endymd'] ?? 0));
+        $ymd = fn (int $d) => sprintf('%04d/%02d/%02d', intdiv($d, 10000), intdiv($d, 100) % 100, $d % 100);
+
+        return response()->json(['syosai' => $syosai, 'hasWork' => $hasWork, 'startDate' => $ymd($s), 'endDate' => $ymd($e)]);
+    }
+
+    /** 作業用の詳細を消す（現行 DeleteWorkData） */
+    public function workDelete(Request $request): JsonResponse
+    {
+        $v = $request->validate(['sdhms' => ['required', 'string', 'regex:/^\d{12}$/']]);
+        $this->trepo->tx(fn () => $this->trepo->workDeleteAll($v['sdhms'], $this->opecd($request)));
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * 画面の予約詳細の一覧（予約詳細は現行 ReadYoyaku の一覧。作業用の詳細は現行 btnNew_Click で一覧に足す行）
+     *
+     * @return array{0: list<array<string, mixed>>, 1: bool}
+     */
+    private function syosaiDisp(int $yn, int $yr, string $sdhms, int $opecd): array
+    {
+        // 予約詳細（取消（torflg=2）は灰色。メモは台帳メモの有無で上書き＝現行どおり）
+        $syosai = [];
+        foreach ($this->repo->syosaiList($yn, $yr) as $r) {
+            $m = $this->repo->memoCount((string) $r['施設コード'], (string) $r['部屋コード'], (int) $r['処理日付']);
+            $memo = ($m['a'] ? 'A' : '') . ($m['p'] ? 'P' : '') . ($m['n'] ? 'N' : '');
+            $syosai[] = [
+                'eda' => (string) $r['枝番'], 'yoyeda' => (int) $r['処理枝番'],
+                'sisecd' => trim((string) $r['施設コード']), 'sisenm' => (string) ($r['使用施設'] ?? ''),
+                'heyacd' => trim((string) $r['部屋コード']), 'heyanm' => (string) ($r['使用部屋'] ?? ''),
+                'siyou' => (string) $r['使用日'], 'siyoub' => (int) $r['処理日付'], 'youbi' => (string) ($r['曜日'] ?? ''),
+                'h1' => trim((string) ($r['時間帯1'] ?? '')), 'h2' => trim((string) ($r['時間帯2'] ?? '')),
+                'sta' => (string) ($r['開始時刻'] ?? ''), 'end' => (string) ($r['終了時刻'] ?? ''),
+                'torflg' => (int) $r['取消'], 'torDisp' => (string) $r['表示取消'], 'biko' => (string) ($r['備考'] ?? ''),
+                'uchi' => (string) $r['打合'], 'syo' => (string) $r['諸室'], 'bih' => (string) $r['備品'], 'zatu' => (string) $r['雑収'],
+                'ryo' => trim((string) ($r['使用料'] ?? '')), 'memo' => $memo === 'APN' ? 'Z' : $memo, 'can' => (string) $r['キャン中'], 'work' => false,
+            ];
+        }
+        $hasWork = false;
+        $have = array_column($syosai, 'yoyeda');
+        $youbi = ['日', '月', '火', '水', '木', '金', '土'];
+        foreach ($sdhms === '' ? [] : $this->trepo->workList($sdhms, $opecd) as $w) {
+            if ((int) $w['ynendo'] !== $yn || (int) $w['yrenbn'] !== $yr || in_array((int) $w['yoyeda'], $have, true)) {
+                continue;
+            }
+            $d = (int) $w['siyoub'];
+            $dt = \DateTimeImmutable::createFromFormat('!Ymd', sprintf('%08d', $d));
+            $hasWork = true;
+            // 現行 btnNew_Click で足した行：打合・諸室・備品・雑収・メモ・キャン中は空、使用料は 0
+            $syosai[] = [
+                'eda' => sprintf('%03d', (int) $w['yoyeda']), 'yoyeda' => (int) $w['yoyeda'],
+                'sisecd' => trim((string) $w['sisecd']), 'sisenm' => (string) ($w['sisenm'] ?? ''),
+                'heyacd' => trim((string) $w['heyacd']), 'heyanm' => (string) ($w['heyanm'] ?? ''),
+                'siyou' => sprintf('%04d/%02d/%02d', intdiv($d, 10000), intdiv($d, 100) % 100, $d % 100), 'siyoub' => $d,
+                'youbi' => $dt === false ? '' : $youbi[(int) $dt->format('w')],
+                'h1' => trim((string) $w['siyouh1']), 'h2' => trim((string) $w['siyouh2']),
+                'sta' => (string) $w['statim'], 'end' => (string) $w['endtim'],
+                'torflg' => (int) $w['torflg'], 'torDisp' => '', 'biko' => '',
+                'uchi' => '', 'syo' => '', 'bih' => '', 'zatu' => '', 'ryo' => '0', 'memo' => '', 'can' => '', 'work' => true,
+            ];
+        }
+        usort($syosai, static fn ($a, $b) => $a['yoyeda'] <=> $b['yoyeda']);
+
+        return [$syosai, $hasWork];
+    }
+
+    /**
+     * 使用開始日・終了日の表示（現行 btnNew_Click：詳細を足したら一覧の取消でない詳細の最小・最大。足していなければ読込のとき）
+     *
+     * @param list<array<string, mixed>> $syosai
+     * @return array{0:int,1:int}
+     */
+    private function staEndDisp(array $syosai, bool $hasWork, int $sta, int $end): array
+    {
+        if (! $hasWork) {
+            return [$sta, $end];
+        }
+        $s = 0;
+        $e = 0;
+        foreach ($syosai as $r) {
+            if ((int) $r['torflg'] === 2) {
+                continue;
+            }
+            $d = (int) $r['siyoub'];
+            $s = $s === 0 || $d < $s ? $d : $s;
+            $e = $d > $e ? $d : $e;
+        }
+
+        return $s === 0 ? [$sta, $end] : [$s, $e];
+    }
+
+    private function opecd(Request $request): int
+    {
+        return No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
+    }
+
+    /** この人が採番した予約番号か（新しい予約として読み・登録してよいか） */
+    private function saibanZumi(Request $request, int $yn, int $yr): bool
+    {
+        return in_array(sprintf('%02d%05d', $yn, $yr), (array) $request->session()->get(self::SAIBAN_KEY, []), true);
     }
 }
