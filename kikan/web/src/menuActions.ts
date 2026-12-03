@@ -22,7 +22,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   // ── 予約タブ ＜予約処理＞
   btnYoyakuDaicyo: { no: 5, title: '予約台帳', kind: 'notyet' },
   btnMemoSyokai: { no: 7, title: '台帳メモ照会', kind: 'notyet' },
-  btnShisetuYoyaku: { no: 8, title: '施設予約', kind: 'notyet' },
+  btnShisetuYoyaku: { no: 8, title: '施設予約', kind: 'ready', href: '#/yoyaku/no008' }, // 2026-12-03 区切り1（表示）
   btnYoyakuSyokai: { no: 12, title: '予約照会', kind: 'notyet' },
   btnYoyakuHenkoRireki: { no: 13, title: '予約変更履歴', kind: 'notyet' },
   // 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」：顧客登録は詳細表示まで

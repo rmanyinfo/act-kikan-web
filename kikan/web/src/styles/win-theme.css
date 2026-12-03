@@ -378,3 +378,10 @@ fieldset.border {
   max-width: none;
   width: var(--win-dialog-w);
 }
+
+/* 現行の画面でボタンの文字色・背景色を変えている所（No.8 施設予約ほか）。2026-12-03 */
+.btn.win-fc-red, .btn.win-fc-red:disabled { color: #ff0000 !important; }
+.btn.win-fc-fuchsia, .btn.win-fc-fuchsia:disabled { color: #ff00ff !important; }
+.btn.win-bc-info { background: #ffffe1 !important; }                 /* SystemColors.Info */
+.btn.win-bc-inactive { background: #d7e4f2 !important; }             /* SystemColors.GradientInactiveCaption */
+.btn.win-fc-hot, .btn.win-fc-hot:disabled { color: #0066cc !important; } /* SystemColors.HotTrack */

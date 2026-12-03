@@ -101,7 +101,8 @@ final class KakuuRules
                 'kinnm1' => 'txt:テスト銀行', 'sitenm1' => 'txt:テスト支店', 'kouzkj1' => 'org', 'kouzkn1' => 'orgkn:kouzkj1',
             ],
             // オペレーター（職員）だけ。ほかの種類の nihong・pass は職員の情報ではない（使用目的・単価などの値）ので変えない
-            'm_code#OPECD' => ['nihong' => 'psn', 'eisukn' => 'psnkn:nihong', 'pass' => 'oppass'],
+            // 退職した担当者は名前の先頭に「*」が付く（施設予約などの担当者コンボがこれで外す）ので、印は残す（psnstar。2026-12-03）
+            'm_code#OPECD' => ['nihong' => 'psnstar', 'eisukn' => 'psnkn:nihong', 'pass' => 'oppass'],
         ];
     }
 

@@ -94,6 +94,8 @@ SQL);
             'org' => "pg_temp.k_org({$q($col)})",
             'orgkn' => "pg_temp.k_orgkn({$q($col)}, {$q($arg)})",
             'psn' => "pg_temp.k_psn({$q($col)})",
+            // 先頭の「*」（退職した担当者の印。画面はこの印で担当者のコンボから外す）は残して、残りを架空の名前にする（2026-12-03）
+            'psnstar' => "case when {$q($col)} like '*%' then '*' || pg_temp.k_psn(substr({$q($col)}, 2)) else pg_temp.k_psn({$q($col)}) end",
             'psnkn' => "pg_temp.k_psnkn({$q($col)}, {$q($arg)})",
             'tel' => "pg_temp.k_tel({$q($col)})",
             'mail' => "pg_temp.k_mail({$q($col)})",
@@ -119,6 +121,7 @@ SQL);
             'org' => '^' . $alt(KakuuRules::ORG1, 0) . $alt(KakuuRules::ORG2, 0) . '[０-９]+$',
             'orgkn' => '^' . $alt(KakuuRules::ORG1, 1) . $alt(KakuuRules::ORG2, 1) . '[０-９]+$',
             'psn' => '^' . $alt(KakuuRules::SEI, 0) . '　' . $alt(KakuuRules::MEI, 0) . '[０-９]+$',
+            'psnstar' => '^\*?' . $alt(KakuuRules::SEI, 0) . '　' . $alt(KakuuRules::MEI, 0) . '[０-９]+$',
             'psnkn' => '^' . $alt(KakuuRules::SEI, 1) . '　' . $alt(KakuuRules::MEI, 1) . '[０-９]+$',
             'tel' => '^000-[0-9]{4}-[0-9]{4}$',
             'mail' => '^test[0-9]{8}@example\.com$',

@@ -50,6 +50,12 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no014/seikyuj', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'seikyuj']);
     Route::post('/no014/kokyaku', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'save']);
     Route::post('/no014/seikyuj', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'saveSeikyuj']);
+    // No.8 施設予約 区切り1（表示）。2026-12-03 古屋さん依頼
+    $sy = \App\Http\Controllers\Yoyaku\No008ShisetuYoyakuController::class;
+    Route::get('/no008/combos', [$sy, 'combos']);
+    Route::get('/no008/yoyaku', [$sy, 'yoyaku']);
+    Route::get('/no008/kokyaku', [$sy, 'kokyaku']);
+    Route::get('/no008/biko', [$sy, 'biko']);
 });
 
 // SK 請求（ログインが必要）
