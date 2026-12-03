@@ -15,6 +15,9 @@ use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
 use App\Services\Common\ReportService;
 use App\Services\Yoyaku\YoyakuPrint;
+use App\Repositories\Yoyaku\YoyakuPrintRepository;
+use App\Services\Yoyaku\YoyakuHenTori;
+use App\Services\Yoyaku\YoyakuShorui;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -758,6 +761,157 @@ class No008ShisetuYoyakuController extends Controller
         ]);
 
         return $v['format'] === 'html' ? $report->htmlResponse($book, true) : $report->xlsxResponse($book, '予約詳細枝番情報一覧');
+    }
+
+    /**
+     * 書類（区切り6b）：事業計画書・予約申込書・予約確認書・変更確認書・仮予約確認書
+     *   POST /api/yoyaku/no008/print/shorui {kind, yoyano, sdhms, format, tanto, yusen?, webNum?, saiji, startDate, endDate, ykakuninDate?, shimeDate?, kigen?, chkMou1}
+     *   書類を作り、出したあとの予約共通の出力日・段階と変更申込書用データを書いてから返す（現行は出力が済んでから書いていた）。
+     *   書き込み停止中（KIKAN_ALLOW_WRITE=false）は書類だけ返す。
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り6（帳票）」
+     */
+    public function shoruiPrint(Request $request, YoyakuShorui $shorui, ReportService $report): Response
+    {
+        $v = $request->validate([
+            'kind' => ['required', 'in:' . implode(',', array_keys(YoyakuShorui::KINDS))],
+            'yoyano' => ['required', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
+            'format' => ['required', 'in:xlsx,html'], 'tanto' => ['nullable', 'string', 'max:100'],
+            'yusen' => ['nullable', 'array'], 'yusen.cd' => ['nullable', 'string', 'max:10'], 'yusen.nm' => ['nullable', 'string', 'max:100'],
+            'webNum' => ['nullable', 'string', 'max:50'], 'saiji' => ['nullable', 'string', 'max:200'],
+            'startDate' => ['nullable', 'string', 'max:10'], 'endDate' => ['nullable', 'string', 'max:10'],
+            'ykakuninDate' => ['nullable', 'string', 'regex:/^\d{8}$/'], 'shimeDate' => ['nullable', 'string', 'regex:/^\d{8}$/'],
+            'kigen' => ['nullable', 'integer', 'min:0', 'max:3'], 'chkMou1' => ['boolean'],
+        ]);
+        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException('施設予約', '予約番号を正しく入力してください。', 422);
+        }
+        [$yn, $yr] = [(int) substr($no, 0, 2), (int) substr($no, 2, 5)];
+        $kind = $v['kind'];
+        if ($kind === 'kakunin' && ($v['ykakuninDate'] ?? null) === null) {
+            throw new KikanMessageException('施設予約', '予約確認書出力日を設定してください。', 422);
+        }
+        if ($kind === 'kkakunin' && ($v['shimeDate'] ?? null) === null) {
+            throw new KikanMessageException('施設予約', '仮予約締日を設定してください。', 422);
+        }
+        if ($kind === 'keikaku' && (int) ($v['kigen'] ?? 0) === 0) {
+            // 現行 PrintDataForm：回答期限が「未選択」のまま
+            throw new KikanMessageException('施設予約帳票出力', '回答期限を選択してください。', 422);
+        }
+        if (in_array($kind, ['kakunin', 'henkou', 'kkakunin'], true)) {
+            $shorui->outputCheck($yn, $yr, (bool) ($v['chkMou1'] ?? false));
+        }
+        $h = [
+            'yoyano' => substr($no, 0, 7), 'tanto' => (string) ($v['tanto'] ?? ''),
+            'yusen' => isset($v['yusen']) ? ['cd' => (string) ($v['yusen']['cd'] ?? ''), 'nm' => (string) ($v['yusen']['nm'] ?? '')] : null,
+            'webNum' => array_key_exists('webNum', $v) && $v['webNum'] !== null ? (string) $v['webNum'] : null,
+            'saiji' => (string) ($v['saiji'] ?? ''), 'startDate' => (string) ($v['startDate'] ?? ''), 'endDate' => (string) ($v['endDate'] ?? ''),
+            'ykakuninDate' => (string) ($v['ykakuninDate'] ?? ''), 'shimeDate' => (string) ($v['shimeDate'] ?? ''), 'kigen' => (int) ($v['kigen'] ?? 0),
+        ];
+        $now = new \DateTimeImmutable();
+        $book = $shorui->build($kind, $yn, $yr, $h, $now);
+        if (config('kikan.allow_write')) {
+            [$grid] = $this->syosaiDisp($yn, $yr, (string) ($v['sdhms'] ?? ''), $this->opecd($request));
+            $shorui->record($kind, $yn, $yr, $this->opecd($request), $grid, $h, $now);
+        }
+        $name = YoyakuShorui::KINDS[$kind][0];
+
+        return $v['format'] === 'html' ? $report->htmlResponse($book, true) : $report->xlsxResponse($book, $name);
+    }
+
+    /**
+     * 変更取消申出（区切り6c）を開く：変更前の候補・変更後（画面の一覧）・請求済額・支払済額
+     *   POST /api/yoyaku/no008/htm/open {yoyano, sdhms}
+     *   現行は開く前に画面の一覧を f_yoyakuhenko に書いて読み、すぐ消していた。Web版は書かずに同じものを返す
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り6（帳票）」
+     */
+    public function htmOpen(Request $request, YoyakuHenTori $ht): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/']]);
+        [$yn, $yr] = $this->htmNo($v['yoyano']);
+        [$grid] = $this->syosaiDisp($yn, $yr, (string) ($v['sdhms'] ?? ''), $this->opecd($request));
+
+        return response()->json($ht->open($yn, $yr, $grid));
+    }
+
+    /** 変更前の行（現行 cmbsyosaiBEF_SelectedIndexChanged）。GET /api/yoyaku/no008/htm/bef?yoyano=&ymdhms= */
+    public function htmBef(Request $request, YoyakuHenTori $ht): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'ymdhms' => ['required', 'string', 'regex:/^\d{14}$/']]);
+        [$yn, $yr] = $this->htmNo($v['yoyano']);
+
+        return response()->json(['rows' => $ht->bef($yn, $yr, (int) $v['ymdhms'])]);
+    }
+
+    /**
+     * 変更取消申込書を出す（現行 FormHenToriMouOut.btnPrint_Click）
+     *   POST /api/yoyaku/no008/print/htm {syori(0 事業計画・1 ご利用), yoyano, format, ymdhms?(変更前), aft[], syubetu, cancel, kakunin, seikyu, htt, kigen}
+     *   返信期限日が休館日・（ご利用）キャンセル料・確認書・請求書が空なら止める。出したら変更後の全部の行を f_yoyakuhenko に書く
+     */
+    public function htmPrint(Request $request, YoyakuHenTori $ht, ReportService $report): Response
+    {
+        $v = $request->validate([
+            'syori' => ['required', 'integer', 'in:0,1'], 'yoyano' => ['required', 'string', 'max:10'], 'format' => ['required', 'in:xlsx,html'],
+            'ymdhms' => ['nullable', 'string', 'regex:/^\d{14}$/'], 'aft' => ['present', 'array'],
+            'aft.*.eda' => ['required', 'string', 'max:5'], 'aft.*.sisenm' => ['nullable', 'string', 'max:100'], 'aft.*.heyanm' => ['nullable', 'string', 'max:100'],
+            'aft.*.siyou' => ['nullable', 'string', 'max:20'], 'aft.*.youbi' => ['nullable', 'string', 'max:5'], 'aft.*.jikan' => ['nullable', 'string', 'max:5'],
+            'aft.*.sta' => ['nullable', 'string', 'max:10'], 'aft.*.end' => ['nullable', 'string', 'max:10'], 'aft.*.can' => ['nullable', 'string', 'max:5'],
+            'aft.*.tor' => ['nullable', 'string', 'max:2'], 'aft.*.jkbn' => ['nullable', 'string', 'max:10'], 'aft.*.sisecd' => ['nullable', 'string', 'max:5'],
+            'aft.*.heyacd' => ['nullable', 'string', 'max:10'], 'aft.*.naiyo' => ['nullable', 'string', 'max:200'], 'aft.*.inji' => ['required', 'boolean'],
+            'syubetu' => ['required', 'in:変更,取消'], 'cancel' => ['nullable', 'string', 'max:50'], 'kakunin' => ['nullable', 'string', 'max:50'],
+            'seikyu' => ['nullable', 'string', 'max:50'], 'htt' => ['nullable', 'string', 'max:300'], 'kigen' => ['required', 'string', 'regex:/^\d{8}$/'],
+        ]);
+        [$yn, $yr] = $this->htmNo($v['yoyano']);
+        $syori = (int) $v['syori'];
+        if ($ht->kyukan((int) $v['kigen'])) {
+            throw new KikanMessageException('変更取消', '返信期限日に休館日が指定されています。', 422);
+        }
+        if ($syori === 1) {
+            foreach (['cancel' => 'キャンセル料が設定されておりません。', 'kakunin' => '確認書指示が設定されておりません。', 'seikyu' => '請求書指示が設定されておりません。'] as $f => $m) {
+                if ((string) ($v[$f] ?? '') === '') {
+                    throw new KikanMessageException('変更取消', $m, 422);
+                }
+            }
+        }
+        $aft = array_map(static fn (array $a): array => [
+            'eda' => (string) $a['eda'], 'sisenm' => (string) ($a['sisenm'] ?? ''), 'heyanm' => (string) ($a['heyanm'] ?? ''),
+            'siyou' => (string) ($a['siyou'] ?? ''), 'youbi' => (string) ($a['youbi'] ?? ''), 'jikan' => (string) ($a['jikan'] ?? ''),
+            'sta' => (string) ($a['sta'] ?? ''), 'end' => (string) ($a['end'] ?? ''), 'can' => (string) ($a['can'] ?? ''), 'tor' => (string) ($a['tor'] ?? ''),
+            'jkbn' => (string) ($a['jkbn'] ?? ''), 'sisecd' => (string) ($a['sisecd'] ?? ''), 'heyacd' => (string) ($a['heyacd'] ?? ''),
+            'naiyo' => (string) ($a['naiyo'] ?? ''), 'inji' => (bool) $a['inji'],
+        ], $v['aft']);
+        $bef = ($v['ymdhms'] ?? null) === null ? [] : $ht->bef($yn, $yr, (int) $v['ymdhms']);
+        $k = $this->printRepo()->shoruiKyotu($yn, $yr);
+        $am = $k === null ? ['seikyuSG' => 'なし', 'siharaiSG' => 'なし'] : $ht->amounts($yn, $yr, $k);
+        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
+        $now = new \DateTimeImmutable();
+        $book = $ht->build($syori, $yn, $yr, $aft, $bef, [
+            'syubetu' => $v['syubetu'], 'cancel' => (string) ($v['cancel'] ?? ''), 'kakunin' => (string) ($v['kakunin'] ?? ''),
+            'seikyu' => (string) ($v['seikyu'] ?? ''), 'htt' => (string) ($v['htt'] ?? ''), 'kigen' => $v['kigen'],
+            'opecd' => $this->opecd($request), 'loginName' => (string) $request->session()->get('login_name', ''), 'yoyano' => substr($no, 0, 7),
+        ] + $am, $now);
+        if (config('kikan.allow_write')) {
+            $ht->record($syori, $yn, $yr, $this->opecd($request), $aft, $now);
+        }
+        $name = YoyakuHenTori::SYORI[$syori][0];
+
+        return $v['format'] === 'html' ? $report->htmlResponse($book, true) : $report->xlsxResponse($book, $name);
+    }
+
+    /** @return array{0: int, 1: int} 予約番号 → 年度・連番 */
+    private function htmNo(string $yoyano): array
+    {
+        $no = preg_replace('/\D/', '', $yoyano) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException('施設予約', '予約登録されていないと変更取消申込書は出力できません。', 422);
+        }
+
+        return [(int) substr($no, 0, 2), (int) substr($no, 2, 5)];
+    }
+
+    private function printRepo(): YoyakuPrintRepository
+    {
+        return app(YoyakuPrintRepository::class);
     }
 
     /** 作業用の詳細を消す（現行 DeleteWorkData） */

@@ -102,6 +102,10 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no011/print/uchiawase', [$yp, 'uchiawase']);
     Route::post('/no011/print/bihin', [$yp, 'bihin']);
     Route::post('/no008/print/ichiran', [$sy, 'ichiranPrint']);
+    Route::post('/no008/print/shorui', [$sy, 'shoruiPrint']);
+    Route::post('/no008/htm/open', [$sy, 'htmOpen']);
+    Route::get('/no008/htm/bef', [$sy, 'htmBef']);
+    Route::post('/no008/print/htm', [$sy, 'htmPrint']);
 });
 
 // SK 請求（ログインが必要）

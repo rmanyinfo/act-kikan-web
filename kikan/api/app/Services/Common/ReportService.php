@@ -296,12 +296,11 @@ class ReportService
             $beyond++;
         }
         if ($beyond > 0) {
-            $ws->refreshColumnDimensions();
-            $max = 0;
-            foreach (array_keys($ws->getColumnDimensions()) as $col) {
-                $max = max($max, Coordinate::columnIndexFromString((string) $col));
-            }
-            $ws->removeColumnByIndex($last + 1, $max - $last);
+            // 右の列には値も書式のセルも無いので、列の部品だけを外す。
+            // removeColumnByIndex（列の削除）は結合・式などを全部ずらし直すため、16,000 列では 2 秒ほどかかっていた
+            // 2026-12-03 古屋さん依頼「No.8・No.11 区切り6（帳票）」申込書などのテンプレートで遅かったため
+            $keep = array_filter($dims, static fn ($d, $col) => Coordinate::columnIndexFromString((string) $col) <= $last, ARRAY_FILTER_USE_BOTH);
+            (new \ReflectionProperty(Worksheet::class, 'columnDimensions'))->setValue($ws, $keep);
         }
     }
 

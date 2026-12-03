@@ -37,6 +37,7 @@ import MessageDialog from '../../components/MessageDialog'
 import No008AzukinDialog from './No008AzukinDialog'
 import No008OutaiDialog from './No008OutaiDialog'
 import No008TokkiDialog from './No008TokkiDialog'
+import { No008DateDialog, No008PrintDataDialog, type PrtMode } from './No008PrintDialogs'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 import layout from '../../layouts/no008.json'
@@ -47,6 +48,15 @@ import no015Layout from '../../layouts/no015.json'
 
 const TITLE = '施設予約'
 const API = '/yoyaku/no008'
+// 書類（区切り6b 2026-12-03）：ボタン → [種類, 帳票名（PrintDataForm に渡す名前）, ファイル名（テンプレート名）]
+type ShoruiKind = 'keikaku' | 'moushikomi' | 'kakunin' | 'henkou' | 'kkakunin'
+const SHORUI: Record<string, [ShoruiKind, string, string]> = {
+  btnPrtKeikaku: ['keikaku', '事業計画書', '事業計画書ご案内'],
+  btnPrtMoushikomi: ['moushikomi', '予約申込書', 'ご予約申込書送付ご案内'],
+  btnPrtKakunin: ['kakunin', '予約確認書', 'ご予約確認書送付ご案内'],
+  btnPrtHenkou: ['henkou', '変更確認書', 'ご予約変更確認書送付ご案内'],
+  btnPrtKKakunin: ['kkakunin', '仮予約確認書', '仮予約確認書送付ご案内'],
+}
 
 interface Code {
   cd: string
@@ -213,6 +223,9 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [sub, setSub] = useState<'azukin' | 'tokki' | 'outai' | 'kokyaku' | null>(null)
   // 予約詳細枝番情報一覧の出力様式選択を開いているか（区切り6a 2026-12-03）
   const [prtIchiran, setPrtIchiran] = useState(false)
+  // 書類の小窓（区切り6b）：日付の小窓（仮予約締日・予約確認書出力日）と施設予約帳票出力（PrintDataForm）
+  const [prtDate, setPrtDate] = useState<{ btn: string; dlg: 'shime' | 'ykakunin' } | null>(null)
+  const [prtData, setPrtData] = useState<{ btn: string; date: string } | null>(null)
   // 顧客備考・請求備考を直したか（現行 btnTouroku_Color_CHG2。備考更新で戻す）
   const [bikoEdited, setBikoEdited] = useState(false)
   // 特記事項の子画面で設定した名前（現行 lblTokki。名前だけでは「直した」にしない）
@@ -824,6 +837,13 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnKokyakuSyokai':
         // 顧客照会（現行 btnKokyakuSyokai_Click：No.15 をモーダルで開き、「施設予約」で選んだ顧客を読む）2026-12-03 区切り5
         return setSub('kokyaku')
+      case 'btnPrtKeikaku':
+      case 'btnPrtMoushikomi':
+      case 'btnPrtKakunin':
+      case 'btnPrtHenkou':
+      case 'btnPrtKKakunin':
+        // 書類（現行 btnPrtKeikaku_Click など）2026-12-03 区切り6b
+        return startShorui(n)
       case 'btnIchiranP':
         // 予約詳細枝番情報一覧（現行 btnIchiranP_Click）2026-12-03 区切り6
         return y ? setPrtIchiran(true) : undefined
@@ -860,6 +880,64 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     } catch (e) {
       fail(e)
     }
+  }
+  /**
+   * 書類を出す前の確認（現行 btnPrtKeikaku_Click・btnPrtMoushikomi_Click・btnPrtKakunin_Click・btnPrtHenkou_Click・btnPrtKKakunin_Click）
+   *   ① 作業用の詳細があれば「未登録の予約詳細データは、書類に反映されません。」（OK・キャンセル）
+   *   ② 確認書・変更確認書・仮予約確認書は OutputCheck（段階 3 で「決裁中」に印があるとき、使用目的・催物名がなければ止める）
+   *   ③ 予約確認書は出力日、仮予約確認書は締日の小窓 → ④ 施設予約帳票出力（PrintDataForm）
+   */
+  const startShorui = (btn: string) => {
+    if (!y) return
+    const [kind] = SHORUI[btn]
+    const go = () => {
+      if (kind === 'kakunin' || kind === 'henkou' || kind === 'kkakunin') {
+        if (String(k.dankai ?? '') === '3' && ck('ChkMou1')) {
+          if (Number(k.mokucd ?? 0) === 0) return setMessages([{ title: TITLE, message: '使用目的を選択して、登録処理を行ってください。' }])
+          if (String(k.moyonm ?? '') === '') return setMessages([{ title: TITLE, message: '催物名を入力して、登録処理を行ってください。' }])
+        }
+      }
+      if (kind === 'kakunin') return setPrtDate({ btn, dlg: 'ykakunin' })
+      if (kind === 'kkakunin') return setPrtDate({ btn, dlg: 'shime' })
+      setPrtData({ btn, date: '' })
+    }
+    if (!y.hasWork) return go()
+    pending.current = { after: go }
+    setConfirm({ id: '', title: TITLE, message: '未登録の予約詳細データは、書類に反映されません。', yesNo: false, defaultCancel: true, proceedOnCancel: false })
+  }
+  /**
+   * 書類の出力（現行 PrintDataForm → OutPutJigyouKeikaku・OutPutYoyakuKakunin）
+   *   サーバーが書類を作り、出力日・段階・変更申込書用データを書いてから返す。そのあと予約を読み直す（現行 ReadYoyaku・InsertBeforeSyosai）
+   *   画面の値：担当者の名前（担当者コード1）・優先（印があるときだけ）・Web申込番号（印があるときだけ）・催事名・利用開始日・終了日
+   */
+  const outputShorui = async (mode: PrtMode, kigen: number): Promise<boolean> => {
+    if (!y || !prtData) return false
+    const [kind, , file] = SHORUI[prtData.btn]
+    const ys = combos?.yusen.find((c) => c.cd === sv('cmbYusen'))
+    const body = {
+      kind,
+      yoyano: y.yoyano,
+      sdhms: sdhms.current,
+      tanto: (tantoList ?? []).find((c) => Number(c.cd) === Number(k.tantcd1))?.nm ?? '',
+      yusen: ck('ChkUsen') ? { cd: sv('cmbYusen'), nm: ys?.nm ?? '' } : null,
+      webNum: ck('chkWebReg') ? tx('txtWebNum') : null,
+      saiji: tx('txtSaijiName'),
+      startDate: tx('txtStartDate'),
+      endDate: tx('txtEndDate'),
+      ykakuninDate: kind === 'kakunin' ? prtData.date : null,
+      shimeDate: kind === 'kkakunin' ? prtData.date : null,
+      kigen,
+      chkMou1: ck('ChkMou1'),
+    }
+    try {
+      if (mode === 'excel') await downloadFile(`${API}/print/shorui`, { ...body, format: 'xlsx' }, `${file}.xlsx`)
+      else await openPrintPreview(`${API}/print/shorui`, { ...body, format: 'html' }, true)
+    } catch (e) {
+      fail(e)
+      return false
+    }
+    void readYoyaku(y.yoyano)
+    return true
   }
   /** 登録・予約取消を送る（確認が返ってきたら答えを待つ。No.11 と同じ） */
   const post = (mode: Mode, f: Form, answers: Record<string, boolean>) => {
@@ -1151,6 +1229,18 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
           if (mode) void outputIchiran(mode)
         }}
       />
+      {/* 書類の小窓（区切り6b 2026-12-03）：日付（ShimeForm・YkakuninForm）→ 施設予約帳票出力（PrintDataForm） */}
+      <No008DateDialog
+        kind={prtDate?.dlg ?? null}
+        current={prtDate?.dlg === 'shime' ? tx('txtShimeDate') : tx('txtKyokaDate')}
+        onOk={(ymd) => {
+          const b = prtDate?.btn ?? ''
+          setPrtDate(null)
+          setPrtData({ btn: b, date: ymd })
+        }}
+        onCancel={() => setPrtDate(null)}
+      />
+      <No008PrintDataDialog prtName={prtData ? SHORUI[prtData.btn][1] : null} onPrint={(m, kg) => outputShorui(m, kg)} onClose={() => setPrtData(null)} />
       <MessageDialog messages={messages} onClose={setMessages} />
     </div>
   )
