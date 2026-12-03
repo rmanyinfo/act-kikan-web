@@ -78,6 +78,20 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no014/seikyuj', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'seikyuj']);
     Route::post('/no014/kokyaku', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'save']);
     Route::post('/no014/seikyuj', [\App\Http\Controllers\Yoyaku\No014KokyakuTourokuController::class, 'saveSeikyuj']);
+    // No.16 見積のみ登録。2026-12-03 古屋さん依頼「見積：No.8「見積作成」・No.16 見積のみ登録（予約の残り）」
+    $ms = \App\Http\Controllers\Yoyaku\No016MitumoriSakuseiController::class;
+    Route::get('/no016/combos', [$ms, 'combos']);
+    Route::get('/no016/yoyaku', [$ms, 'yoyaku']);
+    Route::get('/no016/kokyaku', [$ms, 'kokyaku']);
+    Route::get('/no016/rireki', [$ms, 'rireki']);
+    Route::post('/no016/saiban', [$ms, 'saiban']);
+    Route::get('/no016/heya', [$ms, 'heya']);
+    Route::post('/no016/shinki', [$ms, 'shinki']);
+    Route::get('/no016/grid', [$ms, 'grid']);
+    Route::delete('/no016/work', [$ms, 'workDelete']);
+    Route::post('/no016/touroku', [$ms, 'touroku']);
+    Route::post('/no016/copy', [$ms, 'copy']);
+    Route::post('/no016/mitumori', [$ms, 'mitumori']);
     // No.8 施設予約 区切り1（表示）。2026-12-03 古屋さん依頼
     $sy = \App\Http\Controllers\Yoyaku\No008ShisetuYoyakuController::class;
     Route::get('/no008/combos', [$sy, 'combos']);

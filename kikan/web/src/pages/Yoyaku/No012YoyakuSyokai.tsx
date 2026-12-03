@@ -286,7 +286,8 @@ export default function No012YoyakuSyokai({ kokcd: initKokcd = '', onClose, from
     if (!r) return
     const no = String(r['予約番号'])
     // 現行：予約段階が「見積」なら見積のみ登録（FormMitumoriSakusei）
-    if (r['予約段階'] === '見積') return setMessages([{ title: TITLE, message: '「見積のみ登録」は準備中です。\n（プログラム一覧 No.16）' }])
+    // 2026-12-03 No.16 見積のみ登録ができたので開く（No.8 から開いたときも見積のみ登録へ移る）
+    if (r['予約段階'] === '見積') return void (window.location.hash = `#/yoyaku/no016?yoyano=${encodeURIComponent(no)}`)
     if (fromNo8) return fromNo8.onPick(no)
     window.location.hash = `#/yoyaku/no008?yoyano=${encodeURIComponent(no)}`
   }

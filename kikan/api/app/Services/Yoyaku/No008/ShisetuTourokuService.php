@@ -49,6 +49,15 @@ use App\Services\Yoyaku\YoyakuSyosaiKoshinService;
  *   ・現行は詳細1件ごと・予約共通をそれぞれ別に確定していた。Web版は全部を1つのトランザクションで行い、止めたら何も書かない
  *   ・予約共通には画面の値も入れる（現行 KyotuBFToAF → GetInputData）
  * 2026-12-03 古屋さん依頼「No.8 施設予約 区切り4（登録・新規作成）」「区切り4c（予約取消）」
+ *
+ * No.16 見積のみ登録の「登録/更新」（現行 FormMitumoriSakusei の btnMitumoriTouroku_Click）：mitumoriTouroku。$mitu = true のときの No.8 との違い（現行の写し）：
+ *   ・予約詳細が1件以上 → 市負担と減免率の確認 → 減免率の変更の確認 → 略称は15文字まで → InputCheck（使用目的・催物名は段階 0・1・2・6・7 でなければ必須）
+ *     →「このまま登録してもよろしいですか？」→ KyotuTouroku("見積")（新しい予約は段階 M）→ SyosaiDispTouroku("見積") →「登録が完了しました。」
+ *   ・ほかの人が変えていないか（UpdateMaeCheck）・優先解除・音注意・予約状況の重なり・異動情報・顧客備考は見ない・書かない
+ *   ・予約共通に書く画面の値は No.16 の欄だけ（GetInputData：打合・広告・日付・申込書などは読み込んだときの値のまま。備考②・見積メモは biko3・memo）
+ *   ・予約詳細：音注意・予約状況・延長の印は書かない。計算し直したとき休日区分は書き直さない。予約共通の調整額 4 つは書かない
+ * コピー（現行 btnYoyCopy_Click → ReadYoyaku(1) → YoyakuSaiban・YoyakuDataCopy → KyotuTouroku("見積")）：mitumoriCopy
+ * 2026-12-03 古屋さん依頼「見積：No.8「見積作成」・No.16 見積のみ登録（予約の残り）」
  */
 class ShisetuTourokuService
 {
@@ -68,6 +77,11 @@ class ShisetuTourokuService
         'stesryo', 'biko3', 'memo'];
 
     private SyosaiForm $f;
+
+    /** No.16 見積のみ登録（現行 FormMitumoriSakusei） */
+    private bool $mitu = false;
+
+    private string $title = self::TITLE;
 
     /** @var array<string, mixed> 読み込んだときの予約共通（現行 mdtYoyakuKyotuBF。token で DB と同じことを確かめてから使う） */
     private array $BF = [];
@@ -142,6 +156,8 @@ class ShisetuTourokuService
     {
         $this->workDeleteFrom = null;
         $this->reloadGrid = false;
+        $this->mitu = false;
+        $this->title = self::TITLE;
         try {
             return $this->tourokuTx($opecd, $yn, $yr, $mode, $token, $f, $answers, $sdhms, $saibanZumi);
         } catch (SyosaiStopException $e) {
@@ -178,15 +194,21 @@ class ShisetuTourokuService
                 $bf['yrenbn'] = $yr;
                 $bf['dankai'] = '0';
             }
+            if ($this->mitu) {
+                // No.16 見積のみ登録：現行 ReadYoyaku は読んだ予約の kakflg を 0 にする（収入確定の止めは無い）
+                $bf['kakflg'] = 0;
+            }
             $this->BF = $bf;
             $this->grid = $this->shinki->grid($yn, $yr, $sdhms, $opecd);
             // 現行は収入確定済のときボタンを押せない。Web版は送られてきても書かない（念のため）
             $kyokab = (int) $bf['kyokab'];
-            if ((int) $bf['kakflg'] === 2 || ($kyokab !== 0 && $kyokab <= 20190930)) {
+            if (! $this->mitu && ((int) $bf['kakflg'] === 2 || ($kyokab !== 0 && $kyokab <= 20190930))) {
                 $this->stop('収入確定が終わっているため、データの変更はできません。');
             }
 
-            if ($mode === '登録') {
+            if ($mode === '見積') {
+                $this->btnMitumoriTouroku();
+            } elseif ($mode === '登録') {
                 $this->btnTouroku($token);
             } else {
                 $this->btnTenkenHikikomi($mode);
@@ -267,6 +289,88 @@ class ShisetuTourokuService
         }
     }
 
+    /**
+     * No.16 見積のみ登録の「登録/更新」（現行 FormMitumoriSakusei の btnMitumoriTouroku_Click）
+     *
+     * @param array<string, bool> $answers
+     * @return array{message:string, warnings:list<array{title:string,message:string}>, form:array<string,mixed>}
+     */
+    public function mitumoriTouroku(int $opecd, int $yn, int $yr, SyosaiForm $f, array $answers, string $sdhms, bool $saibanZumi): array
+    {
+        $this->workDeleteFrom = null;
+        $this->reloadGrid = false;
+        $this->mitu = true;
+        $this->title = '見積作成';
+
+        return $this->tourokuTx($opecd, $yn, $yr, '見積', '', $f, $answers, $sdhms, $saibanZumi);
+    }
+
+    /**
+     * No.16 のコピー（現行 btnYoyCopy_Click）：コピー元の予約を読んだ画面の値で、新しい予約番号に予約詳細・備品・諸室・サポートを写し、
+     * 予約共通を「見積のみ」（段階 M）で追加する。予約詳細の使用料は計算し直さない（現行どおり。登録/更新で計算する）
+     *   現行は写す行を値をつないだ INSERT で 1 行ずつ書き、「'」がある・数値が空の行は書けずに飛ばしていた。Web版はそのまま写す
+     *
+     * @param string $newYoyano 採番した予約番号
+     * @return array{message:string, warnings:list<array{title:string,message:string}>, form:array<string,mixed>}
+     */
+    public function mitumoriCopy(int $opecd, int $srcYn, int $srcYr, int $yn, int $yr, SyosaiForm $f): array
+    {
+        $this->mitu = true;
+        $this->title = '見積作成';
+
+        return $this->repo->tx(function () use ($opecd, $srcYn, $srcYr, $yn, $yr, $f) {
+            $bf = $this->koshinRepo->kyotu($srcYn, $srcYr);
+            if ($bf === null) {
+                $this->f = $f;
+                $this->stop('予約情報が見つかりませんでした。');
+            }
+            $this->opecd = $opecd;
+            $this->f = $f;
+            $this->answers = [];
+            $this->warnings = [];
+            $this->sdhms = '';
+            // 現行 ReadYoyaku(1)：段階は M、予約番号は新しい番号（YoyakuDataCopy のあと画面の一覧は写した詳細）
+            $bf['kakflg'] = 0;
+            $bf['dankai'] = 'M';
+            $this->repo->copyRows($srcYn, $srcYr, $yn, $yr);
+            $this->yn = $yn;
+            $this->yr = $yr;
+            $bf['ynendo'] = $yn;
+            $bf['yrenbn'] = $yr;
+            $this->BF = $bf;
+            $this->isNew = true;
+            $this->grid = $this->shinki->grid($yn, $yr, '', $opecd);
+            $this->kyotuTouroku('見積');
+
+            return ['message' => '', 'warnings' => $this->warnings, 'form' => $this->f->toArray()];
+        });
+    }
+
+    /** 現行 FormMitumoriSakusei の btnMitumoriTouroku_Click */
+    private function btnMitumoriTouroku(): void
+    {
+        if ($this->grid === []) {
+            $this->stop('見積詳細データを1件以上持っていない場合は登録できません。');
+        }
+        $genmri = $this->numGenmenRate();
+        if ($genmri !== 0 && $this->f->c('TekiF')) {
+            $this->askOrStop('teki', '市負担適用有で減免率が設定されますが、よろしいですか？', true);
+        }
+        if ((int) $this->BF['genmri'] !== $genmri) {
+            $this->askOrStop('genm', "減免率が設定または変更されています。\n登録/更新すると入力された減免率により施設使用料が計算されます。\n諸室使用料は諸室入力画面で修正して下さい。");
+        }
+        if (mb_strlen($this->f->t('txtSaijiRya')) > 15) {
+            $this->stop('催事略称は15文字以内で設定してください。');
+        }
+        if (mb_strlen($this->f->t('txtKokRya')) > 15) {
+            $this->stop('顧客略称は15文字以内で設定してください。');
+        }
+        $this->inputCheck('見積');
+        $this->askOrStop('kakunin', 'このまま登録してもよろしいですか？');
+        $this->kyotuTouroku('見積');
+        $this->syosaiDispTouroku('見積');
+    }
+
     /** 現行 btnTenkenTouroku_Click・btnHikikomi_Click */
     private function btnTenkenHikikomi(string $mode): void
     {
@@ -295,7 +399,8 @@ class ShisetuTourokuService
             $this->stop('担当者を選択してください。');
         }
         // 現行の条件式のまま（段階が 3 で申込書決裁中に印があるときだけ成り立つ）
-        $mou = $d === '3' && $this->f->c('ChkMou1');
+        // No.16：段階が 0・1・2・6・7 でなければ（現行 FormMitumoriSakusei の InputCheck）
+        $mou = $this->mitu ? ! in_array($d, ['0', '1', '2', '6', '7'], true) : ($d === '3' && $this->f->c('ChkMou1'));
         if ($mou && $this->f->s('cmbMokutekicd') === '') {
             $this->stop('使用目的を選択してください。');
         }
@@ -435,6 +540,8 @@ class ShisetuTourokuService
                 $this->AF['dankai'] = '9';
             } elseif ($mode === '弾込') {
                 $this->AF['dankai'] = 'H';
+            } elseif ($mode === '見積') {
+                $this->AF['dankai'] = 'M';
             }
             $this->AF['yoyakb'] = $this->today;
             $this->AF['entymd'] = $this->today;
@@ -459,6 +566,11 @@ class ShisetuTourokuService
     /** 現行 GetInputData（画面の値 → 予約共通） */
     private function getInputData(): void
     {
+        if ($this->mitu) {
+            $this->getInputDataMitu();
+
+            return;
+        }
         $f = $this->f;
         $i = static fn (string $v): int => $v === '' ? 0 : SyosaiForm::cint($v);
         $ymd = static fn (string $v): int => $v === '' ? 0 : SyosaiForm::cint(str_replace('/', '', $v));
@@ -541,6 +653,90 @@ class ShisetuTourokuService
         unset($a);
     }
 
+    /**
+     * No.16 の GetInputData（現行 FormMitumoriSakusei）。No.8 と違い、画面に無い欄は読み込んだときの値のまま。
+     * 催事規模が選ばれていなければ 4 番目（コード 5）を選んだことにする。使用目的・担当者2・内容・留意は選ばれていなければ読み込んだときの値のまま
+     */
+    private function getInputDataMitu(): void
+    {
+        $f = $this->f;
+        $i = static fn (string $v): int => $v === '' ? 0 : SyosaiForm::cint($v);
+        $a = &$this->AF;
+        $a['ynendo'] = $this->yn;
+        $a['yrenbn'] = $this->yr;
+        $a['maxeda'] = count($this->grid);
+        [$sta, $end] = $this->staEndGrid();
+        $a['staymd'] = $sta;
+        $a['endymd'] = $end;
+        $a['evesu'] = $i($f->t('txtEventCnt'));
+        $a['rieflg'] = $f->c('chkRieki') ? 1 : 0;
+        if ($f->c('ChkUsen')) {
+            $a['usenflg'] = 1;
+            $a['usenkbn'] = $f->s('cmbYusen');
+        } else {
+            $a['usenflg'] = 0;
+            $a['usenkbn'] = '';
+        }
+        $a['sftnflg'] = 0;
+        $a['tekiflg'] = $f->c('TekiF') ? 1 : 0;
+        $saiji = $f->s('cmbSaiji');
+        if ($saiji === '') {
+            // 現行：cmbSaiji.SelectedIndex = 4（コンボの 5 番目）
+            $cs = array_values(array_filter($this->repo8->codes('SAIJI', false), static fn ($c) => trim((string) $c['cd']) !== ''));
+            $saiji = isset($cs[4]) ? trim((string) $cs[4]['cd']) : '';
+        }
+        $a['saiji'] = $i($saiji);
+        $a['moyonm'] = $f->t('txtSaijiName');
+        if ($f->s('cmbMokutekicd') !== '') {
+            $a['mokucd'] = $i($f->s('cmbMokutekicd'));
+        }
+        $a['koukai'] = 0;
+        $a['telkbn'] = 0;
+        foreach (['kokcd' => 'txtKokcd', 'kokkj' => 'txtKokkj', 'kokkn' => 'txtKokkn', 'kokpst' => 'txtZipNum', 'addr1' => 'txtAddr1',
+            'addr2' => 'txtAddr2', 'addr3' => 'txtAddr3', 'addr4' => 'txtAddr4', 'daikj' => 'txtDaikj', 'daikn' => 'txtDaikn',
+            'daiyak' => 'txtDaiyak', 'renkj' => 'cmbRenkj', 'renkn' => 'txtRenkn', 'rensyo' => 'txtRensyo', 'rentel' => 'txtTelNum',
+            'renfax' => 'txtFaxNum', 'renkei' => 'txtKeiNum', 'mail1' => 'txtMail1'] as $col => $n) {
+            $a[$col] = $f->t($n);
+        }
+        $a['mail2'] = '';
+        $a['kyosai'] = '';
+        $a['genmcd'] = $i($f->s('cmbGenmencd'));
+        $a['genmri'] = $this->numGenmenRate();
+        if ($f->s('cmbTanto1') !== '') {
+            $a['tantcd1'] = $i($f->s('cmbTanto1'));
+        }
+        if ($f->s('cmbTanto2') !== '') {
+            $a['tantcd2'] = $i($f->s('cmbTanto2'));
+        }
+        $a['seichg'] = 0;
+        $a['seibun'] = 0;
+        $t = $f->t('txtTourokuDate');
+        $a['yoyakb'] = $t === '' ? 0 : SyosaiForm::cint(str_replace('/', '', $t));
+        $a['biko1'] = str_replace("\n", "\r\n", str_replace("\r\n", "\n", $f->t('txtBiko1')));
+        $a['biko2'] = $f->t('txtBiko2');
+        $a['sinkbn'] = 0;
+        if ($f->c('chkWebReg')) {
+            $p = explode('-', $f->t('txtWebNum'));
+            $a['wentymd'] = $i($p[0] ?? '');
+            $a['wenthms'] = $i($p[1] ?? '');
+        } else {
+            $a['wentymd'] = 0;
+            $a['wenthms'] = 0;
+        }
+        if ($f->s('cmbNaiyo') !== '') {
+            $a['jankbn'] = $f->s('cmbNaiyo');
+        }
+        if ($f->s('cmbRyuui') !== '') {
+            $a['ryukbn'] = $f->s('cmbRyuui');
+        }
+        $a['moyorya'] = $f->t('txtSaijiRya');
+        $a['kokrya'] = $f->t('txtKokRya');
+        $a['otoflg'] = $f->c('chkOto') ? 1 : 0;
+        $a['biko3'] = $f->t('txtMituBiko2');
+        $a['memo'] = $f->t('txtMituMemo');
+        unset($a);
+    }
+
     /** 現行 SyosaiDispTouroku */
     private function syosaiDispTouroku(string $mode): void
     {
@@ -555,6 +751,24 @@ class ShisetuTourokuService
         foreach ($this->grid as $g) {
             $ye = (int) $g['yoyeda'];
             $row = $this->koshinRepo->syosai($yn, $yr, $ye);
+            if ($this->mitu) {
+                // No.16 見積のみ登録：ある詳細は減免だけ直し、ない詳細は作業用から書く。音注意・予約状況・延長の印は触らない（現行どおり）
+                if ($row !== null) {
+                    if ($flgGenm) {
+                        $row['genmcd'] = $this->AF['genmcd'];
+                        $row['genmri'] = $this->AF['genmri'];
+                        $this->koshinRepo->syosaiUpdate($row);
+                    }
+                } else {
+                    $w = $this->repo->workRead($this->sdhms, $this->opecd, $ye);
+                    if ($w === null) {
+                        $this->stop('予約詳細データの登録に失敗しました。');
+                    }
+                    $this->workToSyosai($w, $ye, $flgGenm, 0);
+                }
+
+                continue;
+            }
             $wSise = '';
             $wHeya = '';
             $wCount = 0;
@@ -670,8 +884,8 @@ class ShisetuTourokuService
         $zei = ShisetuShinkiService::zeiritu($this->master->unyojyoken() ?? [], $this->today);
         $sise = trim((string) $w['sisecd']);
         $hey = trim((string) $w['heyacd']);
-        // 音注意：規制マスタにある部屋で、画面の音注意に印があれば 1
-        $otoflg = $this->repo->kiseiExists($sise, $hey) && $oto === 1 ? 1 : 0;
+        // 音注意：規制マスタにある部屋で、画面の音注意に印があれば 1（No.16 は書かない＝列の既定値 0）
+        $otoflg = ! $this->mitu && $this->repo->kiseiExists($sise, $hey) && $oto === 1 ? 1 : 0;
         $ymd = (int) $w['siyoub'];
         $syu = HanteiService::syukubi($this->master->calendar($sise, intdiv($ymd, 100)), $sise, $ymd);
         if ($syu['RET'] === 9) {
@@ -716,9 +930,12 @@ class ShisetuTourokuService
         foreach ($list as $d) {
             $i = static fn (string $k): int => (int) $d[$k];
             if ($i('torflg') === 2) {
-                // 取消はペナルティなどだけ足す
+                // 取消はペナルティなどだけ足す（No.16 はペナルティと合計だけ）
                 $t['penar'] += $i('penar');
                 $t['gokeir'] += $i('gokeir');
+                if ($this->mitu) {
+                    continue;
+                }
                 $t['kftng'] += $i('kftng');
                 $t['sschosgk'] += $i('sschosgk');
                 $t['syochosgk'] += $i('syochosgk');
@@ -805,7 +1022,10 @@ class ShisetuTourokuService
                     $tmp['ptanka'] = VbMath::cint($o['OUTPTANKA']);
                     $tmp['ntanka'] = VbMath::cint($o['OUTNTANKA']);
                 }
-                $tmp['kyukbn'] = $kyukbn;
+                if (! $this->mitu) {
+                    // No.16 は休日区分を書き直さない（現行どおり）
+                    $tmp['kyukbn'] = $kyukbn;
+                }
                 $tmp['gokeir'] = self::gokei($tmp);
                 if ((int) $tmp['enchob'] !== 0 || (int) $tmp['enchoa'] !== 0) {
                     $o = $this->calc->main($in($i('genmri'), $i('r_end2'), $i('h_end2')), $hs, $unyo, $ast);
@@ -813,9 +1033,9 @@ class ShisetuTourokuService
                         $tmp['schokr'] = VbMath::cint($o['OUTSCHORYO']);
                         $tmp['gokeir'] = self::gokei($tmp);
                     } elseif ((int) $o['RET'] === 2) {
-                        $this->warnings[] = ['title' => '予約詳細', 'message' => '使用時間が正しくありません。'];
+                        $this->warnings[] = ['title' => $this->mitu ? '見積詳細' : '予約詳細', 'message' => '使用時間が正しくありません。'];
                     } else {
-                        $this->warnings[] = ['title' => '予約詳細', 'message' => '使用料計算が失敗しました。'];
+                        $this->warnings[] = ['title' => $this->mitu ? '見積詳細' : '予約詳細', 'message' => '使用料計算が失敗しました。'];
                     }
                 }
                 $dt = \DateTimeImmutable::createFromFormat('!Ymd', sprintf('%08d', $ymd));
@@ -859,7 +1079,12 @@ class ShisetuTourokuService
             $this->koshinRepo->syosaiUpdate($tmp);
         }
         $t['gokeir'] += (int) $this->AF['ssryo'];
-        $this->repo->kyotuGokei($yn, $yr, $t);
+        if ($this->mitu) {
+            // No.16 は調整額の合計 4 つを予約共通に書かない（現行どおり）
+            $this->repo->kyotuGokeiMitu($yn, $yr, array_diff_key($t, array_flip(['sschosgk', 'syochosgk', 'bichosgk', 'zachosgk'])));
+        } else {
+            $this->repo->kyotuGokei($yn, $yr, $t);
+        }
     }
 
     /** 合計使用料（現行 SyosaiDispTouroku の式：施設＋…＋ペナルティ－直前割引＋調整額4つ） @param array<string, mixed> $d */
@@ -1140,13 +1365,13 @@ class ShisetuTourokuService
 
     private function warn(string $message): void
     {
-        $this->warnings[] = ['title' => self::TITLE, 'message' => $message];
+        $this->warnings[] = ['title' => $this->title, 'message' => $message];
     }
 
     /** メッセージを出して止める（空なら出さずに止める） */
     private function stop(string $message): never
     {
-        throw new SyosaiStopException($message === '' ? [] : [['title' => self::TITLE, 'message' => $message]], null, $this->f->toArray(), $this->warnings);
+        throw new SyosaiStopException($message === '' ? [] : [['title' => $this->title, 'message' => $message]], null, $this->f->toArray(), $this->warnings);
     }
 
     /** 確認（答えがまだなら画面に聞く。答えてあればその答え。現行はどれも2つ目のボタン（キャンセル・いいえ）が初めの選択） */

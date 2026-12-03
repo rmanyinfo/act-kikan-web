@@ -26,6 +26,14 @@ use App\Services\Yoyaku\YoyakuJyokyoSyosaiService;
  * 「画面の一覧」（現行 mdtSyosai）は、予約詳細（f_yoyakusyosai）とこの画面の作業用の詳細を合わせたもの。
  * 「この画面で足した詳細」（現行 mdtJyokyo）は、作業用の詳細の部屋（分割部屋は分割した部屋）。
  * 2026-12-03 古屋さん依頼「No.8 施設予約 区切り4（登録・新規作成）」
+ *
+ * No.16 見積のみ登録（現行 FormMitumoriSakusei の btnNew_Click）は $mitu = true。No.8 との違い（現行の写しのまま）：
+ *   ・メッセージの見出しは「見積作成」（延長料の計算の失敗は「見積詳細」）
+ *   ・予約状況（ほかの予約）とは比べない（見積なので予約状況を見ない・作らない）
+ *   ・複合利用は、足す詳細が展示イベントホールでなくても、同じ日に大ホール・中ホール・コンベンションの全体の詳細があれば 1
+ *   ・分割部屋は、時刻の時間区分を使用日で切り替えず部屋の時間区分（timkbn）のまま、休日区分の 2029/10/01 の切り替えも見ない
+ *   ・作業用テーブルに休日区分を書かない（0。予約詳細に書くときに出し直す）
+ * 2026-12-03 古屋さん依頼「見積：No.8「見積作成」・No.16 見積のみ登録（予約の残り）」
  */
 class ShisetuShinkiService
 {
@@ -65,9 +73,10 @@ class ShisetuShinkiService
      * @param array{sisecd:string,heyacd:string,siyoub:int,am:bool,pm:bool,nt:bool,genmcd:string,genmri:int} $in
      * @return list<array{title:string,message:string}> 出して先へ進んだメッセージ
      */
-    public function shinki(int $opecd, string $sdhms, string $yoyano, array $in, int $today): array
+    public function shinki(int $opecd, string $sdhms, string $yoyano, array $in, int $today, bool $mitu = false): array
     {
-        $stop = static fn (string $m) => throw new KikanMessageException(self::TITLE, $m, 422);
+        $title = $mitu ? '見積作成' : self::TITLE;
+        $stop = static fn (string $m) => throw new KikanMessageException($title, $m, 422);
         if (strlen($yoyano) <= 6) {
             $stop('予約番号の採番または予約の読み込みを行ってください。');
         }
@@ -87,12 +96,16 @@ class ShisetuShinkiService
         $yr = (int) substr($yoyano, 2, 5);
         $ymd = $in['siyoub'];
 
-        return $this->repo->tx(function () use ($opecd, $sdhms, $yn, $yr, $in, $today, $stop, $sise, $hey, $am, $pm, $nt, $ymd) {
+        return $this->repo->tx(function () use ($opecd, $sdhms, $yn, $yr, $in, $today, $stop, $sise, $hey, $am, $pm, $nt, $ymd, $mitu, $title) {
             $heya = $this->koshinRepo->heya($sise, $hey);
             if ($heya === null) {
                 $stop('部屋データの読み込みに失敗しました。');
             }
             $ixa = RyokinService::jikanKubun($heya, $ymd);
+            // No.16：分割部屋は部屋の時間区分のまま（現行 datOldHeya.timkbn）
+            if ($mitu && (int) ($heya['bunkbn'] ?? 0) !== 0) {
+                $ixa = (int) ($heya['timkbn'] ?? 0);
+            }
             $syu = HanteiService::syukubi($this->master->calendar($sise, intdiv($ymd, 100)), $sise, $ymd);
             if ($syu['RET'] === 9) {
                 $stop('カレンダーマスタに登録されていない日付が指定されたため、休日区分の判定ができません。');
@@ -125,7 +138,7 @@ class ShisetuShinkiService
                         $stop('選択済みの施設・時間帯です。');
                     }
                 }
-                if ($this->repo->jyokyoYoyaku($ymd, $sise, $hey, $am, $pm, $nt) !== null) {
+                if (! $mitu && $this->repo->jyokyoYoyaku($ymd, $sise, $hey, $am, $pm, $nt) !== null) {
                     $stop('既に予約がされている時間帯です。');
                 }
             } else {
@@ -152,7 +165,7 @@ class ShisetuShinkiService
                     if ($this->koshinRepo->heya($sise, $b) === null) {
                         $stop('部屋データの読み込みに失敗しました。');
                     }
-                    if ($this->repo->jyokyoYoyaku($ymd, $sise, $b, $am, $pm, $nt) !== null) {
+                    if (! $mitu && $this->repo->jyokyoYoyaku($ymd, $sise, $b, $am, $pm, $nt) !== null) {
                         $stop('既に予約がされている施設・時間帯があります。');
                     }
                 }
@@ -179,7 +192,7 @@ class ShisetuShinkiService
 
             // 複合利用：展示イベントホールで、同じ日に（自分以外の・取消でない）大ホール・中ホール・コンベンションの全体の詳細があれば 1
             $hukkbn = 0;
-            if ($sise === HanteiService::TENJ) {
+            if ($sise === HanteiService::TENJ || $mitu) {
                 foreach ($grid as $g) {
                     if ((int) $g['siyoub'] !== $ymd || (int) $g['torflg'] === 2) {
                         continue;
@@ -191,7 +204,7 @@ class ShisetuShinkiService
                 }
             }
             // 休日区分（2029/10/01 より前は、一覧の展示イベントホールの詳細（取消でない）が別の日にあれば 0）
-            if ($ymd < HanteiService::FUKUSUBI_KIRIKAE && $kyukbn === 1) {
+            if (($ymd < HanteiService::FUKUSUBI_KIRIKAE || ($mitu && $bunkatu)) && $kyukbn === 1) {
                 $kyu = 0;
                 foreach ($grid as $g) {
                     if (trim((string) $g['sisecd']) !== HanteiService::TENJ || (int) $g['torflg'] === 2 || (int) $g['yoyeda'] === $eda) {
@@ -258,7 +271,7 @@ class ShisetuShinkiService
                         $d['schokr'] = VbMath::cint($o2['OUTSCHORYO']);
                         $d['gokeir'] = (int) $d['skijyr'] + (int) $d['schokr'];
                     } else {
-                        $warnings[] = ['title' => '予約詳細', 'message' => (int) $o2['RET'] === 2 ? '使用時間が正しくありません。' : '使用料計算が失敗しました。'];
+                        $warnings[] = ['title' => $mitu ? '見積詳細' : '予約詳細', 'message' => (int) $o2['RET'] === 2 ? '使用時間が正しくありません。' : '使用料計算が失敗しました。'];
                     }
                 }
             } else {
@@ -268,7 +281,7 @@ class ShisetuShinkiService
                     $stop($m);
                 }
                 // 現行：分割部屋は、メッセージを出したあと（料金を入れないまま）作業用テーブルに書く
-                $warnings[] = ['title' => self::TITLE, 'message' => $m];
+                $warnings[] = ['title' => $title, 'message' => $m];
             }
 
             $dt = \DateTimeImmutable::createFromFormat('!Ymd', sprintf('%08d', $ymd));
@@ -284,7 +297,7 @@ class ShisetuShinkiService
                 'nkihon' => $d['nkihon'], 'skijyr' => $d['skijyr'], 'akijun' => $d['akijun'], 'pkijun' => $d['pkijun'], 'nkijun' => $d['nkijun'],
                 'schokr' => $d['schokr'], 'atanka' => $d['atanka'], 'ptanka' => $d['ptanka'], 'ntanka' => $d['ntanka'], 'junbih' => $d['junbih'],
                 'rihah1' => $d['rihah1'], 'rihah2' => $d['rihah2'], 'honh1' => $d['honh1'], 'honh2' => $d['honh2'], 'tekyoh' => $d['tekyoh'],
-                'sueokih' => $d['sueokih'], 'kyukbn' => $kyukbn, 'kyurit' => $d['kyurit'], 'gokeir' => $d['gokeir'], 'genmcd' => $genmcd,
+                'sueokih' => $d['sueokih'], 'kyukbn' => $mitu ? 0 : $kyukbn, 'kyurit' => $d['kyurit'], 'gokeir' => $d['gokeir'], 'genmcd' => $genmcd,
                 'genmri' => $in['genmri'], 'zei1' => $zei, 'zei2' => $zei,
             ]);
 

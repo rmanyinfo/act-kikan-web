@@ -483,8 +483,9 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
       case 'btnIhanAdd':
         return setIhanDlg({ mode: 'add', row: null })
       case 'btnYoyakuRireki':
+        // 2026-12-03 見積のみ（M）は No.16 見積のみ登録、ほかは No.8 施設予約を予約番号で開く（どちらもできたので）
         return selRireki
-          ? notYet(s(selRireki['予約段階']) === 'M' ? '見積のみ作成（No.16）' : '施設予約（No.8）')
+          ? onNavigate(`#/yoyaku/${s(selRireki['予約段階']) === 'M' ? 'no016' : 'no008'}?yoyano=${encodeURIComponent(s(selRireki['予約番号']))}`)
           : setMessages([{ title: '', message: '行を選択してください' }])
       case 'btnRyokinJyoho':
         return selSeikyu

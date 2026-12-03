@@ -51,6 +51,38 @@ class No008ShisetuTourokuRepository extends BaseRepository
         $this->execute(DbException::UPDATE, $this->sql(self::D . 'kyotu_GokeiUpdate'), $g + ['ynendo' => $yn, 'yrenbn' => $yr]);
     }
 
+    /** No.16 見積のみ登録：合計を書く（調整額の合計 4 つは書かない） @param array<string, int> $g */
+    public function kyotuGokeiMitu(int $yn, int $yr, array $g): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'kyotu_GokeiUpdateMitu'), $g + ['ynendo' => $yn, 'yrenbn' => $yr]);
+    }
+
+    /**
+     * No.16 見積のみ登録の「予約コピー」（現行 YoyakuDataCopy）：予約詳細・備品予約・諸室予約・サポートを、予約番号だけ替えて写す
+     *
+     * 現行は値を文字にしてつないだ INSERT を 1 行ずつ実行していた（空の数値・「'」を含む文字の行は失敗して写らなかった）。
+     * Web版は INSERT … SELECT で、すべての行をそのまま写す。
+     * 2026-12-03 古屋さん依頼「見積：No.8「見積作成」・No.16 見積のみ登録（予約の残り）」
+     *
+     * @return array<string, int> 表ごとの写した行数
+     */
+    public function copyRows(int $srcYn, int $srcYr, int $yn, int $yr): array
+    {
+        $out = [];
+        foreach (['f_yoyakusyosai', 'f_bihinyoyaku', 'f_syoshituyoyaku', 'f_supports'] as $t) {
+            $cols = array_map(static fn ($r) => (string) $r['column_name'], $this->select($this->sql(self::D . 'copy_Cols'), ['t' => $t]));
+            $rest = array_values(array_filter($cols, static fn ($c) => $c !== 'ynendo' && $c !== 'yrenbn' && preg_match('/^[a-z_][a-z0-9_]*$/', $c) === 1));
+            if (count($rest) !== count($cols) - 2) {
+                throw new InvalidArgumentException("{$t} の列が読めません");
+            }
+            $list = implode(', ', $rest);
+            $sql = "INSERT INTO {$t} (ynendo, yrenbn, {$list}) SELECT :yn, :yr, {$list} FROM {$t} WHERE ynendo = :sy AND yrenbn = :sr";
+            $out[$t] = $this->execute(DbException::INSERT, $sql, ['yn' => $yn, 'yr' => $yr, 'sy' => $srcYn, 'sr' => $srcYr]);
+        }
+
+        return $out;
+    }
+
     public function kyotuTenken(int $yn, int $yr): void
     {
         $this->execute(DbException::UPDATE, $this->sql(self::D . 'kyotu_TenkenUpdate'), ['ynendo' => $yn, 'yrenbn' => $yr]);

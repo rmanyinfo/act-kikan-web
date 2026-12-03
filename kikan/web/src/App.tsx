@@ -30,6 +30,7 @@ import No020CancelMatiSyokai from './pages/Yoyaku/No020CancelMatiSyokai'
 import No014KokyakuTouroku from './pages/Yoyaku/No014KokyakuTouroku'
 import No023SeikyuJoho from './pages/Seikyu/No023SeikyuJoho'
 import No008ShisetuYoyaku from './pages/Yoyaku/No008ShisetuYoyaku'
+import No016MitumoriSakusei from './pages/Yoyaku/No016MitumoriSakusei'
 
 /**
  * アドレスの # の部分（画面の切り替えに使う）。「#/yoyaku/no014?kokcd=000123」のように ? の後ろで値も渡せる
@@ -173,6 +174,15 @@ export default function App() {
       ) : path === '#/yoyaku/no008' ? (
         // No.8 施設予約。区切り1（表示）。?yoyano= か ?kokcd= で開ける（2026-12-03 古屋さん依頼）
         <No008ShisetuYoyaku
+          key={(params.get('yoyano') ?? '') + (params.get('kokcd') ?? '')}
+          user={user}
+          yoyano={params.get('yoyano') ?? ''}
+          kokcd={params.get('kokcd') ?? ''}
+          onClose={() => setHash('')}
+        />
+      ) : path === '#/yoyaku/no016' ? (
+        // No.16 見積のみ登録。?yoyano= か ?kokcd= で開ける（2026-12-03 古屋さん依頼「見積：No.8「見積作成」・No.16 見積のみ登録（予約の残り）」）
+        <No016MitumoriSakusei
           key={(params.get('yoyano') ?? '') + (params.get('kokcd') ?? '')}
           user={user}
           yoyano={params.get('yoyano') ?? ''}

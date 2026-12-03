@@ -9,7 +9,7 @@
 //   ・下のボタン：行を選ばずに押すと「行を選択してください」。一覧をクリックすると押せるようになる
 //   ・Enter で次の欄へ（FormHanyo）
 // Web版で変えたところ（docs/画面/No015_顧客照会.md）：
-//   ・「顧客登録」は No.14 の画面（詳細表示）へ。施設予約・見積のみ登録・キャンセル待ち登録は「準備中」。分割請求登録は現行どおり何もしない
+//   ・「顧客登録」は No.14 の画面（詳細表示）へ。施設予約・キャンセル待ち登録は「準備中」。見積のみ登録は No.16 を開く（2026-12-03）。分割請求登録は現行どおり何もしない
 //   ・一覧は共通の KanriList（簡易絞込・並替が付く）
 // 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」
 import { useEffect, useRef, useState } from 'react'
@@ -251,8 +251,14 @@ export default function No015KokyakuSyokai({ onNavigate, onClose, pick }: Props)
         return void search()
       case 'btnMoveShisetsuYoyaku':
         return notYet('施設予約', 8)
-      case 'btnMoveMitumoriTouroku':
-        return notYet('見積のみ登録', 16)
+      case 'btnMoveMitumoriTouroku': {
+        // 2026-12-03 No.16 見積のみ登録ができたので開く（現行：選んだ顧客の顧客コードを渡して開く）
+        const cd = selectedKokcd()
+        if (cd === null) return
+        const h = `#/yoyaku/no016?kokcd=${encodeURIComponent(String(Number(cd) || 0).padStart(6, '0'))}`
+        // 施設予約の上に開いたとき（onNavigate なし）は、施設予約を残して別のタブで開く
+        return onNavigate ? onNavigate(h) : void window.open(`${window.location.pathname}${h}`, '_blank')
+      }
       case 'btnMoveKokyakuTouroku':
         return toTouroku()
       case 'btnMoveCancelMTouroku': {

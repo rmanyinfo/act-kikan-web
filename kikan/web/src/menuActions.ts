@@ -28,7 +28,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   // 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」：顧客登録は詳細表示まで
   btnKokyakuTouroku: { no: 14, title: '顧客登録', kind: 'ready', href: '#/yoyaku/no014' },
   btnKokyakuSyokai: { no: 15, title: '顧客照会', kind: 'ready', href: '#/yoyaku/no015' },
-  btnMitumoriSakusei: { no: 16, title: '見積登録', kind: 'notyet' },
+  btnMitumoriSakusei: { no: 16, title: '見積のみ登録', kind: 'ready', href: '#/yoyaku/no016' }, // 2026-12-03 古屋さん依頼「No.16 見積のみ登録」
   btnMitumoriSyokai: { no: 18, title: '見積照会', kind: 'ready', href: '#/yoyaku/no018' }, // 2026-12-03
   btnCancelMatiNyuryoku: { no: 19, title: 'キャンセル待ち入力', kind: 'ready', href: '#/yoyaku/no019' }, // 2026-12-03
   btnCancelMatiSyokai: { no: 20, title: 'キャンセル待ち照会', kind: 'ready', href: '#/yoyaku/no020' }, // 2026-12-03

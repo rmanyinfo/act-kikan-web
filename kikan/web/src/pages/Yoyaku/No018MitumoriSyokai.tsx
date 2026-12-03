@@ -330,7 +330,8 @@ export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argM
   // 現行 btnYoyakuMitumori_Click
   const yoyakuMitumori = () => {
     if (info.yoybn === '') return setMessages([{ title: '', message: '見積情報を選択してください' }])
-    if (info.dankai === '見積のみ') return setMessages([{ title: TITLE, message: '「見積のみ登録」は準備中です。\n（プログラム一覧 No.16）' }])
+    // 2026-12-03 No.16 見積のみ登録ができたので開く
+    if (info.dankai === '見積のみ') return void (window.location.hash = `#/yoyaku/no016?yoyano=${encodeURIComponent(info.yoybn)}`)
     window.location.hash = `#/yoyaku/no008?yoyano=${encodeURIComponent(info.yoybn)}`
   }
 
