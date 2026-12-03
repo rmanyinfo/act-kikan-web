@@ -4,11 +4,21 @@
 //   ・No.8 の予約詳細の一覧の「詳細」から開く（現行と同じく、予約番号・枝番・収入確定済・担当者・ほかの人が編集中かを渡す）
 //   ・予約詳細の全部の欄、金額の合算、軽減率、減免の印、キャン中（A・P・N）、メモの色、他部屋規制の色、諸室・備品・雑収入の一覧
 //   ・押せる・押せないとメッセージ（取消済・収入確定済・編集中・確認書 2019/09/30 以前）は現行 Load の順のとおり（API が組み立てる）
-// まだのもの（押すと「準備中」）：登録・取消（区切り3）、諸室・備品・雑収入の入力や印刷などの子画面（区切り5・6）
-// 値は表示だけ（書き込みの区切りまでは変えられない）。
+// まだのもの（押すと「準備中」）：諸室・備品・雑収入の入力や印刷・計算などの子画面（区切り5・6）
 // 2026-12-03 古屋さん依頼「施設予約（No.8）区切り2（予約詳細 No.11 の表示）」
-import { useEffect, useMemo, useState } from 'react'
-import { ApiError, apiGet, type Message } from '../../api'
+//
+// 区切り3（登録・取消）で足したもの：
+//   ・押せる欄は入力できる（現行の ReadOnly の欄・押せない欄は入力できない）
+//   ・「登録」「取消」は API に画面の値をそのまま送り、チェック・計算・書き込みはサーバーで現行の順に行う
+//   ・確認（現行の MessageBox の OK／キャンセル・はい／いいえ）が返ってきたら確認を出し、
+//     OK（はい）なら押したときの画面の値に答えを足して送り直す。キャンセルなら、サーバーが返した値（現行がチェックの途中で
+//     書き換えた値）を画面に入れて終わる（proceedOnCancel の確認だけは「いいえ」の答えを足して送り直す）
+//   ・できたら、予約詳細を読み直す（次の登録で「ほかの人が変えていないか」を見る印を新しくするため）
+//   現行との違い：現行は値を変えたとき（TextChanged など）に画面の中で時間や料金を出し直していたが、Web版は登録のときにサーバーで出し直す。
+// 2026-12-03 古屋さん依頼「No.11 予約詳細 区切り3（登録・取消）」
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ApiError, apiGet, apiSend, type Message } from '../../api'
+import ConfirmDialog from '../../components/ConfirmDialog'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import layout from '../../layouts/no011.json'
@@ -30,6 +40,7 @@ interface Combos {
 interface Syosai {
   yoyano: string
   eda: number
+  token: string
   tx: Record<string, string>
   sel: Record<string, string>
   chk: Record<string, boolean>
@@ -48,6 +59,27 @@ interface Syosai {
   heya: Code[]
   messages: Message[]
 }
+
+/** 画面の値（登録・取消で送るもの） */
+interface Form {
+  tx: Record<string, string>
+  sel: Record<string, string>
+  chk: Record<string, boolean>
+}
+/** サーバーからの確認（現行の MessageBox） */
+interface Confirm {
+  id: string
+  title: string
+  message: string
+  yesNo: boolean
+  okText?: string | null
+  cancelText?: string | null
+  defaultCancel: boolean
+  proceedOnCancel: boolean
+}
+type PostResult =
+  | { ok: true; message: string; warnings: Message[]; form: Form }
+  | { ok: false; messages: Message[]; confirm: Confirm | null; form: Form | null; warnings: Message[] }
 
 type Item = { value: string; label: string }
 const cdnm = (cs: Code[] | undefined): Item[] => (cs ?? []).map((c) => ({ value: c.cd, label: `${c.cd} : ${c.nm}` }))
@@ -91,20 +123,81 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   const [d, setD] = useState<Syosai | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
 
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const [busy, setBusy] = useState(false)
+  // 確認の答えを待っている登録・取消（押したときの画面の値と、それまでの答え）
+  const pending = useRef<{ kind: 'touroku' | 'torikesi'; form: Form; answers: Record<string, boolean>; back: Form | null } | null>(null)
+
   const fail = (e: unknown) => setMessages(e instanceof ApiError ? e.messages : [{ title: TITLE, message: String(e) }])
   const notYet = (t: string) => setMessages([{ title: TITLE, message: `「${t}」は準備中です。` }])
+
+  const read = (before: Message[] = []) =>
+    apiGet<Syosai>(`${API}/syosai?yoyano=${encodeURIComponent(yoyano)}&eda=${eda}&kakutei=${kakutei ? 1 : 0}&disp=${disp ? 1 : 0}`)
+      .then((r) => {
+        setD(r)
+        if (before.length + r.messages.length > 0) setMessages([...before, ...r.messages])
+      })
+      .catch(fail)
 
   useEffect(() => {
     document.title = TITLE
     apiGet<Combos>(`${API}/combos`).then(setCombos).catch(fail)
-    apiGet<Syosai>(`${API}/syosai?yoyano=${encodeURIComponent(yoyano)}&eda=${eda}&kakutei=${kakutei ? 1 : 0}&disp=${disp ? 1 : 0}`)
-      .then((r) => {
-        setD(r)
-        if (r.messages.length > 0) setMessages(r.messages)
-      })
-      .catch(fail)
+    void read()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  /** 画面の値を入れ替える（サーバーが返した値） */
+  const applyForm = (f: Form | null) => {
+    if (!f) return
+    setD((x) => (x ? { ...x, tx: { ...x.tx, ...f.tx }, sel: { ...x.sel, ...f.sel }, chk: { ...x.chk, ...f.chk } } : x))
+  }
+
+  /** 登録・取消を送る（確認が返ってきたら答えを待つ） */
+  const post = (kind: 'touroku' | 'torikesi', form: Form, answers: Record<string, boolean>) => {
+    if (!d) return
+    setBusy(true)
+    apiSend<PostResult>('POST', `${API}/${kind}`, { yoyano, eda, kakutei, disp, token: d.token, ...form, memo: d.memo, answers })
+      .then((r) => {
+        if (r.ok) {
+          pending.current = null
+          return read([...r.warnings, { title: TITLE, message: r.message }])
+        }
+        if (r.confirm) {
+          pending.current = { kind, form, answers, back: r.form }
+          if (r.warnings.length > 0) setMessages(r.warnings)
+          setConfirm(r.confirm)
+          return
+        }
+        pending.current = null
+        applyForm(r.form)
+        const ms = [...r.warnings, ...r.messages]
+        if (ms.length > 0) setMessages(ms)
+      })
+      .catch(fail)
+      .finally(() => setBusy(false))
+  }
+
+  const onConfirm = (ok: boolean) => {
+    const c = confirm
+    const p = pending.current
+    setConfirm(null)
+    if (!c || !p) return
+    if (ok || c.proceedOnCancel) return post(p.kind, p.form, { ...p.answers, [c.id]: ok })
+    pending.current = null
+    applyForm(p.back)
+  }
+
+  const setTx = (n: string, v: string) => setD((x) => (x ? { ...x, tx: { ...x.tx, [n]: v } } : x))
+  const setSel = (n: string, v: string) => setD((x) => (x ? { ...x, sel: { ...x.sel, [n]: v } } : x))
+  /** ラジオの組（現行の GroupBox の中で1つだけ） */
+  const RADIO: Record<string, string> = { radAdd1: 'radDec1', radDec1: 'radAdd1', radAdd2: 'radDec2', radDec2: 'radAdd2' }
+  const setChk = (n: string, v: boolean) =>
+    setD((x) => {
+      if (!x) return x
+      const chk = { ...x.chk, [n]: v }
+      if (RADIO[n] && v) chk[RADIO[n]] = false
+      return { ...x, chk }
+    })
 
   // 部品の親（GroupBox・Panel）をたどる。親が押せなければ中も押せない（現行の Enabled と同じ）
   const parent = useMemo(() => new Map((layout as DLayout).ctls.map((c) => [c.n, c.p])), [])
@@ -143,19 +236,32 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
 
   const field = (c: DCtl): FieldBind | undefined => {
     if (!d) return c.t === 'TextBox' ? { value: '', readOnly: true } : undefined
-    const dis = !enabled(c.n)
+    const dis = !enabled(c.n) || busy
     switch (c.t) {
       case 'TextBox': {
         const v = c.n === 'txtTanto1' ? tanto1 : c.n === 'txtTanto2' ? tanto2 : (d.tx[c.n] ?? c.text ?? '')
         const align = c.ta?.endsWith('R') ? 'right' : c.ta?.endsWith('C') ? 'center' : undefined
-        return { value: v, readOnly: true, disabled: dis, align }
+        return { value: v, readOnly: !!c.ro || dis, disabled: dis, align, maxLength: c.max, onChange: (x) => setTx(c.n, x) }
       }
       case 'NumericUpDown':
-        return { value: d.sel[c.n] ?? '0', readOnly: true, disabled: dis, align: 'right' }
+        return {
+          value: d.sel[c.n] ?? '0',
+          readOnly: dis,
+          disabled: dis,
+          align: 'right',
+          inputMode: 'numeric',
+          onChange: (x) => setSel(c.n, x.replace(/[^0-9]/g, '')),
+        }
       case 'ComboBox':
-        return { value: selValue(c.n), items: items(c.n), disabled: true, style: dis ? undefined : { background: '#fff', color: '#000' } }
+        return {
+          value: selValue(c.n),
+          items: items(c.n),
+          disabled: dis,
+          // 先頭の空の値が 0 のコンボは、空を選んだら 0（現行 DictionaryEntry("", 0)）
+          onChange: (x) => setSel(c.n, x === '' && BLANK0.includes(c.n) ? '0' : x),
+        }
       case 'DateTimePicker':
-        return { value: d.sel[c.n] ?? '', disabled: true, style: dis ? undefined : { background: '#fff', color: '#000' } }
+        return { value: d.sel[c.n] ?? '', type: 'date', disabled: dis, onChange: (x) => setSel(c.n, x) }
       case 'CheckBox':
       case 'RadioButton': {
         const checked = d.chk[c.n] ?? false
@@ -163,7 +269,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
         if (c.n === 'chkCanA' || c.n === 'chkCanP' || c.n === 'chkCanN')
           return { checked, disabled: true, style: checked ? { background: '#FFFACD', color: 'red' } : { background: '#D3D3D3', color: 'black' } }
         if (c.n === 'chkCAN') return { checked: false, disabled: true, style: d.chk.chkCanA || d.chk.chkCanP || d.chk.chkCanN ? { color: 'red' } : undefined }
-        return { checked, disabled: true, style: dis ? { opacity: 0.6 } : undefined }
+        return { checked, disabled: dis, onCheck: (v) => setChk(c.n, v), style: dis ? { opacity: 0.6 } : undefined }
       }
     }
     return undefined
@@ -175,7 +281,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     return undefined
   }
 
-  const disabled = (n: string) => (n === 'btnClose' ? false : !enabled(n))
+  const disabled = (n: string) => (n === 'btnClose' ? false : busy || !enabled(n))
   const buttonClass = (n: string): string | undefined => {
     if (!d) return undefined
     if (n === 'btnMemA' || n === 'btnMemP' || n === 'btnMemN') return d.memo['APN'.indexOf(n.slice(-1))] ? 'win-fc-fuchsia' : 'win-fc-hot'
@@ -185,6 +291,9 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   }
   const onButton = (n: string) => {
     if (n === 'btnClose') return onClose()
+    if ((n === 'btnTouroku' || n === 'btnTorikesi') && d) {
+      return post(n === 'btnTouroku' ? 'touroku' : 'torikesi', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
+    }
     const c = (layout as DLayout).ctls.find((x) => x.n === n)
     return notYet(String(c?.text ?? n).replace(/\s+/g, ''))
   }
@@ -244,6 +353,14 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
           ),
           dgvZatu: grid([['雑収入名', 250, 'left'], ['単価', 70, 'right'], ...Q, ['料金', 100, 'right']], (d?.zatu ?? []).map((r) => [r.nm, r.tanka, ...q(r.q), r.ryo])),
         }}
+      />
+      <ConfirmDialog
+        title={confirm?.title ?? TITLE}
+        message={confirm?.message ?? null}
+        okText={confirm?.okText ?? (confirm?.yesNo ? 'はい' : 'OK')}
+        cancelText={confirm?.cancelText ?? (confirm?.yesNo ? 'いいえ' : 'キャンセル')}
+        defaultCancel={confirm?.defaultCancel ?? true}
+        onClose={onConfirm}
       />
       <MessageDialog messages={messages} onClose={setMessages} />
     </div>

@@ -6,11 +6,16 @@ namespace App\Http\Controllers\Yoyaku;
 
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Seikyu\No023SeikyuJohoController;
 use App\Repositories\Common\MasterRepository;
 use App\Repositories\Common\RyokinMasterRepository;
 use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
 use App\Repositories\Yoyaku\No011ShisetuYoyakuSyosaiRepository;
+use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Common\Ryokin\HanteiService;
+use App\Services\Yoyaku\No011\SyosaiForm;
+use App\Services\Yoyaku\No011\SyosaiStopException;
+use App\Services\Yoyaku\No011\SyosaiTourokuService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,6 +30,17 @@ use Illuminate\Http\Request;
  * 現行は値を画面の部品に入れながら、イベント（値の変更）で押せる・押せないを変えていた。
  * Web版は、その結果（最後にどうなっているか）を同じ順で組み立てて返す（en：部品名 → 押せるか）。
  * 2026-12-03 古屋さん依頼「施設予約（No.8）区切り2（予約詳細 No.11 の表示）」
+ *
+ * 区切り3（登録・取消）で足したもの：
+ *   POST /api/yoyaku/no011/touroku   登録（btnTouroku_Click）
+ *   POST /api/yoyaku/no011/torikesi  取消（btnTorikesi_Click）
+ *       送るもの：yoyano・eda・kakutei・disp・token（表示したときの印）・tx・sel・chk・memo（画面の値）・answers（確認の答え）
+ *       返すもの：できた → { ok:true, message, warnings, form }
+ *                 止めた → { ok:false, messages, confirm, form, warnings }
+ *       confirm が来たら、画面で確認を出し、OK（はい）なら「押したときの画面の値」に答えを足して送り直す。
+ *       キャンセル（いいえ）なら、proceedOnCancel が true のときは false を足して送り直し、そうでなければ form を画面に入れて終わる。
+ *   GET syosai に token（表示したときの印）と、市負担適用（chkTeki）が押せるかを足した。
+ * 2026-12-03 古屋さん依頼「No.11 予約詳細 区切り3（登録・取消）」
  */
 class No011ShisetuYoyakuSyosaiController extends Controller
 {
@@ -44,6 +60,8 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         private readonly No008ShisetuYoyakuRepository $yoyaku,
         private readonly MasterRepository $master,
         private readonly RyokinMasterRepository $ryokin,
+        private readonly YoyakuSyosaiKoshinRepository $koshinRepo,
+        private readonly SyosaiTourokuService $touroku,
     ) {
     }
 
@@ -206,6 +224,13 @@ class No011ShisetuYoyakuSyosaiController extends Controller
 
         // ── 押せる・押せない（現行の順のとおり。書いていない部品は押せる）
         $en = ['chkKkg' => false, 'btnCMSyokai' => false, 'chkCanA' => false, 'chkCanP' => false, 'chkCanN' => false];
+        // 市負担適用（SetDispData：顧客が市負担の対象で公益のときだけ決める。営利の印があれば押せない。2026-12-03 区切り3）
+        if ($ki('sftnflg') === 1 && $ki('rieflg') === 0) {
+            $en['chkTeki'] = $kgr !== 0 && $ymd >= 20150401 && $ymd < 20990331 && $i('nyujou1') <= 1000 && $i('nyujou2') <= 1000;
+        }
+        if ($i('eiri') !== 0 && $i('tekiflg') === 0) {
+            $en['chkTeki'] = false;
+        }
         // 時間帯を入れたとき（SetSiyou2）
         if ($siyouh1 === 'Z') {
             $en['cmbSiyouh2'] = false;
@@ -333,9 +358,9 @@ class No011ShisetuYoyakuSyosaiController extends Controller
             'txtStatim' => $h($i('statim')), 'txtINtime' => $h($i('nyukan') !== 0 ? $i('nyukan') : $i('statim')),
             'txtEndtim' => $h($i('endtim')), 'txtOUTtime' => $h($i('taikan') !== 0 ? $i('taikan') : $i('endtim')),
             'txtEnchob' => (string) $i('enchob'), 'txtEnchoa' => (string) $i('enchoa'),
-            'txtJunbih' => (string) $i('junbih'), 'txtJsta' => $h($i('j_sta')), 'txtJend' => $h($i('j_end')),
-            'txtTekyoh' => (string) $i('tekyoh'), 'txtTsta' => $h($i('t_sta')), 'txtTend' => $h($i('t_end')),
-            'txtSueokih' => (string) $i('sueokih'), 'txtSsta' => $h($i('s_sta')), 'txtSend' => $h($i('s_end')),
+            'txtJunbih' => $t('junbih'), 'txtJsta' => $h($i('j_sta')), 'txtJend' => $h($i('j_end')),
+            'txtTekyoh' => $t('tekyoh'), 'txtTsta' => $h($i('t_sta')), 'txtTend' => $h($i('t_end')),
+            'txtSueokih' => $t('sueokih'), 'txtSsta' => $h($i('s_sta')), 'txtSend' => $h($i('s_end')),
             'txtSubnm1' => $t('subnm1'), 'txtSubnm2' => $t('subnm2'),
             'txtPenar' => $n0($i('penar')), 'txtWarikin' => $n0($i('warikin')),
             'txtDenkis' => $n0($i('denkis')), 'txtDenkir' => $n0($i('denkir')), 'txtSuidos' => $n0($i('suidos')), 'txtSuidor' => $n0($i('suidor')),
@@ -365,9 +390,9 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         ];
         foreach ([1, 2, 3] as $j) {
             $tx += [
-                "txtRihah{$j}" => (string) $i("rihah{$j}"), "txtRsta{$j}" => $h($i("r_sta{$j}")), "txtRend{$j}" => $h($i("r_end{$j}")),
+                "txtRihah{$j}" => $t("rihah{$j}"), "txtRsta{$j}" => $h($i("r_sta{$j}")), "txtRend{$j}" => $h($i("r_end{$j}")),
                 "txtKaijou{$j}" => $h($i("kaijou{$j}")),
-                "txtHonh{$j}" => (string) $i("honh{$j}"), "txtHsta{$j}" => $h($i("h_sta{$j}")), "txtHend{$j}" => $h($i("h_end{$j}")),
+                "txtHonh{$j}" => $t("honh{$j}"), "txtHsta{$j}" => $h($i("h_sta{$j}")), "txtHend{$j}" => $h($i("h_end{$j}")),
                 "txtNyujou{$j}" => $n0($i("nyujou{$j}")), "txtReista{$j}" => $h($i("reista{$j}")), "txtReiend{$j}" => $h($i("reiend{$j}")),
                 "txtNinzu{$j}" => $n0($i("ninzu{$j}")),
             ];
@@ -377,6 +402,8 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         return response()->json([
             'yoyano' => $no,
             'eda' => $eda,
+            // 表示したときの印（登録のとき、ほかの人が変えていないかを見る。現行 UpdateMaeCheck）
+            'token' => SyosaiTourokuService::token($this->koshinRepo->syosai($yn, $yr, $eda) ?? []),
             'kokcd' => (string) ($k['kokcd'] ?? ''),
             'tx' => $tx,
             // コンボの値（現行 SelectedValue に入れた値。候補に無ければ空になる）
@@ -433,5 +460,55 @@ class No011ShisetuYoyakuSyosaiController extends Controller
             'heya' => $heyaItems,
             'messages' => $messages,
         ]);
+    }
+
+    /** 登録（現行 btnTouroku_Click） */
+    public function tourokuPost(Request $request): JsonResponse
+    {
+        return $this->post($request, true);
+    }
+
+    /** 取消（現行 btnTorikesi_Click） */
+    public function torikesiPost(Request $request): JsonResponse
+    {
+        return $this->post($request, false);
+    }
+
+    private function post(Request $request, bool $touroku): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['required', 'string', 'max:10'],
+            'eda' => ['required', 'integer', 'min:0', 'max:999'],
+            'kakutei' => ['nullable', 'boolean'],
+            'disp' => ['nullable', 'boolean'],
+            'token' => ['nullable', 'string', 'max:100'],
+            'tx' => ['required', 'array'],
+            'sel' => ['required', 'array'],
+            'chk' => ['required', 'array'],
+            'memo' => ['nullable', 'array'],
+            'answers' => ['nullable', 'array'],
+        ]);
+        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException(self::TITLE, '該当の予約番号は未登録です。', 404);
+        }
+        $yn = (int) substr($no, 0, 2);
+        $yr = (int) substr($no, 2, 5);
+        $eda = (int) $v['eda'];
+        $kakutei = (bool) ($v['kakutei'] ?? false);
+        $disp = (bool) ($v['disp'] ?? false);
+        $opecd = No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
+        $form = SyosaiForm::fromRequest($v);
+        $answers = array_map(static fn ($a) => (bool) $a, is_array($v['answers'] ?? null) ? $v['answers'] : []);
+
+        try {
+            $r = $touroku
+                ? $this->touroku->touroku($opecd, $yn, $yr, $eda, $kakutei, $disp, (string) ($v['token'] ?? ''), $form, $answers)
+                : $this->touroku->torikesi($opecd, $yn, $yr, $eda, $kakutei, $disp, $form, $answers);
+        } catch (SyosaiStopException $e) {
+            return response()->json(['ok' => false, 'messages' => $e->messages, 'confirm' => $e->confirm, 'form' => $e->form, 'warnings' => $e->warnings]);
+        }
+
+        return response()->json(['ok' => true] + $r);
     }
 }

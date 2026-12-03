@@ -1,0 +1,33 @@
+-- 現行 Act.DBAccess の Resources\f_yoyakusyosaiSQL\f_yoyakusyosai_Update.sql をそのまま写したもの（@名前 → :名前）
+-- 2026-12-03 古屋さん依頼「No.11 予約詳細 区切り3（登録・取消）」
+UPDATE f_yoyakusyosai
+   SET siyoub=:siyoub, youbcd=:youbcd, siyouh1=:siyouh1, 
+       siyouh2=:siyouh2, statim=:statim, endtim=:endtim, enchob=:enchob, enchoa=:enchoa, sisecd=:sisecd, 
+       heyacd=:heyacd, eiri=:eiri, ryoh1=:ryoh1, ryoh2=:ryoh2, ryoh3=:ryoh3, tantou1=:tantou1, tantou2=:tantou2, 
+       junbih=:junbih, j_sta=:j_sta, j_end=:j_end, rihah1=:rihah1, r_sta1=:r_sta1, r_end1=:r_end1, rihah2=:rihah2, 
+       r_sta2=:r_sta2, r_end2=:r_end2, kaijou1=:kaijou1, kaijou2=:kaijou2, honh1=:honh1, h_sta1=:h_sta1, 
+       h_end1=:h_end1, honh2=:honh2, h_sta2=:h_sta2, h_end2=:h_end2, nyujou1=:nyujou1, nyujou2=:nyujou2, 
+       tekyoh=:tekyoh, t_sta=:t_sta, t_end=:t_end, sueokih=:sueokih, s_sta=:s_sta, s_end=:s_end, reikbn=:reikbn, 
+       reista1=:reista1, reista2=:reista2, reiend1=:reiend1, reiend2=:reiend2, kyaflg=:kyaflg, telkbn=:telkbn, 
+       skijyr=:skijyr, schokr=:schokr, syosir=:syosir, bihinr=:bihinr, reir=:reir, denkis=:denkis, denkir=:denkir, 
+       suidos=:suidos, suidor=:suidor, telr=:telr, penar=:penar, zatur=:zatur, cyusyar=:cyusyar, reihosei=:reihosei, 
+       gokeir=:gokeir, kihonr=:kihonr, seisum=:seisum, seiinf=:seiinf, mokucd1=:mokucd1, subnm1=:subnm1, 
+       ninzu1=:ninzu1, reisyb1=:reisyb1, mail1=:mail1, mokucd2=:mokucd2, subnm2=:subnm2, ninzu2=:ninzu2, 
+       reisyb2=:reisyb2, mail2=:mail2, genmcd=:genmcd, genmri=:genmri, karitb=:karitb, torflg=:torflg, penkbn=:penkbn, 
+       bihflg=:bihflg, syoflg=:syoflg, hukkbn=:hukkbn, hukrit=:hukrit, kyukbn=:kyukbn, kyurit=:kyurit, knukir=:knukir, 
+       akijun=:akijun, pkijun=:pkijun, nkijun=:nkijun, akihon=:akihon, pkihon=:pkihon, nkihon=:nkihon, atanka=:atanka, 
+       ptanka=:ptanka, ntanka=:ntanka, rewymd=:rewymd, entymd=:entymd, cantor=:cantor, bihuse=:bihuse, wariflg=:wariflg,
+	   warikin=:warikin, biko=:biko, zei1=:zei1, zei2=:zei2, tekiflg=:tekiflg, kftng=:kftng, sftng=:sftng,
+	   sskijyg=:sskijyg, sschokg=:sschokg, kgritu=:kgritu,
+	   honh3=:honh3, h_sta3=:h_sta3, h_end3=:h_end3, rihah3=:rihah3, r_sta3=:r_sta3, r_end3=:r_end3,
+       kaijou3=:kaijou3, nyujou3=:nyujou3, reista3=:reista3, reiend3=:reiend3, ninzu3=:ninzu3, otoflg=:otoflg,
+       nyukan=:nyukan, taikan=:taikan, rihatan=:rihatan, cyoflg1=:cyoflg1, uchinm1=:uchinm1, kgflg1=:kgflg1, cyosgk1=:cyosgk1, 
+	   hiyosyu1=:hiyosyu1, cyoflg2=:cyoflg2, uchinm2=:uchinm2, kgflg2=:kgflg2, cyosgk2=:cyosgk2, hiyosyu2=:hiyosyu2,
+       saidisp=:saidisp, saihsk=:saihsk, timedisp=:timedisp, timehsk=:timehsk, rayout=:rayout, yotenin1=:yotenin1, yotenin2=:yotenin2,
+	   bihinsiyo=:bihinsiyo, eizosiji=:eizosiji, eizohsk=:eizohsk, cablesiji=:cablesiji, cablehsk=:cablehsk,
+	   mochisiji=:mochisiji, mochihsk=:mochihsk, pcflg=:pcflg, pjflg=:pjflg, eatsiji=:eatsiji, eathsk=:eathsk,
+	   gyonm=:gyonm, buppsiji=:buppsiji, bupphsk=:bupphsk, nimosiji=:nimosiji, nimohsk=:nimohsk, uchibiko=:uchibiko,
+	   memoflg1=:memoflg1, memoflg2=:memoflg2, memoflg3=:memoflg3, canflg1=:canflg1, canflg2=:canflg2, canflg3=:canflg3 , tgenmri=:tgenmri, 
+       mgokeir=:mgokeir, mchosgk=:mchosgk, kchosgk=:kchosgk, rihatrit=:rihatrit, sschosgk=:sschosgk, syochosgk=:syochosgk, 
+	   bichosgk=:bichosgk, zachosgk=:zachosgk, yotenin3=:yotenin3, net=:net, kkg=:kkg 
+ WHERE ynendo=:ynendo AND yrenbn=:yrenbn AND yoyeda=:yoyeda;
