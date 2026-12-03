@@ -220,6 +220,30 @@ Route::prefix('seikyu')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no023/bunkatu', [$bk, 'store']);
 });
 
+// KN お金（ログインが必要）
+// 2026-12-03 古屋さん依頼「お金：No.24 その他使用料」
+Route::prefix('kingaku')->middleware(EnsureLoggedIn::class)->group(function () {
+    $so = \App\Http\Controllers\Kingaku\No024SonotaController::class;
+    Route::get('/no024/init', [$so, 'init']);
+    Route::get('/no024/list', [$so, 'list']);
+    Route::get('/no024/input', [$so, 'input']);
+    Route::get('/no024/kokyaku', [$so, 'kokyaku']);
+    Route::get('/no024/yoyaku', [$so, 'yoyaku']);
+    Route::post('/no024/touroku', [$so, 'touroku']);
+    Route::delete('/no024/sonota', [$so, 'destroy']);
+    Route::post('/no024/ryosyu', [$so, 'ryosyu']);
+    Route::get('/no024/kakutei-list', [$so, 'kakuteiList']);
+    Route::post('/no024/kakutei', [$so, 'kakutei']);
+    Route::post('/no024/torikesi', [$so, 'torikesi']);
+    Route::post('/no024/jogai', [$so, 'jogai']);
+    Route::post('/no024/check-print', [$so, 'checkPrint']);
+    Route::post('/no024/cyusya/saiban', [$so, 'cyusyaSaiban']);
+    Route::get('/no024/cyusya/list', [$so, 'cyusyaList']);
+    Route::get('/no024/cyusya/kokyaku', [$so, 'cyusyaKokyaku']);
+    Route::post('/no024/cyusya', [$so, 'cyusyaStore']);
+    Route::delete('/no024/cyusya', [$so, 'cyusyaDestroy']);
+});
+
 // MS マスタメンテ（ログインが必要）
 // 2026-12-01 古屋さん依頼「見本画面（マスタメンテ1画面）」
 Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {

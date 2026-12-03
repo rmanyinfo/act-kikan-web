@@ -189,6 +189,39 @@ class CellReport
         $this->filled[$coord] = true;
     }
 
+    /**
+     * 「**名前」の行から dy ずらした行の書式（罫線・結合・行の高さ）を、その下の行に写す（現行 .RowCopy(元の行, 先の行)）
+     * 値は写さない（明細の行を1行ずつ増やすときに使う）。
+     * 2026-12-03 古屋さん依頼「お金：No.24 その他使用料」：その他使用料チェック表
+     */
+    public function rowCopy(string $name, int $fromDy, int $toDy): void
+    {
+        $pos = $this->markers[$this->sheetProto][$name] ?? null;
+        if ($this->sheet === null || $pos === null) {
+            return;
+        }
+        $ws = $this->sheet;
+        $src = $pos[1] + $fromDy;
+        $dst = $pos[1] + $toDy;
+        // セルのある最後の列まで（getHighestColumn は外した列の幅（XFD まで）も数えるため、16,000 列ぶん作って重くなる）2026-12-04
+        $maxCol = Coordinate::columnIndexFromString($ws->getCellCollection()->getHighestColumn());
+        for ($c = 1; $c <= $maxCol; $c++) {
+            $xf = $ws->getCell([$c, $src])->getXfIndex();
+            $ws->getCell([$c, $dst])->setXfIndex($xf);
+        }
+        foreach ($ws->getMergeCells() as $range) {
+            [$a, $b] = Coordinate::rangeBoundaries($range);
+            if ($a[1] === $src && $b[1] === $src) {
+                $range2 = Coordinate::stringFromColumnIndex((int) $a[0]) . $dst . ':' . Coordinate::stringFromColumnIndex((int) $b[0]) . $dst;
+                if (! isset($ws->getMergeCells()[$range2])) {
+                    $ws->mergeCells($range2);
+                }
+            }
+        }
+        $h = $ws->getRowDimension($src)->getRowHeight();
+        $ws->getRowDimension($dst)->setRowHeight($h);
+    }
+
     /** ページを閉じる：書かなかった「**」のセルを空にする（現行 .Page.End()） */
     public function pageEnd(): void
     {

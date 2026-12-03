@@ -32,6 +32,7 @@ import No023SeikyuJoho from './pages/Seikyu/No023SeikyuJoho'
 import No008ShisetuYoyaku from './pages/Yoyaku/No008ShisetuYoyaku'
 import No016MitumoriSakusei from './pages/Yoyaku/No016MitumoriSakusei'
 import No009SSInput from './pages/Yoyaku/No009SSInput'
+import No024Sonota from './pages/Kingaku/No024Sonota'
 
 /**
  * アドレスの # の部分（画面の切り替えに使う）。「#/yoyaku/no014?kokcd=000123」のように ? の後ろで値も渡せる
@@ -204,6 +205,9 @@ export default function App() {
           seino={params.get('seino') ?? ''}
           onClose={() => setHash(params.get('from') === 'no014' ? `#/yoyaku/no014?kokcd=${params.get('kokcd') ?? ''}&from=no015` : '')}
         />
+      ) : path === '#/kingaku/no024' ? (
+        // No.24 その他使用料（2026-12-03 古屋さん依頼「お金：No.24 その他使用料」）
+        <No024Sonota onClose={() => setHash('')} />
       ) : (
         <MenuForm user={user} onLogout={() => setUser(null)} onNavigate={setHash} />
       )}

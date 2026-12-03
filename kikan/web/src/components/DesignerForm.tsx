@@ -146,9 +146,11 @@ interface Props {
   back?: string
   /** 画面に重ねる Web 版だけの部品 */
   children?: ReactNode
+  /** タブを切り替えたとき（TabControl の名前と何枚目か。0 から）。2026-12-03 No.24 で追加：タブで動きが変わる画面用 */
+  onTab?: (name: string, index: number) => void
 }
 
-export default function DesignerForm({ layout, field, onButton, disabled, render, text, buttonClass, show, back, children }: Props) {
+export default function DesignerForm({ layout, field, onButton, disabled, render, text, buttonClass, show, back, children, onTab }: Props) {
   const [tabs, setTabs] = useState<Record<string, number>>({})
   const kids = (parent?: string) => layout.ctls.filter((c) => (c.p ?? undefined) === parent)
 
@@ -271,13 +273,17 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
           </Pos>
         )
       case 'TabControl': {
-        const pages = kids(c.n).filter((k) => k.t === 'TabPage')
+        // layouts の並びは Controls.Add の逆（先に足した部品ほど後ろ）なので、タブの順（Controls.Add の順）に戻す。2026-12-03 No.24 で直した
+        const pages = kids(c.n).filter((k) => k.t === 'TabPage').reverse()
         const active = tabs[c.n] ?? 0
         return (
           <Pos key={c.n} {...box} noFill className="win-tabs" style={font}>
             <div className="win-tab-headers">
               {pages.map((pg, i) => (
-                <button key={pg.n} type="button" className={`win-tab-header ${i === active ? 'active' : ''}`} onClick={() => setTabs((t) => ({ ...t, [c.n]: i }))}>
+                <button key={pg.n} type="button" className={`win-tab-header ${i === active ? 'active' : ''}`} onClick={() => {
+                    setTabs((t) => ({ ...t, [c.n]: i }))
+                    onTab?.(c.n, i)
+                  }}>
                   {text?.(pg) ?? pg.text}
                 </button>
               ))}
