@@ -49,6 +49,7 @@ import No031IventIchiran from './pages/Ichiran/No031IventIchiran'
 import No032YoyakuJokyoIchiran from './pages/Ichiran/No032YoyakuJokyoIchiran'
 import No033ShisetuYoyakuJoho from './pages/Ichiran/No033ShisetuYoyakuJoho'
 import No035YoyakuAtenaJoho from './pages/Ichiran/No035YoyakuAtenaJoho'
+import No053SiyoryoShukei from './pages/Ichiran/No053SiyoryoShukei'
 import No054KadorituSyukeiJoho from './pages/Ichiran/No054KadorituSyukeiJoho'
 import No055ShisetuKadoritu from './pages/Ichiran/No055ShisetuKadoritu'
 import No056GenmenSochiIchiran from './pages/Ichiran/No056GenmenSochiIchiran'
@@ -294,6 +295,9 @@ export default function App() {
       ) : path === '#/ichiran/no035' ? (
         // No.35 予約宛名情報（2026-12-04 古屋さん依頼「一覧：No.35 予約宛名情報」）
         <No035YoyakuAtenaJoho user={user} onClose={() => setHash('')} />
+      ) : path === '#/ichiran/no053' ? (
+        // No.53 施設使用料集計表（2026-12-04 古屋さん依頼「集計：No.53 施設使用料集計表」）
+        <No053SiyoryoShukei user={user} onClose={() => setHash('')} />
       ) : path === '#/ichiran/no054' ? (
         // No.54 施設別稼働率集計情報（2026-12-04 古屋さん依頼「集計：No.54 施設別稼働率集計情報」）
         <No054KadorituSyukeiJoho user={user} onClose={() => setHash('')} />

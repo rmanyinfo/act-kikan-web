@@ -40,6 +40,9 @@ interface Props {
   extra?: ReactNode
   /** 帳票テンプレートの選択を出さない（現行 cmbExcel.Visible = False。先頭のテンプレートを使う）。2026-12-04 No.54 稼働率集計情報で追加 */
   hideTemplate?: boolean
+  /** ボタンの段の下に足す段（現行の pnlOther2 など、画面ごとに Dock = Top で足したパネル）と、その高さ。2026-12-04 No.53 施設使用料集計で追加 */
+  below?: ReactNode
+  belowHeight?: number
 }
 
 export default function KanriFrame(p: Props) {
@@ -96,6 +99,7 @@ export default function KanriFrame(p: Props) {
         {p.extra}
         {btn('終了', p.onClose)}
       </div>
+      {p.below && <div style={{ height: p.belowHeight ?? 0, position: 'relative', flexShrink: 0, overflowX: 'auto', overflowY: 'hidden' }}>{p.below}</div>}
       <div className="flex-grow-1" style={{ minHeight: 0, padding: '0 4px' }}>
         <KanriList
           columns={p.columns}
@@ -106,7 +110,7 @@ export default function KanriFrame(p: Props) {
           hideToolbar={!p.hanyo}
           alternate
           noSort={p.noSort}
-          height={Math.max(200, window.innerHeight - 130)}
+          height={Math.max(200, window.innerHeight - 130 - (p.below ? (p.belowHeight ?? 0) : 0))}
           onViewChange={(v) => {
             view.current = v
             setCount(v.length)

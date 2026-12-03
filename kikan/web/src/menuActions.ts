@@ -70,7 +70,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnZandakaCheck: { no: 50, title: '残高チェック表', kind: 'ready', href: '#/kingaku/no050' }, // 2026-12-04 お金：No.50
   btnNyukinKakuteiJoho: { no: 51, title: '入金確定情報', kind: 'ready', href: '#/kingaku/no051' }, // 2026-12-04 お金：No.51
   btnSyunyuKakuteiJoho: { no: 52, title: '収入確定情報', kind: 'ready', href: '#/kingaku/no052' }, // 2026-12-04 お金：No.52
-  btnSiyoryoShukei: { no: 53, title: '施設使用料集計表', kind: 'notyet' },
+  btnSiyoryoShukei: { no: 53, title: '施設使用料集計表', kind: 'ready', href: '#/ichiran/no053' }, // 2026-12-04 集計：No.53
   btnKadorituSyukeiJoho: { no: 54, title: '施設別稼働率集計情報', kind: 'ready', href: '#/ichiran/no054' }, // 2026-12-04 集計：No.54
   btnShisetuKadoritu: { no: 55, title: '部屋別稼働率集計情報', kind: 'ready', href: '#/ichiran/no055' }, // 2026-12-04 集計：No.55
   btnGenmenSochiIchiran: { no: 56, title: '減免措置一覧表', kind: 'ready', href: '#/ichiran/no056' }, // 2026-12-04 集計：No.56

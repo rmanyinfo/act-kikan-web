@@ -374,6 +374,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no055/init', [$sk, 'init']);
     Route::get('/no055/list', [$sk, 'list']);
     Route::post('/no055/output', [$sk, 'output']);
+    // No.53 施設使用料集計表（2026-12-04 古屋さん依頼「集計：No.53 施設使用料集計表」）
+    $sy = \App\Http\Controllers\Ichiran\No053SiyoryoShukeiController::class;
+    Route::get('/no053/init', [$sy, 'init']);
+    Route::get('/no053/list', [$sy, 'list']);
+    Route::post('/no053/output', [$sy, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）
