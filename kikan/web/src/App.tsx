@@ -177,6 +177,17 @@ export default function App() {
           mitubn={params.get('mitubn') ?? ''}
           onClose={() => (window.opener ? window.close() : setHash(''))}
         />
+      ) : path === '#/yoyaku/no038' ? (
+        // No.38 サポートサービス見積照会（2026-12-04 古屋さん依頼「サポート：No.38 サポートサービス見積照会」）。
+        // 現行はサポートサービス発注（No.37）から予約番号・見積番号を渡して開く。No.18 見積照会の画面を ss で使う
+        <No018MitumoriSyokai
+          key={'ss' + (params.get('yoybn') ?? '') + (params.get('mitubn') ?? '')}
+          user={user}
+          ss
+          yoybn={params.get('yoybn') ?? ''}
+          mitubn={params.get('mitubn') ?? ''}
+          onClose={() => (window.opener ? window.close() : setHash(''))}
+        />
       ) : path === '#/yoyaku/no019' ? (
         // No.19 キャンセル待ち入力（2026-12-03 古屋さん依頼「予約の残り No.19・20 キャンセル待ち」）。?kokcd= で顧客を読む。
         // 顧客照会から開いたときは閉じると顧客照会へ、No.8・No.11 から新しいタブで開いたときはそのタブを閉じる

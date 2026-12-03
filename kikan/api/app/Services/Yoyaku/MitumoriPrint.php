@@ -39,6 +39,14 @@ class MitumoriPrint
 
     private int $y = 0;
 
+    /**
+     * サポートサービス見積照会（No.38 Act.SS.Yoyaku.MitumoriSyokai）の書き方にする
+     *   見積書：サポートサービスの行も明細として出す（現行 2022-06-03「ソース紛失のためコピー作成した際に追加」。その日の小計にはサポートの金額が 2 回足される）
+     *   見積明細書：サポートサービスの見出しの前の小計を出さない
+     * 2026-12-04 古屋さん依頼「サポート：No.38 サポートサービス見積照会」
+     */
+    public bool $ss = false;
+
     /** 総ページ数（現行の数え方。試験で使う） */
     public int $pp = 0;
 
@@ -177,6 +185,10 @@ class MitumoriPrint
                     // サポートサービス向け処理
                     $dayTotal += self::ci($row['金額'] ?? null);
                 }
+                if ($this->ss) {
+                    // No.38：通常の行と同じように明細も出す（現行 Act.SS.Yoyaku.MitumoriSyokai のまま）
+                    $intSup = $this->detail($row, $tmp, $max, $biko2, $dayTotal);
+                }
             } else {
                 // 通常印字処理
                 if (! self::same($row, $tmp)) {
@@ -185,27 +197,7 @@ class MitumoriPrint
                     $dayTotal = 0;
                     $this->y++;
                 }
-                $this->kaiPage($max, $row, false);
-                $this->header($row, $biko2);
-                $intSup = self::ci($row['サポート金額'] ?? null);
-                // 2015-02-23 市負担割引表示のため、マイナスでも「浜松市負担額」「直前割引」は出す（現行のコメント）
-                if (self::printable($row)) {
-                    if (! self::same($row, $tmp)) {
-                        $this->put('**利用日', $this->riyoubi($row), $this->y);
-                    }
-                    $this->put('**' . self::SISETU, $row[self::SISETU] ?? null, $this->y);
-                    if (self::ci($row['単価'] ?? null) === 0 && self::ci($row['数量'] ?? null) === 0) {
-                        $this->blank(['**数量', '**単価', '**午前', '**午後', '**夜間', '**延長']);
-                    } else {
-                        $this->put('**数量', $row['数量'] ?? null, $this->y);
-                        $this->put('**単価', $row['単価'] ?? null, $this->y);
-                        $this->blank(['**午前', '**午後', '**夜間', '**延長']);
-                    }
-                    $this->put('**金額', $row['金額'] ?? null, $this->y);
-                    $this->put('**備考', $row['備考1'] ?? null, $this->y);
-                    $dayTotal += self::ci($row['金額'] ?? null);
-                    $this->y++;
-                }
+                $intSup = $this->detail($row, $tmp, $max, $biko2, $dayTotal);
             }
             $tmp = $row;
         }
@@ -250,10 +242,12 @@ class MitumoriPrint
             if (($row['明細区分'] ?? null) === '9') {
                 // サポートサービス向け処理
                 if ($sCnt === 0) {
-                    $this->kaiPage($max, $tmp, true);
-                    $this->line('小計', $dayTotal, true);
-                    $dayTotal = 0;
-                    $this->y++;
+                    if (! $this->ss) {
+                        $this->kaiPage($max, $tmp, true);
+                        $this->line('小計', $dayTotal, true);
+                        $dayTotal = 0;
+                        $this->y++;
+                    }
                     $this->kaiPage($max, $tmp, true);
                     // 現行：見出し「サポートサービス」（金額も空・備考は書かない）
                     $this->put('**' . self::SISETU, 'サポートサービス', $this->y);
@@ -328,6 +322,37 @@ class MitumoriPrint
         $this->line('合計', $tmp['合計見積額'] ?? null, false);
 
         return $x->finish();
+    }
+
+    /**
+     * 見積書の明細 1 行（現行 OutPutShori の「通常印字処理」の改ページ・見出し・明細）。サポート金額を返す
+     * 2026-12-04 No.38 でサポートサービスの行にも使うため、No.18 の書き方のまま関数にした
+     */
+    private function detail(array $row, ?array $tmp, int $max, string $biko2, int &$dayTotal): int
+    {
+        $this->kaiPage($max, $row, false);
+        $this->header($row, $biko2);
+        $intSup = self::ci($row['サポート金額'] ?? null);
+        // 2015-02-23 市負担割引表示のため、マイナスでも「浜松市負担額」「直前割引」は出す（現行のコメント）
+        if (self::printable($row)) {
+            if (! self::same($row, $tmp)) {
+                $this->put('**利用日', $this->riyoubi($row), $this->y);
+            }
+            $this->put('**' . self::SISETU, $row[self::SISETU] ?? null, $this->y);
+            if (self::ci($row['単価'] ?? null) === 0 && self::ci($row['数量'] ?? null) === 0) {
+                $this->blank(['**数量', '**単価', '**午前', '**午後', '**夜間', '**延長']);
+            } else {
+                $this->put('**数量', $row['数量'] ?? null, $this->y);
+                $this->put('**単価', $row['単価'] ?? null, $this->y);
+                $this->blank(['**午前', '**午後', '**夜間', '**延長']);
+            }
+            $this->put('**金額', $row['金額'] ?? null, $this->y);
+            $this->put('**備考', $row['備考1'] ?? null, $this->y);
+            $dayTotal += self::ci($row['金額'] ?? null);
+            $this->y++;
+        }
+
+        return $intSup;
     }
 
     /** 帳票を始める：ページ数を数える（現行「見積書の行数が分からないため、一度ダミーで集計する」）・1 ページ目・発行日 */

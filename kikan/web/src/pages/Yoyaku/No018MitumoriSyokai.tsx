@@ -108,10 +108,19 @@ interface Props {
   /** 現行 New(vstrYoybn, vstrMitubn)：受け取ったらすぐ読む。どちらかがあれば「施設予約／見積のみ登録」は押せない */
   yoybn?: string
   mitubn?: string
+  /**
+   * No.38 サポートサービス見積照会（現行 Act.SS.Yoyaku.MitumoriSyokai）として開く。現行との違い：
+   *   ・「サポートサービス」は最初からチェック。押しても外れない（chkSS_Click）。クリアでも外れない
+   *   ・備考②の 210 文字・3 行の切り詰めは無い（2022 年にソースを作り直したときの版のため）
+   *   ・見積書はサポートサービスの行も明細に出す・見積明細書はサポートサービスの見出しの前の小計を出さない（API の variant=ss）
+   *   ・見出しは「サポートサービス見積照会（見積作成）」
+   * 2026-12-04 古屋さん依頼「サポート：No.38 サポートサービス見積照会」
+   */
+  ss?: boolean
   onClose: () => void
 }
 
-export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argMitubn = '', onClose }: Props) {
+export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argMitubn = '', ss: variantSs = false, onClose }: Props) {
   // 検索条件
   const [mitubn, setMitubn] = useState(argMitubn)
   const [yoybn, setYoybn] = useState(argYoybn)
@@ -119,7 +128,7 @@ export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argM
   const [siyoub, setSiyoub] = useState(false)
   const [sta, setSta] = useState(today())
   const [end, setEnd] = useState(today())
-  const [ss, setSs] = useState(false)
+  const [ss, setSs] = useState(variantSs)
   const [mitu, setMitu] = useState(false)
   const [memoK, setMemoK] = useState('')
   // 一覧・明細
@@ -272,7 +281,7 @@ export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argM
   // 現行 btnClear_Click → SetFormData
   const clear = () => {
     setSiyoub(false)
-    setSs(false)
+    setSs(variantSs)
     setMitu(false)
     setMemoK('')
     setIchiran([])
@@ -317,7 +326,7 @@ export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argM
   const output = async (kind: 'mitumori' | 'meisai', mode: OutputMode) => {
     const biko1: Record<string, string> = {}
     for (const x of meisai) biko1[String(x['No'] ?? '')] = String(x['備考1'] ?? '')
-    const body = { kind, ...lastRead.current, biko1, biko2, ast }
+    const body = { kind, ...lastRead.current, biko1, biko2, ast, ...(variantSs ? { variant: 'ss' } : {}) }
     const name = kind === 'meisai' ? 'アクトシティ浜松お見積明細書' : 'アクトシティ浜松お見積書'
     try {
       if (mode === 'excel') await downloadFile(`${API}/print`, { ...body, format: 'xlsx' }, `${name}.xlsx`)
@@ -381,7 +390,7 @@ export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argM
       case 'dtpEndymd':
         return { value: end, onChange: (v) => v !== '' && setEnd(v), type: 'date' }
       case 'chkSS':
-        return { checked: ss, onCheck: setSs }
+        return { checked: ss, onCheck: variantSs ? () => setSs(true) : setSs }
       case 'chkMitu':
         return { checked: mitu, onCheck: setMitu }
       case 'txtMituMemoK':
@@ -407,7 +416,8 @@ export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argM
       case 'lblupdymd':
         return ro(info.updymd)
       case 'txtBiko2':
-        return { value: biko2, onChange: (v) => setBiko2(clipBiko2(v)) }
+        // No.38 は切り詰めない（改行は現行の TextBox と同じ CRLF にそろえる）
+        return { value: biko2, onChange: (v) => setBiko2(variantSs ? v.split(CRLF).join('\n').split('\n').join(CRLF) : clipBiko2(v)) }
       case 'txtMituMemo':
         return { value: memo, onChange: setMemo }
       case 'lblSiseMitu':
@@ -447,6 +457,8 @@ export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argM
       <DesignerForm
         layout={layout as DLayout}
         field={field}
+        // No.38：見出しの文字（現行 Act.SS.Yoyaku.MitumoriSyokai の Label2）
+        text={(c) => (variantSs && c.n === 'Label2' ? 'サポートサービス見積照会（見積作成）' : undefined)}
         onButton={onButton}
         disabled={disabled}
         // 現行：「使用日」の「指定する」のときだけ日付を出す

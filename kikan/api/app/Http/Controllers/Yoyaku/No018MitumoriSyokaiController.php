@@ -24,6 +24,8 @@ use Symfony\Component\HttpFoundation\Response;
  *   POST /api/yoyaku/no018/touroku  「備考①② メモ更新」（現行 btnBikoTouroku_Click）
  *   POST /api/yoyaku/no018/print    見積書・見積明細書（現行 OutPutShori・OutPutShori_Syosai）
  *
+ * No.38 サポートサービス見積照会（現行 Act.SS.Yoyaku.MitumoriSyokai）も同じ API を使う（print の variant=ss で帳票の書き方だけ変わる）。
+ *
  * 2026-12-03 古屋さん依頼「見積 No.18 見積照会」
  */
 class No018MitumoriSyokaiController extends Controller
@@ -153,6 +155,8 @@ class No018MitumoriSyokaiController extends Controller
         $biko2 = (string) $r->input('biko2', '');
         $ast = (bool) $r->input('ast', false);
         $p = new MitumoriPrint();
+        // No.38 サポートサービス見積照会（現行 Act.SS.Yoyaku.MitumoriSyokai）の帳票の書き方（2026-12-04 古屋さん依頼「サポート：No.38 サポートサービス見積照会」）
+        $p->ss = (string) $r->input('variant', '') === 'ss';
         $now = new DateTimeImmutable();
         $book = $kind === 'meisai' ? $p->meisai($dt, $biko2, $ast, $now) : $p->mitumori($dt, $biko2, $ast, $now);
         $name = $kind === 'meisai' ? MitumoriPrint::SHEET_MEISAI : MitumoriPrint::SHEET_MITU;
