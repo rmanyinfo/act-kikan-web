@@ -47,7 +47,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnShunyuKakutei: { no: 30, title: '収入確定', kind: 'ready', href: '#/kingaku/no030' }, // 2026-12-04 お金：No.30
   // ── 予約タブ ＜一覧表・データ出力＞
   btnIventIchiran: { no: 31, title: 'イベント一覧表', kind: 'ready', href: '#/ichiran/no031' }, // 2026-12-04 一覧：No.31
-  btnYoyakuJokyoIchiran: { no: 32, title: '予約状況一覧表', kind: 'notyet' },
+  btnYoyakuJokyoIchiran: { no: 32, title: '予約状況一覧表', kind: 'ready', href: '#/ichiran/no032' }, // 2026-12-04 一覧：No.32
   btnShisetuYoyakuJoho: { no: 33, title: '施設予約情報', kind: 'ready', href: '#/ichiran/no033' }, // 2026-12-04 一覧：No.33
   btnAzoneReidan: { no: 34, title: 'Aゾーン冷暖房指示書', kind: 'notyet' },
   btnYoyakuAtenaJoho: { no: 35, title: '予約宛名情報', kind: 'ready', href: '#/ichiran/no035' }, // 2026-12-04 一覧：No.35

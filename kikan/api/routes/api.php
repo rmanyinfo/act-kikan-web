@@ -340,6 +340,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no035/init', [$ya, 'init']);
     Route::get('/no035/list', [$ya, 'list']);
     Route::post('/no035/output', [$ya, 'output']);
+    // No.32 予約状況一覧表（2026-12-04 古屋さん依頼「一覧：No.32 予約状況一覧表」）
+    $yj = \App\Http\Controllers\Ichiran\No032YoyakuJokyoIchiranController::class;
+    Route::get('/no032/init', [$yj, 'init']);
+    Route::get('/no032/list', [$yj, 'list']);
+    Route::post('/no032/output', [$yj, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）
