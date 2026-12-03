@@ -16,6 +16,15 @@ class AppServiceProvider extends ServiceProvider
      */
     private const MIN_MEMORY = 512 * 1024 * 1024;
 
+    /**
+     * 1 回の処理に使ってよい時間の下限（秒）。
+     * 2026-12-04 古屋さん依頼「確認を深める」：NASB の php.ini（php.ini-production）は max_execution_time = 30。
+     * Windows では DB を待つ時間も数えるので、No.32 予約状況一覧表の受付日 1 年分（約 60 秒）などが途中で止まる。
+     * 開発用 PC（XAMPP の 120）・Apache の ProxySet timeout=120 と同じにそろえる。php.ini は変えない。
+     * もっと長くしているもの（No.50・62・95 の set_time_limit）は、あとから呼ぶのでそちらが効く。
+     */
+    private const MIN_SECONDS = 120;
+
     public function register(): void
     {
         //
@@ -26,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
         $cur = (string) ini_get('memory_limit');
         if ($cur !== '-1' && self::toBytes($cur) < self::MIN_MEMORY) {
             ini_set('memory_limit', '512M');
+        }
+        $t = (int) ini_get('max_execution_time');
+        if ($t > 0 && $t < self::MIN_SECONDS) {
+            set_time_limit(self::MIN_SECONDS);
         }
     }
 
