@@ -183,11 +183,6 @@ export default function No015KokyakuSyokai({ onNavigate, onClose, pick }: Props)
     return String(selected['顧客cd'] ?? '')
   }
 
-  const notYet = (title: string, no: number) => {
-    if (selectedKokcd() === null) return
-    setMessages([{ title: TITLE, message: `「${title}」は準備中です。\n（プログラム一覧 No.${no}）` }])
-  }
-
   const toTouroku = () => {
     const cd = selectedKokcd()
     if (cd === null) return
@@ -249,8 +244,14 @@ export default function No015KokyakuSyokai({ onNavigate, onClose, pick }: Props)
         return clear()
       case 'btnSearch':
         return void search()
-      case 'btnMoveShisetsuYoyaku':
-        return notYet('施設予約', 8)
+      case 'btnMoveShisetsuYoyaku': {
+        // 施設予約（現行：選んだ顧客の顧客CD で施設予約を開き、顧客照会は隠す）。閉じると顧客照会に戻る
+        // 2026-12-04 古屋さん依頼「取りこぼし一覧」（No.8 ができたのでつないだ）
+        const cd = selectedKokcd()
+        if (cd === null) return
+        const h = `#/yoyaku/no008?kokcd=${encodeURIComponent(String(Number(cd) || 0).padStart(6, '0'))}&from=no015`
+        return onNavigate ? onNavigate(h) : void window.open(`${window.location.pathname}${h}`, '_blank')
+      }
       case 'btnMoveMitumoriTouroku': {
         // 2026-12-03 No.16 見積のみ登録ができたので開く（現行：選んだ顧客の顧客コードを渡して開く）
         const cd = selectedKokcd()

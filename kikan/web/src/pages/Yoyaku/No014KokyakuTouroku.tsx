@@ -359,8 +359,6 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
       setTimeout(() => kokcdRef.current?.focus(), 0)
     })
 
-  const notYet = (title: string) => setMessages([{ title: TITLE, message: `「${title}」は準備中です。` }])
-
   const visibleTanto = tanto.filter((t) => !hideDel || t.delflg !== '1')
 
   // 配置・文字・色は現行 FormKokyakuTouroku.Designer.vb どおり（layouts/no014.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
@@ -462,8 +460,15 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
     switch (n) {
       case 'btnKokyakuSyokai':
         return onNavigate('#/yoyaku/no015')
-      case 'btnShisetuYoyaku':
-        return notYet('施設予約')
+      case 'btnShisetuYoyaku': {
+        // 施設予約（現行 btnShisetuYoyaku_Click：顧客CD を 6 けたにして、施設予約を別のプログラムで開く）。Web版は新しいタブで No.8。
+        // 顧客が見つからないときは No.8 の読込で知らせる。2026-12-04 古屋さん依頼「取りこぼし一覧」（No.8 ができたのでつないだ）
+        const z = kokcd.replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0)).trim()
+        if (!/^\d+$/.test(z)) return setMessages([{ title: '警告', message: '顧客CDが正しくありません。' }])
+        const cd = z.padStart(6, '0')
+        setKokcd(cd)
+        return void window.open(`${window.location.pathname}#/yoyaku/no008?kokcd=${encodeURIComponent(cd)}`, '_blank')
+      }
       case 'btnComplete':
         return void save()
       case 'btnClear':

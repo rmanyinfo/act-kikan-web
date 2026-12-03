@@ -236,7 +236,8 @@ export default function App() {
           user={user}
           yoyano={params.get('yoyano') ?? ''}
           kokcd={params.get('kokcd') ?? ''}
-          onClose={() => setHash('')}
+          // 顧客照会（No.15）の「施設予約」から開いたときは顧客照会に戻る（現行 gfrmSyokai）2026-12-04
+          onClose={() => setHash(params.get('from') === 'no015' ? '#/yoyaku/no015' : '')}
         />
       ) : path === '#/yoyaku/no009' ? (
         // No.9 サポートサービス入力。?yoyano= で開ける（現行は Act.SS.Input.FormSSInputStart.exe でも単独で開ける）

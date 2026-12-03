@@ -433,6 +433,12 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     if ((n === 'btnTouroku' || n === 'btnTorikesi') && d) {
       return post(n === 'btnTouroku' ? 'touroku' : 'torikesi', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     }
+    // 変更履歴（現行 btnHenkoRireki_Click：予約番号を渡して予約変更履歴を別のプログラムで開く）。Web版は新しいタブで No.13。
+    // 見積詳細（No.17）の画面には現行で中身が無いので何もしない。2026-12-04 古屋さん依頼「取りこぼし一覧」
+    if (n === 'btnHenkoRireki') {
+      if (!mitu) window.open(`${window.location.pathname}#/yoyaku/no013?yoyano=${encodeURIComponent(yoyano)}`, '_blank')
+      return
+    }
     const c = layout.ctls.find((x) => x.n === n)
     return notYet(String(c?.text ?? n).replace(/\s+/g, ''))
   }
