@@ -533,8 +533,10 @@ class ShisetuTourokuService
         $a['ymsflg'] = $f->c('ChkMou2') ? 1 : 0;
         $a['biko3'] = $f->t('txtbiko4');
         $a['memo'] = $f->t('txtmemo');
-        // 特記事項（現行 wkTokkiCD。特記事項の子画面は区切り5なので、読み込んだときの値）
-        $a['tokkijk'] = $this->BF['tokkijk'];
+        // 特記事項（現行 wkTokkiCD）。特記事項の子画面で選んだ値（tx.wkTokkiCD）。選んでいなければ読み込んだときの値
+        // 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）特記事項」：形（2 桁の番号をカンマで 5 つまで）が違うときは読み込んだときの値のまま
+        $wk = $this->f->tx['wkTokkiCD'] ?? null;
+        $a['tokkijk'] = $wk !== null && preg_match('/^(\d{2}(,\d{2}){0,4})?$/', $wk) === 1 ? $wk : $this->BF['tokkijk'];
         $a['seijno'] = $f->t('txtSeiJno');
         unset($a);
     }

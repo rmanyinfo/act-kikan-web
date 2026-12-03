@@ -56,6 +56,8 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no008/yoyaku', [$sy, 'yoyaku']);
     Route::get('/no008/kokyaku', [$sy, 'kokyaku']);
     Route::get('/no008/biko', [$sy, 'biko']);
+    Route::get('/no008/azukin', [$sy, 'azukin']);  // 2026-12-03 区切り5 預り金
+    Route::get('/no008/tokki', [$sy, 'tokki']);  // 2026-12-03 区切り5 特記事項
     // No.8 区切り4（登録）。2026-12-03 古屋さん依頼
     Route::post('/no008/touroku', [$sy, 'touroku']);
     // No.8 区切り4b（採番・新規作成・作業用テーブル）。2026-12-03 古屋さん依頼

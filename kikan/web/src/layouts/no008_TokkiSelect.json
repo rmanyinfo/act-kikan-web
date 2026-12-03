@@ -1,0 +1,1 @@
+{"form":{"w":244,"h":366,"pt":9,"back":null,"text":"特記事項"},"ctls":[{"n":"btnOK","t":"Button","x":19,"y":318,"w":75,"h":36,"text":"設定"},{"n":"btnNG","t":"Button","x":151,"y":318,"w":75,"h":36,"text":"キャンセル"},{"n":"Label13","t":"Label","x":16,"y":18,"w":186,"h":15,"pt":11.25,"b":true,"text":"特記事項を選択してください","auto":true},{"n":"lstTokki","t":"ListBox","x":19,"y":46,"w":207,"h":256}]}

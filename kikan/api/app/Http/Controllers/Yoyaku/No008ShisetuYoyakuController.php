@@ -24,6 +24,9 @@ use Illuminate\Http\Request;
  *   GET /api/yoyaku/no008/yoyaku?yoyano=    予約の読込（ReadYoyaku・btnYoyRead_Click のネット/工事・Can_chk・CheckCancelMati・SShac_chk・chkAzuzan）
  *   GET /api/yoyaku/no008/kokyaku?kokcd=    顧客の読込（ReadKokyaku・chkAzuzan）
  *   GET /api/yoyaku/no008/biko?yoyano=&outai=&desc=   応対履歴（biko1Set）
+ * 区切り5（子画面）：
+ *   GET /api/yoyaku/no008/azukin?kokcd=     預り金情報（FormAzukin）
+ *   GET /api/yoyaku/no008/tokki             特記事項の候補（TokkiSelect）。選んだ値は登録で tx.wkTokkiCD として送る
  * 区切り4（登録）：
  *   POST /api/yoyaku/no008/touroku          登録・点検登録・弾込登録（btnTouroku_Click・btnTenkenTouroku_Click・btnHikikomi_Click）
  *     確認・止めるときは No.11 と同じ形（ok:false・messages・confirm・form・warnings）で返し、画面は答え（answers）を付けて送り直す。
@@ -276,6 +279,31 @@ class No008ShisetuYoyakuController extends Controller
     }
 
     /** 応対履歴（現行 biko1Set） */
+    /**
+     * 特記事項の候補（現行 TokkiSelect。コードは現行どおり 3 桁にして下 2 桁）
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）特記事項」
+     */
+    public function tokki(): JsonResponse
+    {
+        return response()->json(['list' => array_map(static fn ($r) => ['cd' => substr(sprintf('%03d', (int) trim((string) $r['cd'])), -2), 'nm' => (string) ($r['nm'] ?? '')], $this->repo->tokkiList())]);
+    }
+
+    /**
+     * 預り金情報（現行 FormAzukin。読むだけ）
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）預り金」
+     */
+    public function azukin(Request $request): JsonResponse
+    {
+        $v = $request->validate(['kokcd' => ['nullable', 'string', 'max:10']]);
+        $kokcd = trim((string) ($v['kokcd'] ?? ''));
+        if ($kokcd === '') {
+            // 現行 btnAzukin_Click
+            throw new KikanMessageException('施設予約', '顧客コードを入力してください。', 422);
+        }
+
+        return response()->json(['rows' => array_map(static fn ($r) => array_map(static fn ($x) => trim((string) ($x ?? '')), $r), $this->repo->azukinList($kokcd))]);
+    }
+
     public function biko(Request $request): JsonResponse
     {
         $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'outai' => ['nullable', 'integer'], 'desc' => ['nullable', 'boolean']]);

@@ -135,6 +135,18 @@ class No008ShisetuYoyakuRepository extends BaseRepository
         return $this->select($this->sql(self::D . 'tanto_List'), ['kokcd' => $kokcd]);
     }
 
+    /** 特記事項の候補（現行 TokkiSelect）2026-12-03 区切り5 */
+    public function tokkiList(): array
+    {
+        return $this->select($this->sql(self::D . 'tokki_List'));
+    }
+
+    /** 預り金情報（現行 FormAzukin）2026-12-03 区切り5 */
+    public function azukinList(string $kokcd): array
+    {
+        return $this->select($this->sql(self::D . 'nyukin_AzukinList'), ['kokcd' => $kokcd, 'kokcd2' => $kokcd]);
+    }
+
     /** @return array<string, mixed>|null */
     public function kokyaku(string $kokcd): ?array
     {

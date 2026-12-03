@@ -34,6 +34,8 @@ import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../a
 import ConfirmDialog from '../../components/ConfirmDialog'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import No008AzukinDialog from './No008AzukinDialog'
+import No008TokkiDialog from './No008TokkiDialog'
 import layout from '../../layouts/no008.json'
 import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
 
@@ -199,6 +201,10 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [editName, setEditName] = useState('')
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
+  // 開いている子画面（2026-12-03 区切り5）
+  const [sub, setSub] = useState<'azukin' | 'tokki' | null>(null)
+  // 特記事項の子画面で設定した名前（現行 lblTokki。名前だけでは「直した」にしない）
+  const [tokkiNm, setTokkiNm] = useState<string | null>(null)
   /** 開いている予約詳細（No.11）の枝番 */
   const [detail, setDetail] = useState<number | null>(null)
   const locked = useRef(false)
@@ -263,6 +269,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       setYoyano(r.yoyano)
       if (!keep) {
         setEd(EMPTY)
+        setTokkiNm(null)
         setKokDirty(false)
         setKokcd(String(r.k.kokcd))
         setKok(null)
@@ -409,6 +416,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const clearAll = () => {
     void deleteWork()
     setEd(EMPTY)
+    setTokkiNm(null)
     setKokDirty(false)
     if (locked.current) void apiSend('DELETE', '/seikyu/no023/lock', {}).catch(() => undefined)
     locked.current = false
@@ -753,6 +761,13 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnRyokin':
         // 現行：請求入力（No.23）を予約番号で開く。Web版は同じ画面の中で移る
         return void (window.location.hash = `#/seikyu/no023?yoyano=${y?.yoyano ?? ''}`)
+      case 'btnTokki':
+        // 特記事項（現行 btnTokki_Click → TokkiSelect）2026-12-03 区切り5
+        return setSub('tokki')
+      case 'btnAzukin':
+        // 預り金情報（現行 btnAzukin_Click → FormAzukin）2026-12-03 区切り5
+        if (kokcd.trim() === '') return setMessages([{ title: TITLE, message: '顧客コードを入力してください。' }])
+        return setSub('azukin')
       case 'btnMail': {
         const m = T.txtMail1
         return m ? void (window.location.href = `mailto:${m}`) : undefined
@@ -824,7 +839,8 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'lblNetDisp':
         return y?.net ?? ''
       case 'lblTokki':
-        return String(k.tokki ?? '')
+        // 特記事項の子画面で設定した名前（2026-12-03 区切り5）。設定していなければ読み込んだ値
+        return tokkiNm ?? String(k.tokki ?? '')
       case 'TekiF':
         return Number(k.tekiflg) === 1 ? '市負担適用有' : ''
       case 'btnCMSyokai':
@@ -1002,6 +1018,18 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
         defaultCancel={confirm?.defaultCancel ?? true}
         onClose={onConfirm}
       />
+      {sub === 'tokki' && (
+        <No008TokkiDialog
+          value={ed.tx.wkTokkiCD ?? String(k.tokkijk ?? '')}
+          onSet={(cd, names) => {
+            // 現行：番号が変わったときだけ登録ボタンを赤紫にする（btnTouroku_Color_CHG）。名前はいつも出し直す
+            if (cd !== (ed.tx.wkTokkiCD ?? String(k.tokkijk ?? ''))) setTx('wkTokkiCD', cd)
+            setTokkiNm(names)
+          }}
+          onClose={() => setSub(null)}
+        />
+      )}
+      {sub === 'azukin' && <No008AzukinDialog kokcd={kokcd.trim()} koknm={T.txtKokkj ?? ''} onClose={() => setSub(null)} />}
       <MessageDialog messages={messages} onClose={setMessages} />
     </div>
   )
