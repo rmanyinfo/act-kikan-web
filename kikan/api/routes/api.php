@@ -179,6 +179,8 @@ Route::prefix('seikyu')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no023/search', [$c, 'search']);
     Route::get('/no023/detail', [$c, 'detail']);
     Route::get('/no023/nyukin', [$c, 'nyukin']);
+    // 入金履歴（2026-12-03 古屋さん依頼「お金：No.23 請求情報の残り」）
+    Route::get('/no023/nyukin-rireki', [$c, 'nyukinRireki']);
     Route::get('/no023/rireki', [$c, 'rireki']);
     Route::get('/no023/rireki-detail', [$c, 'rirekiDetail']);
     Route::post('/no023/lock', [$c, 'lock']);

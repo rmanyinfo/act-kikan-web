@@ -422,6 +422,85 @@ class No023SeikyuJohoController extends Controller
         return response()->json(['messages' => []]);
     }
 
+    /**
+     * 入金履歴（現行 FormNyuukinrireki・「複数入金あり」）：その請求の入金を入金番号の順に
+     *
+     * 入金種別・状態の決め方は現行の FormNyuukinrireki_Load・FuncNyusyuGet のまま（請求残高フラグは行をまたいで持ち越す）。
+     * 現行は画面の請求額（料金情報検索結果の請求金額）を使う。Web 版は同じ値（請求の gokeis）を DB から読む。
+     * 2026-12-03 古屋さん依頼「お金：No.23 請求情報の残り（入金履歴）」
+     */
+    public function nyukinRireki(Request $request): JsonResponse
+    {
+        $v = $request->validate(['seino' => ['required', 'string', 'max:20']]);
+        [$seino, $seieda] = self::splitSeino($v['seino']);
+        $s = $this->repo->seikyu(intdiv($seino, 100000), $seino % 100000, $seieda);
+        if ($s === null) {
+            return $this->msg('入金履歴', '請求データがありません。', 404);
+        }
+        $list = $this->repo->nyukinList(intdiv($seino, 100000), $seino % 100000, $seieda);
+        $kanpu = (int) $s['seikbn'] !== 0;
+        $seigaku = (int) $s['gokeis'];
+        $koz = array_column($this->repo->codeList('NYUKOZ'), 'nihong', 'cd');
+        $tor = array_column($this->repo->codeList('TORIYU'), 'nihong', 'cd');
+        $zanflg = false;
+        $rows = [];
+        foreach ($list as $n) {
+            $gokkin = (int) $n['gokkin'];
+            $zandak = (int) $n['zandak'];
+            $torkbn = (int) ($n['torkbn'] ?? 0);
+            // 入金種別（現行 FuncNyusyuGet）
+            if (! $kanpu) {
+                if ($gokkin >= 0) {
+                    if ($zandak === 0) {
+                        $nyusyu = $zanflg ? self::NYUSYU[$seigaku === $gokkin ? 0 : 2] : ($torkbn === 0 ? self::NYUSYU[0] : '取消');
+                    } else {
+                        $nyusyu = self::NYUSYU[1];
+                        $zanflg = true;
+                    }
+                } else {
+                    $nyusyu = self::NYUSYU[3];
+                    $zanflg = -$gokkin !== $zandak;
+                }
+            } elseif ($gokkin >= 0) {
+                $nyusyu = self::NYUSYU[3];
+                $zanflg = $gokkin !== $zandak;
+            } else {
+                $nyusyu = self::NYUSYU[4];
+            }
+            // 状態（現行 FormNyuukinrireki_Load）
+            if (! $kanpu) {
+                if ($gokkin <= 0) {
+                    $sta = $zandak === $seigaku ? 0 : 1;
+                } else {
+                    $sta = $seigaku > $gokkin ? 1 : ($seigaku < $gokkin ? 2 : 3);
+                }
+                if ($zandak === 0) {
+                    $sta = 3;
+                }
+            } else {
+                $sta = $gokkin > 0 ? 0 : ($gokkin === $seigaku ? 3 : 1);
+            }
+            $jyoyano = (int) ($n['jyoyano'] ?? 0);
+            $rows[] = [
+                'syorib' => (int) $n['syorib'],
+                'no' => sprintf('%02d-%06d', $n['nnendo'], $n['nrenbn']),
+                'nyusyu' => $nyusyu,
+                'nyuho' => self::NYUHO[(int) $n['nyuho']] ?? '',
+                // 現金は空。振込はコードが合う口座名（2020-08-27 の対応）
+                'nyukoz' => (int) $n['nyuho'] === 0 ? '' : (string) ($koz[(string) $n['nyukoz']] ?? ''),
+                'nyuymd' => (int) $n['nyuymd'],
+                'gokkin' => $gokkin,
+                'zandak' => $zandak,
+                'sta' => self::NYUSTA[$sta],
+                'torkbn' => (string) ($tor[(string) $torkbn] ?? ''),
+                'jyoyano' => $jyoyano === 0 ? '' : str_pad((string) $jyoyano, 7, '0', STR_PAD_LEFT),
+                'biko' => (string) ($n['biko'] ?? ''),
+            ];
+        }
+
+        return response()->json(['bunkbn' => (int) $s['bunkbn'], 'rows' => $rows]);
+    }
+
     /** 入金番号を選び直したとき（現行 FuncNyukinChangeDisp） */
     public function nyukin(Request $request): JsonResponse
     {

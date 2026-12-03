@@ -11,7 +11,7 @@
 //   ・削除情報表示（削除された請求をグレー・赤字で出す。もう一度押すと戻る）・削除情報照会（削除済請求情報）
 //   ・編集中の印（ほかの人が同じ予約を開いていれば「編集中：名前」。請求書作成・修正・削除・入金処理は押せない）
 //     Web版は、画面を閉じたとき・別の予約に移ったときに消し、12時間より古い印はないものとして扱う（確認事項 18。仮）
-// まだ作っていないもの（押すと「準備中」）：入金履歴
+// 入金履歴（FormNyuukinrireki）は 2026-12-03 に作成（古屋さん依頼「お金：No.23 請求情報の残り」）
 // 区切り2：請求書作成・修正・削除／区切り3：入金・取消入金／区切り4：預り金／区切り5：請求書・領収書・請求分割（2026-12-02）
 // 2026-12-02 古屋さん依頼「No.23 請求情報 区切り1（表示）」
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -26,6 +26,7 @@ import seikyujLayout from '../../layouts/no023_FormSeikyuJyusyoTourokuSub.json'
 import azukinLayout from '../../layouts/no023_FormSeikyuAzukin.json'
 import printLayout from '../../layouts/no023_FormSeikyuSyuturyoku.json'
 import bunkatuLayout from '../../layouts/no023_FormSeikyuBunkatu.json'
+import nyrLayout from '../../layouts/no023_FormNyuukinrireki.json'
 import No023Bunkatu, { type BunkatuHeader } from './No023Bunkatu'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
@@ -297,6 +298,17 @@ const ymd = (v: number | undefined | null) => {
   return `${t.substring(0, 4)}/${t.substring(4, 6)}/${t.substring(6, 8)}`
 }
 
+/** 入金履歴の 1 行（API nyukin-rireki） */
+type NyrRow = {
+  syorib: number; no: string; nyusyu: string; nyuho: string; nyukoz: string; nyuymd: number
+  gokkin: number; zandak: number; sta: string; torkbn: string; jyoyano: string; biko: string
+}
+/** 入金履歴の列（現行 FormNyuukinrireki.Designer の列） */
+const NYR_COLS: [string, number][] = [
+  ['入金処理日', 95], ['入金番号', 90], ['入金種別', 80], ['入金方法', 70], ['口座', 130], ['入金日', 95],
+  ['入金額', 95], ['請求残高', 95], ['状態', 55], ['取消理由', 110], ['充当先予約番号', 110], ['備考', 250],
+]
+
 const COLS: KanriColumn[] = [
   { key: '請求種類', caption: '請求種類', width: 70 },
   { key: '区分', caption: '区分', width: 50 },
@@ -401,6 +413,10 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   const [detail, setDetail] = useState<DetailRes | null>(null)
   const [nyukinSel, setNyukinSel] = useState<NyukinDetail | null>(null)
   const [rirekiDlg, setRirekiDlg] = useState<RirekiDetail | null>(null)
+  // 入金履歴（現行 FormNyuukinrireki）。選んで戻ると、その入金番号と入金種別を入金情報に出す
+  const [nyr, setNyr] = useState<{ row: ResultRow; bunkbn: number; rows: NyrRow[] } | null>(null)
+  const [nyrSel, setNyrSel] = useState(-1)
+  const [nyusyuOv, setNyusyuOv] = useState<string | null>(null)
   const yoyanoRef = useRef<HTMLInputElement>(null)
 
   const fail = useCallback((e: unknown) => {
@@ -473,6 +489,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       const d = await apiGet<DetailRes>(`${API}/detail?seino=${encodeURIComponent(row.seino)}`)
       setDetail(d)
       setNyukinSel(d.nyukin?.detail ?? null)
+      setNyusyuOv(null)
       if (d.rirekiAri) setRirekiAri(true)
       if (d.yoyaku) {
         setYoyaku(d.yoyaku)
@@ -483,7 +500,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         setConfirm({
           title: '複数入金',
           message: '複数入金があります。\n入金状況を確認または選択してから処理を行って下さい。',
-          then: () => notYet('入金履歴'),
+          then: () => void openNyr(rows[i]),
         })
       }
     } catch (e) {
@@ -1209,6 +1226,27 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     }
   }
 
+  /** 現行 btnNyukinInfoFukunyu_Click：入金履歴を開く */
+  const openNyr = async (row: ResultRow | undefined) => {
+    if (!row) return
+    try {
+      const r = await apiGet<{ bunkbn: number; rows: NyrRow[] }>(`${API}/nyukin-rireki?seino=${encodeURIComponent(row.seino)}`)
+      setNyrSel(-1)
+      setNyr({ row, ...r })
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  /** 現行 btnRyoRet_Click：行を選んでいれば、その入金番号・入金種別を料金情報に戻す */
+  const closeNyr = (pick: boolean) => {
+    const r = pick ? nyr?.rows[nyrSel] : undefined
+    setNyr(null)
+    if (!r) return
+    void changeNyukin(r.no)
+    setNyusyuOv(r.nyusyu)
+  }
+
   const changeNyukin = async (no: string) => {
     try {
       const r = await apiGet<{ nyukin: NyukinDetail | null }>(`${API}/nyukin?nno=${encodeURIComponent(no)}`)
@@ -1535,7 +1573,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'dtpNnyuymd':
         return { value: ymdInput(nyukinSel?.nyuymd ?? 0), disabled: true }
       case 'cmbNnyusyu':
-        return one(detail?.nyukin?.nyusyunm ?? '')
+        return one(nyusyuOv ?? detail?.nyukin?.nyusyunm ?? '')
       case 'txtNgokkin':
         return num(nyukinSel?.gokkin)
       case 'txtNnyuzan':
@@ -1580,7 +1618,10 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'btnSeikyuTarget':
         return notYet('請求対象（No.26）')
       case 'btnShisetuYoyaku':
-        return notYet('施設予約（No.8）')
+        // 現行 btnShisetuYoyaku_Click：予約番号があれば施設予約をその予約で開き、自分は閉じる（顧客番号は渡さない 2017-05-31）
+        // 2026-12-03 古屋さん依頼「お金：No.23 請求情報の残り」
+        if (parseInt(kyoyano, 10) > 0) window.location.hash = `#/yoyaku/no008?yoyano=${String(parseInt(kyoyano, 10)).padStart(7, '0')}`
+        return
       case 'btnClear':
         return clear()
       case 'btnClose':
@@ -1621,7 +1662,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'btnNyukinUPD':
         return updateTkriyu()
       case 'btnNfukunyu':
-        return notYet('入金履歴')
+        return void openNyr(rows[sel])
       case 'btnAazusyo':
         return toggleAzu()
       case 'btnAsaiyobi':
@@ -1748,6 +1789,65 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
           ),
         }}
       />
+      {/* 入金履歴（現行 FormNyuukinrireki。配置は layouts/no023_FormNyuukinrireki.json）。2026-12-03 古屋さん依頼「お金：No.23 請求情報の残り」 */}
+      <WinDialog show={nyr !== null} layout={nyrLayout as DLayout} onHide={() => closeNyr(false)}>
+        {nyr && (
+          <DesignerForm
+            layout={nyrLayout as DLayout}
+            onButton={(n) => n === 'btnRyoRet' && closeNyr(true)}
+            text={(c) => (c.n === 'lblNyukinCount' ? `${n0(nyr.rows.length)} 件` : undefined)}
+            field={(c) => {
+              const sp = nyr.row.seino.split('-')
+              const T: Record<string, string> = {
+                txtSeino: sp[0] ?? '', txtSeieda: sp[1] ?? '', txtSeisyu: nyr.row.seisyunm, txtSeikbn: SEIKBN[nyr.row.seikbn] ?? '',
+                txtBunkatu: String(nyr.bunkbn), txtSeigaku: n0(nyr.row.gokeis), txtSeiykyb: ymd(nyr.row.seikyb), txtNouki: ymd(nyr.row.nouki),
+              }
+              return c.n in T ? { value: T[c.n] } : undefined
+            }}
+            render={{
+              dgvNyukinList: (
+                <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
+                  <table style={{ tableLayout: 'fixed' }}>
+                    <thead>
+                      <tr>
+                        {NYR_COLS.map(([h, w]) => (
+                          <th key={h} style={{ width: w, cursor: 'default' }}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {nyr.rows.map((r, i) => (
+                        <tr
+                          key={r.no}
+                          className={i === nyrSel ? 'selected' : undefined}
+                          onClick={() => setNyrSel(i)}
+                          onDoubleClick={() => setNyrSel(i)}
+                          style={{ cursor: 'pointer', background: i === nyrSel ? undefined : i % 2 === 1 ? 'lemonchiffon' : 'white' }}
+                        >
+                          <td className="text-center">{ymd(r.syorib)}</td>
+                          <td className="text-center">{r.no}</td>
+                          <td className="text-center">{r.nyusyu}</td>
+                          <td className="text-center">{r.nyuho}</td>
+                          <td className="text-center">{r.nyukoz}</td>
+                          <td className="text-center">{ymd(r.nyuymd)}</td>
+                          <td className="text-end">{n0(r.gokkin)}</td>
+                          <td className="text-end">{n0(r.zandak)}</td>
+                          <td className="text-center">{r.sta}</td>
+                          <td>{r.torkbn}</td>
+                          <td>{r.jyoyano}</td>
+                          <td>{r.biko}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ),
+            }}
+          />
+        )}
+      </WinDialog>
       {/* 削除情報照会（現行 FormSeikyuSakujyo。配置は layouts/no023_FormSeikyuSakujyo.json） */}
       <WinDialog show={rirekiDlg !== null} layout={sakujyoLayout as DLayout} onHide={() => setRirekiDlg(null)}>
         {rirekiDlg && (
