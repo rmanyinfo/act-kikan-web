@@ -67,7 +67,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnMiKanpuIchiran: { no: 47, title: '未還付一覧表', kind: 'ready', href: '#/kingaku/no047' }, // 2026-12-04 お金：No.47
   btnNyuKakNikkei: { no: 48, title: '入金日計表チェック', kind: 'ready', href: '#/kingaku/no048' }, // 2026-12-04 お金：No.48
   btnShuKakNikkei: { no: 49, title: '収入日計表チェック', kind: 'ready', href: '#/kingaku/no049' }, // 2026-12-04 お金：No.49
-  btnZandakaCheck: { no: 50, title: '残高チェック表', kind: 'notyet' },
+  btnZandakaCheck: { no: 50, title: '残高チェック表', kind: 'ready', href: '#/kingaku/no050' }, // 2026-12-04 お金：No.50
   btnNyukinKakuteiJoho: { no: 51, title: '入金確定情報', kind: 'ready', href: '#/kingaku/no051' }, // 2026-12-04 お金：No.51
   btnSyunyuKakuteiJoho: { no: 52, title: '収入確定情報', kind: 'ready', href: '#/kingaku/no052' }, // 2026-12-04 お金：No.52
   btnSiyoryoShukei: { no: 53, title: '施設使用料集計表', kind: 'notyet' },
