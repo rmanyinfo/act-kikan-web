@@ -37,6 +37,10 @@ bat から呼ぶ ps1 は `kikan\scripts\`・`deploy\release.ps1`・`tools\` に�
 
 - `server.config.ps1`（サーバーの設定）は一番上のまま。`サーバー更新.bat` は上書きしない。
 - ps1 一式は `scripts\`（bat から呼ぶ。直接は使わない）。
+- 一番上にあってよいフォルダ・ファイル：`current`（配信中の版）・`releases`（展開した版）・`incoming`（zip を置く）・`shared`（.env）・`php`・`log`・`_to_delete`・`db_reload.log`（DB入れ直し.bat の記録。想定どおり）。
+- 一番上の `apache\` は使っていない（Apache の設定は `current\deploy\serverpache\` のひな形から作る）。最初の配置で写したものが残っているだけなので、あっても害はない。
+- 開発用 PC の bat（`画面ビルド.bat`・`Apache開発設定.bat` など）が一番上にあれば、`サーバー更新.bat` が `_to_delete` へ移す（2026-12-03）。
+- 入れ終わった zip が `incoming` に残っていて `サーバー更新.bat` を実行したときは、「もう入っています。何もしなくて大丈夫です」と出て道具の並べ直しだけ行う（2026-12-03）。
 - 古い置き方からの切り替え（1回だけ）は `docs\サーバー配置手順.md` の「9-3. bat の置き場所」。
 
 ## サーバーの調べ（読むだけ。リポジトリの `deploy\server_env\`）

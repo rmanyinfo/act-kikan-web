@@ -29,7 +29,20 @@ if (-not $Zip) {
 $name = [IO.Path]::GetFileNameWithoutExtension($Zip)
 $dest = Join-Path $RELEASES $name
 Write-Host "使う zip：$Zip"
-if (Test-Path $dest) { Fail "この版は展開済みです：$dest（その版に戻すときは 2_困ったとき\前の版に戻す.bat を使う）" }
+if (Test-Path $dest) {
+    # 2026-12-03 NASB で、入れ終わった zip が incoming に残っていて2回目に「展開済み」で止まり、困ったように見えたので言い方を変えた
+    #   配信中の版なら：何もしなくて大丈夫と出し、道具の並べ直しだけ行って正常に終わる
+    #   配信中でない（前の版に戻したあと等）なら：その版に戻す方法を案内して止める（展開し直しはしない）
+    $cur = Get-CurrentRelease
+    if ($cur -and ((Split-Path $cur -Leaf) -eq $name)) {
+        Write-Host ''
+        Write-Host "この zip（$name）はもう入っていて、いま配信している版です。何もしなくて大丈夫です。" -ForegroundColor Green
+        Write-Host '（新しい版を入れるときは、新しい zip を incoming に置いてから、もう一度 サーバー更新.bat）'
+        & (Join-Path $dest 'deploy\server\scripts\sync_tools.ps1') -Base $BASE -From (Join-Path $dest 'deploy\server')
+        exit 0
+    }
+    Fail "この zip（$name）は前に入れたことがあります（展開済み：$dest）。いま配信しているのは $(if ($cur) { Split-Path $cur -Leaf } else { 'なし' }) です。この版に戻すときは 2_困ったとき\前の版に戻す.bat を使ってください。新しい版を入れるときは、新しい zip を incoming に置いてください"
+}
 
 Step '1. zip を展開する'
 Add-Type -AssemblyName System.IO.Compression.FileSystem

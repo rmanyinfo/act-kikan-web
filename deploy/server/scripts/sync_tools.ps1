@@ -51,6 +51,11 @@ if (Test-Path $list) { Copy-Item $list (Join-Path $Base 'batの場所一覧.md')
 Write-Host "写しました：$copied 個（server.config.ps1 は上書きしていません）"
 
 # 一番上に残った古い bat・ps1（新しい置き場所に同じ名前があるものだけ）を _to_delete へ移す
+# 開発用 PC の bat（サーバーでは使わない。前に手で写したものが一番上に残っていることがある）も移す。2026-12-03 NASB の直下に
+# Apache開発設定.bat・画面ビルド.bat が残っていた（deploy\server に入ったことは無いので、最初の配置のときの手写しと思われる）
+$pcOnly = @('1_APIを起動.bat', '2_画面を起動.bat', '画面ビルド.bat', '3_画面ビルド.bat', 'リリース作成.bat', '4_リリース作成.bat',
+    'Apache開発設定.bat', 'Apache開発設定を戻す.bat', '架空データ作成.bat', 'pg18移行.bat', 'ryokin_dll比較.bat')
+foreach ($n in $pcOnly) { if (-not $newNames.ContainsKey($n)) { $newNames[$n] = '（開発用 PC の bat。サーバーでは使わない）' } }
 $old = @(Get-ChildItem $Base -File | Where-Object {
     ($_.Extension -eq '.bat' -or $_.Extension -eq '.ps1') -and $_.Name -ne 'server.config.ps1' -and $newNames.ContainsKey($_.Name)
 })
