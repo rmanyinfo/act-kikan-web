@@ -66,6 +66,13 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no018/ast', [\App\Http\Controllers\Yoyaku\No018MitumoriSyokaiController::class, 'ast']);
     Route::post('/no018/touroku', [\App\Http\Controllers\Yoyaku\No018MitumoriSyokaiController::class, 'touroku']);
     Route::post('/no018/print', [\App\Http\Controllers\Yoyaku\No018MitumoriSyokaiController::class, 'print']);
+    // 2026-12-04 古屋さん依頼「サポート：No.37 サポートサービス発注」
+    Route::get('/no037/init', [\App\Http\Controllers\Yoyaku\No037SsHacchuController::class, 'init']);
+    Route::get('/no037/read', [\App\Http\Controllers\Yoyaku\No037SsHacchuController::class, 'read']);
+    Route::post('/no037/hacchu', [\App\Http\Controllers\Yoyaku\No037SsHacchuController::class, 'hacchu']);
+    Route::post('/no037/kakunin', [\App\Http\Controllers\Yoyaku\No037SsHacchuController::class, 'kakunin']);
+    Route::post('/no037/clear', [\App\Http\Controllers\Yoyaku\No037SsHacchuController::class, 'clear']);
+    Route::post('/no037/mitumori', [\App\Http\Controllers\Yoyaku\No037SsHacchuController::class, 'mitumori']);
     // 2026-12-03 No.13 予約変更履歴
     Route::get('/no013/rireki', [\App\Http\Controllers\Yoyaku\No013YoyakuHenkoRirekiController::class, 'rireki']);
     Route::post('/no013/excel', [\App\Http\Controllers\Yoyaku\No013YoyakuHenkoRirekiController::class, 'excel']);

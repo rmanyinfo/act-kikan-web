@@ -25,6 +25,7 @@ import No012YoyakuSyokai from './pages/Yoyaku/No012YoyakuSyokai'
 import No013YoyakuHenkoRireki from './pages/Yoyaku/No013YoyakuHenkoRireki'
 import No007MemoSyokai from './pages/Yoyaku/No007MemoSyokai'
 import No018MitumoriSyokai from './pages/Yoyaku/No018MitumoriSyokai'
+import No037SsHacchu from './pages/Yoyaku/No037SsHacchu'
 import No019CancelMatiNyuryoku from './pages/Yoyaku/No019CancelMatiNyuryoku'
 import No020CancelMatiSyokai from './pages/Yoyaku/No020CancelMatiSyokai'
 import No014KokyakuTouroku from './pages/Yoyaku/No014KokyakuTouroku'
@@ -177,6 +178,15 @@ export default function App() {
           user={user}
           yoybn={params.get('yoybn') ?? ''}
           mitubn={params.get('mitubn') ?? ''}
+          onClose={() => (window.opener ? window.close() : setHash(''))}
+        />
+      ) : path === '#/yoyaku/no037' ? (
+        // No.37 サポートサービス発注（2026-12-04 古屋さん依頼「サポート：No.37 サポートサービス発注」）。?yoyano= で予約を読む。
+        // No.39 サポートサービス検索から新しいタブで開いたときは、閉じるとそのタブを閉じる
+        <No037SsHacchu
+          key={params.get('yoyano') ?? ''}
+          user={user}
+          yoyano={params.get('yoyano') ?? ''}
           onClose={() => (window.opener ? window.close() : setHash(''))}
         />
       ) : path === '#/yoyaku/no038' ? (

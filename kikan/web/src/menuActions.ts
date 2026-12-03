@@ -54,7 +54,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   // 現行もメーラーを起動するだけ（mailto:）なので、Web版でもそのまま動かす
   btnMail: { no: 36, title: 'メール送信', kind: 'ready' },
   // ── サポートタブ
-  btnSupHacchu: { no: 37, title: 'サポートサービス発注', kind: 'notyet' },
+  btnSupHacchu: { no: 37, title: 'サポートサービス発注', kind: 'ready', href: '#/yoyaku/no037' }, // 2026-12-04 サポート：No.37
   btnSupKensaku: { no: 39, title: 'サポートサービス検索', kind: 'ready', href: '#/ichiran/no039' }, // 2026-12-04 サポート：No.39
   btnSupSyunyu: { no: 40, title: 'サポートサービス収入確定・支払', kind: 'ready', href: '#/ichiran/no040' }, // 2026-12-04 サポート：No.40
   btnSupDay: { no: 41, title: '日別サービス提供一覧', kind: 'ready', href: '#/ichiran/no041' }, // 2026-12-04 サポート：No.41
