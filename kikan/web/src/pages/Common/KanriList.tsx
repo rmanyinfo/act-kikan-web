@@ -77,6 +77,8 @@ interface Props {
   onCellEdit?: (row: KanriRow, key: string, value: string) => void
   /** 交互の行の背景色（現行 AlternatingRowsDefaultCellStyle.BackColor。列の色より優先＝DataGridView と同じ）。2026-12-03 No.18 で追加 */
   alternateBg?: string
+  /** 見出しのクリックで並べ替えない（現行 SortMode = NotSortable）。2026-12-04 No.51・52 で追加 */
+  noSort?: boolean
 }
 
 const OPS: { op: Op; label: string }[] = [
@@ -153,6 +155,7 @@ export default function KanriList({
   onCellButton,
   onCellEdit,
   alternateBg,
+  noSort = false,
 }: Props) {
   const sk = (name: string) => `kanri:${storageKey}:${name}`
 
@@ -243,6 +246,7 @@ export default function KanriList({
 
   // 列見出しクリック：昇順 → 降順 → 解除（現行の DataGridView と同じ順）
   const onHeaderClick = (key: string) => {
+    if (noSort) return
     const cur = sort.length === 1 && sort[0].key === key ? sort[0] : null
     if (!cur) setSort([{ key, desc: false }])
     else if (!cur.desc) setSort([{ key, desc: true }])

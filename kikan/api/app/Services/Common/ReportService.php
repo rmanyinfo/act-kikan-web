@@ -213,25 +213,59 @@ class ReportService
     public function csvResponse(array $rows, string $fileName, bool $withHeader): StreamedResponse
     {
         return $this->stream(function () use ($rows, $withHeader) {
-            $out = fopen('php://output', 'wb');
-            if ($withHeader && $rows !== []) {
-                fwrite($out, $this->sjis(implode(',', array_keys($rows[0]))) . "\r\n");
-            }
-            foreach ($rows as $row) {
-                $cells = [];
-                foreach ($row as $v) {
-                    $cells[] = match (true) {
-                        $v === null => '',
-                        $v instanceof \DateTimeInterface => $v->format('Ymd'),
-                        is_int($v), is_float($v) => (string) $v,
-                        // 現行：文字列は "" で囲む（中の " はそのまま。現行も置き換えていない）
-                        default => '"' . $v . '"',
-                    };
-                }
-                fwrite($out, $this->sjis(implode(',', $cells)) . "\r\n");
-            }
-            fclose($out);
+            echo $this->csvText($rows, $withHeader);
         }, $fileName . '.csv', 'text/csv; charset=Shift_JIS');
+    }
+
+    /**
+     * CSV の中身（Shift_JIS・CRLF）。書き方は csvResponse と同じ
+     * 2026-12-04 No.51・52 のチェック出力（日ごとのファイルをまとめる）で使うため csvResponse から分けた
+     *
+     * @param list<array<string, mixed>> $rows
+     */
+    public function csvText(array $rows, bool $withHeader): string
+    {
+        $text = '';
+        if ($withHeader && $rows !== []) {
+            $text .= $this->sjis(implode(',', array_keys($rows[0]))) . "\r\n";
+        }
+        foreach ($rows as $row) {
+            $cells = [];
+            foreach ($row as $v) {
+                $cells[] = match (true) {
+                    $v === null => '',
+                    $v instanceof \DateTimeInterface => $v->format('Ymd'),
+                    is_int($v), is_float($v) => (string) $v,
+                    // 現行：文字列は "" で囲む（中の " はそのまま。現行も置き換えていない）
+                    default => '"' . $v . '"',
+                };
+            }
+            $text .= $this->sjis(implode(',', $cells)) . "\r\n";
+        }
+
+        return $text;
+    }
+
+    /**
+     * いくつかのファイルを zip にまとめて返す（現行は選んだフォルダに何ファイルも保存していたもの）
+     * 2026-12-04 古屋さん依頼「お金：No.51・52」チェック出力
+     *
+     * @param array<string, string> $files ファイル名 => 中身
+     */
+    public function zipResponse(array $files, string $zipName): StreamedResponse
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'kikanzip');
+        $zip = new \ZipArchive();
+        $zip->open($tmp, \ZipArchive::OVERWRITE);
+        foreach ($files as $name => $body) {
+            $zip->addFromString($name, $body);
+        }
+        $zip->close();
+
+        return $this->stream(function () use ($tmp) {
+            readfile($tmp);
+            @unlink($tmp);
+        }, $zipName, 'application/zip');
     }
 
     /**

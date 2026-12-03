@@ -278,6 +278,33 @@ Route::prefix('kingaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no028/init', [$mn, 'init']);
     Route::get('/no028/list', [$mn, 'list']);
     Route::post('/no028/output', [$mn, 'output']);
+    // No.45 入金済額未処理一覧（2026-12-04 古屋さん依頼「お金：No.45 入金済額未処理一覧」）
+    $nm = \App\Http\Controllers\Kingaku\No045NyukinzumigakuMisyoriController::class;
+    Route::get('/no045/init', [$nm, 'init']);
+    Route::get('/no045/list', [$nm, 'list']);
+    Route::post('/no045/output', [$nm, 'output']);
+    // No.46 還付一覧表（2026-12-04 古屋さん依頼「お金：No.46 還付一覧表」）
+    $kp = \App\Http\Controllers\Kingaku\No046KanpuIchiranController::class;
+    Route::get('/no046/init', [$kp, 'init']);
+    Route::get('/no046/list', [$kp, 'list']);
+    Route::post('/no046/output', [$kp, 'output']);
+    // No.47 未還付一覧表（2026-12-04 古屋さん依頼「お金：No.47 未還付一覧表」）
+    $mk = \App\Http\Controllers\Kingaku\No047MiKanpuIchiranController::class;
+    Route::get('/no047/init', [$mk, 'init']);
+    Route::get('/no047/list', [$mk, 'list']);
+    Route::post('/no047/output', [$mk, 'output']);
+    // No.51 入金確定情報（2026-12-04 古屋さん依頼「お金：No.51 入金確定情報」）
+    $nj = \App\Http\Controllers\Kingaku\No051NyukinKakuteiJohoController::class;
+    Route::get('/no051/init', [$nj, 'init']);
+    Route::get('/no051/list', [$nj, 'list']);
+    Route::post('/no051/output', [$nj, 'output']);
+    Route::post('/no051/check', [$nj, 'checkOutput']);
+    // No.52 収入確定情報（2026-12-04 古屋さん依頼「お金：No.52 収入確定情報」）
+    $sj = \App\Http\Controllers\Kingaku\No052SyunyuKakuteiJohoController::class;
+    Route::get('/no052/init', [$sj, 'init']);
+    Route::get('/no052/list', [$sj, 'list']);
+    Route::post('/no052/output', [$sj, 'output']);
+    Route::post('/no052/check', [$sj, 'checkOutput']);
 });
 
 // MS マスタメンテ（ログインが必要）

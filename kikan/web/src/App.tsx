@@ -37,6 +37,11 @@ import No029NyukinKakutei from './pages/Kingaku/No029NyukinKakutei'
 import No030ShunyuKakutei from './pages/Kingaku/No030ShunyuKakutei'
 import No027NyukinIchiran from './pages/Kingaku/No027NyukinIchiran'
 import No028MiNyukinIchiran from './pages/Kingaku/No028MiNyukinIchiran'
+import No045NyukinzumigakuMisyori from './pages/Kingaku/No045NyukinzumigakuMisyori'
+import No046KanpuIchiran from './pages/Kingaku/No046KanpuIchiran'
+import No047MiKanpuIchiran from './pages/Kingaku/No047MiKanpuIchiran'
+import No051NyukinKakuteiJoho from './pages/Kingaku/No051NyukinKakuteiJoho'
+import No052SyunyuKakuteiJoho from './pages/Kingaku/No052SyunyuKakuteiJoho'
 import No025SeikyuKensaku from './pages/Seikyu/No025SeikyuKensaku'
 import No026SeikyuTaisho from './pages/Seikyu/No026SeikyuTaisho'
 
@@ -236,6 +241,21 @@ export default function App() {
       ) : path === '#/kingaku/no028' ? (
         // No.28 未入金一覧表（2026-12-04 古屋さん依頼「お金：No.28 未入金一覧表」）
         <No028MiNyukinIchiran user={user} onClose={() => setHash('')} />
+      ) : path === '#/kingaku/no045' ? (
+        // No.45 入金済額未処理一覧（2026-12-04 古屋さん依頼「お金：No.45 入金済額未処理一覧」）
+        <No045NyukinzumigakuMisyori user={user} onClose={() => setHash('')} />
+      ) : path === '#/kingaku/no046' ? (
+        // No.46 還付一覧表（2026-12-04 古屋さん依頼「お金：No.46 還付一覧表」）
+        <No046KanpuIchiran user={user} onClose={() => setHash('')} />
+      ) : path === '#/kingaku/no047' ? (
+        // No.47 未還付一覧表（2026-12-04 古屋さん依頼「お金：No.47 未還付一覧表」）
+        <No047MiKanpuIchiran user={user} onClose={() => setHash('')} />
+      ) : path === '#/kingaku/no051' ? (
+        // No.51 入金確定情報（2026-12-04 古屋さん依頼「お金：No.51 入金確定情報」）
+        <No051NyukinKakuteiJoho user={user} onClose={() => setHash('')} />
+      ) : path === '#/kingaku/no052' ? (
+        // No.52 収入確定情報（2026-12-04 古屋さん依頼「お金：No.52 収入確定情報」）
+        <No052SyunyuKakuteiJoho user={user} onClose={() => setHash('')} />
       ) : (
         <MenuForm user={user} onLogout={() => setUser(null)} onNavigate={setHash} />
       )}

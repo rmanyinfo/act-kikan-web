@@ -32,6 +32,12 @@ interface Props {
   onClose: () => void
   onMessage: (title: string, message: string) => void
   loginName?: string
+  /** 出さない出力ボタン（現行で Visible = False のもの）。2026-12-04 No.51・52 で追加 */
+  hide?: KanriOut[]
+  /** 見出しのクリックで並べ替えない（現行 NotSortable） */
+  noSort?: boolean
+  /** 終了の前に足すボタン（現行のチェック出力など） */
+  extra?: ReactNode
 }
 
 export default function KanriFrame(p: Props) {
@@ -81,10 +87,11 @@ export default function KanriFrame(p: Props) {
             </option>
           ))}
         </select>
-        {btn('印刷', () => p.onOutput('print', view.current))}
-        {btn('Excel書出', () => p.onOutput('excel', view.current))}
-        {btn('PDF書出', () => p.onOutput('pdf', view.current))}
-        {btn('CSV書出', () => p.onOutput('csv', view.current))}
+        {!p.hide?.includes('print') && btn('印刷', () => p.onOutput('print', view.current))}
+        {!p.hide?.includes('excel') && btn('Excel書出', () => p.onOutput('excel', view.current))}
+        {!p.hide?.includes('pdf') && btn('PDF書出', () => p.onOutput('pdf', view.current))}
+        {!p.hide?.includes('csv') && btn('CSV書出', () => p.onOutput('csv', view.current))}
+        {p.extra}
         {btn('終了', p.onClose)}
       </div>
       <div className="flex-grow-1" style={{ minHeight: 0, padding: '0 4px' }}>
@@ -96,6 +103,7 @@ export default function KanriFrame(p: Props) {
           startEmpty={false}
           hideToolbar={!p.hanyo}
           alternate
+          noSort={p.noSort}
           height={Math.max(200, window.innerHeight - 130)}
           onViewChange={(v) => {
             view.current = v
@@ -115,3 +123,24 @@ export default function KanriFrame(p: Props) {
 
 /** 行に通し番号（__i）を付ける（同じキーの行があっても一覧で区別できるように） */
 export const withIndex = (rows: KanriRow[]): KanriRow[] => rows.map((r, i) => ({ ...r, __i: i }))
+
+/** API の列（SQL の列。num は数の列） */
+export interface KanriCol {
+  name: string
+  num: boolean
+}
+
+const comma = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('ja-JP') : v == null ? '' : String(v))
+
+/**
+ * API の列から一覧の列を作る（数の列は右寄せ）。commaCols は「#,0」の書式（現行 DefaultCellStyle.Format = "#,0"）
+ * 2026-12-04 No.45～52：画面ごとに列を書かないため
+ */
+export const toColumns = (cols: KanriCol[] | undefined, commaCols: string[] = []): KanriColumn[] =>
+  (cols ?? []).map((c) => ({
+    key: c.name,
+    caption: c.name,
+    width: 100,
+    align: c.num || commaCols.includes(c.name) ? 'right' : 'left',
+    ...(commaCols.includes(c.name) ? { format: comma } : {}),
+  }))

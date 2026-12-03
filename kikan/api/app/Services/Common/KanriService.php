@@ -119,12 +119,109 @@ class KanriService
         }
     }
 
+    /**
+     * 管理帳票のよくある形（現行 No.28・45・46・47 などの OutPutShori）
+     *
+     *   ・明細：改ページは「y > 最大行数 - 1」。y = 0 で見出し（$head）、行の値をすべて「**列名」に
+     *   ・最後の行のあと：改ページを確かめ（見出し $after1）、一段あけて、もう一度確かめ（見出し $after2）、合計（$total）
+     *     （No.28・45 は最後の行のところで一段あけるが、順番は同じ）
+     * 2026-12-04 No.28 から共通にした（No.45・46・47 も同じ形）
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param callable(CellReport, int, array<string, mixed>): void $head y = 0 の見出し（ページ・行）
+     * @param callable(CellReport, int, array<string, mixed>): void $after1 最後の行のあとの改ページの見出し
+     * @param callable(CellReport, int, array<string, mixed>): void $after2 合計の前の改ページの見出し
+     * @param callable(CellReport, int, list<array<string, mixed>>): void $total 合計（y・行）
+     */
+    public static function printList(string $path, string $sheet, array $rows, callable $head, callable $after1, callable $after2, callable $total): Spreadsheet
+    {
+        $x = new CellReport($path);
+        $max = $x->var('**最大行数', 0);
+        $dansu = $x->var('**段数', 1);
+        $x->pageStart($sheet);
+        $p = 1;
+        $y = 0;
+        $last = [];
+        $page = function (?callable $h) use ($x, &$y, &$p, &$last, $max, $sheet): void {
+            if ($y > 0 && $y > $max - 1) {
+                $x->pageEnd();
+                $x->pageStart($sheet);
+                $p++;
+                $y = 0;
+                if ($h !== null) {
+                    $h($x, $p, $last);
+                }
+            }
+        };
+        foreach ($rows as $row) {
+            $page(null);
+            if ($y === 0) {
+                $head($x, $p, $row);
+            }
+            self::putRow($x, $row, $y);
+            $last = $row;
+            $y += $dansu;
+        }
+        $page($after1);
+        $y += $dansu;
+        $page($after2);
+        $total($x, $y, $rows);
+        $x->pageEnd();
+
+        return $x->finish();
+    }
+
+    /**
+     * 明細のあと一段あけて「＊＊　合　　計　＊＊」と合計を書く帳票（現行 No.28・No.45 の OutPutShori）
+     *
+     *   ・見出しは y = 0 で **[作成日]・**[ページ]・**[基準日]・**[列名]
+     *   ・最後の行のあとの改ページの見出しは **[発行日]（テンプレートに無ければ書かれない）・**[列名]
+     *   ・合計の前の改ページの見出しは画面ごとに違う（$afterDate）
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param list<string> $sumCols 合計する列
+     */
+    public static function printTotal(string $path, string $sheet, array $rows, ?\DateTimeImmutable $kijun, string $labelCol, array $sumCols, string $afterDate): Spreadsheet
+    {
+        $h = function (string $date, bool $cols) use ($kijun) {
+            return function (CellReport $x, int $p, array $row) use ($date, $cols, $kijun): void {
+                $x->cell($date, new \DateTimeImmutable());
+                $x->cell('**[ページ]', $p);
+                if ($kijun !== null) {
+                    $x->cell('**[基準日]', $kijun);
+                }
+                if ($cols) {
+                    self::putHeader($x, $row);
+                }
+            };
+        };
+
+        return self::printList($path, $sheet, $rows, $h('**[作成日]', true), $h('**[発行日]', true), $h($afterDate, false),
+            function (CellReport $x, int $y, array $rows) use ($labelCol, $sumCols): void {
+                $x->text($labelCol, '＊＊　合　　計　＊＊', 0, $y);
+                foreach ($sumCols as $c) {
+                    $x->cell('**' . $c, array_sum(array_map(fn ($r) => (int) ($r[$c] ?? 0), $rows)), 0, $y);
+                }
+            });
+    }
+
     /** yyyyMMdd → yyyy/MM/dd */
     public static function slash(int $ymd): string
     {
         $s = sprintf('%08d', $ymd);
 
         return substr($s, 0, 4) . '/' . substr($s, 4, 2) . '/' . substr($s, 6, 2);
+    }
+
+    /** yyyyMMdd → 日付（空・0 は null） */
+    public static function date(mixed $ymd): ?\DateTimeImmutable
+    {
+        if (empty($ymd)) {
+            return null;
+        }
+        $d = \DateTimeImmutable::createFromFormat('!Y/m/d', self::slash((int) $ymd));
+
+        return $d === false ? null : $d;
     }
 
     private function dir(string $programId): string
