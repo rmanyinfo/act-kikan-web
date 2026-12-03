@@ -222,6 +222,20 @@ class CellReport
         $ws->getRowDimension($dst)->setRowHeight($h);
     }
 
+    /**
+     * 「**名前」の行から dy ずらした行を消す（現行 .RowDelete(行)。下の行は1つ上に詰まる）
+     * 明細の下に余分に写した罫線の行を消すのに使う。消した行より下に「**」があるシートでは使わない（位置がずれるため）。
+     * 2026-12-04 古屋さん依頼「お金：No.29 入金確定」：入金日計表
+     */
+    public function rowDelete(string $name, int $dy): void
+    {
+        $pos = $this->markers[$this->sheetProto][$name] ?? null;
+        if ($this->sheet === null || $pos === null) {
+            return;
+        }
+        $this->sheet->removeRow($pos[1] + $dy, 1);
+    }
+
     /** ページを閉じる：書かなかった「**」のセルを空にする（現行 .Page.End()） */
     public function pageEnd(): void
     {

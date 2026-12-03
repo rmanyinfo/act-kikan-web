@@ -248,6 +248,17 @@ Route::prefix('kingaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no024/cyusya/kokyaku', [$so, 'cyusyaKokyaku']);
     Route::post('/no024/cyusya', [$so, 'cyusyaStore']);
     Route::delete('/no024/cyusya', [$so, 'cyusyaDestroy']);
+    // No.29 入金確定（2026-12-04 古屋さん依頼「お金：No.29 入金確定」）
+    $nk = \App\Http\Controllers\Kingaku\No029NyukinKakuteiController::class;
+    Route::get('/no029/init', [$nk, 'init']);
+    Route::get('/no029/list', [$nk, 'list']);
+    Route::post('/no029/check', [$nk, 'check']);
+    Route::post('/no029/kakutei', [$nk, 'kakutei']);
+    Route::post('/no029/torikesi', [$nk, 'torikesi']);
+    Route::post('/no029/jogai', [$nk, 'jogai']);
+    Route::post('/no029/nikkei-check', [$nk, 'nikkeiCheck']);
+    Route::post('/no029/nikkei', [$nk, 'nikkei']);
+    Route::post('/no029/csv', [$nk, 'csv']);
 });
 
 // MS マスタメンテ（ログインが必要）

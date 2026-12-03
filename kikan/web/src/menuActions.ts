@@ -43,7 +43,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnNyukinIchiran: { no: 27, title: '入金一覧表', kind: 'notyet' },
   btnMiNyukinIchiran: { no: 28, title: '未入金一覧表', kind: 'notyet' },
   // ── 予約タブ ＜入金・収入確定処理＞
-  btnNyukinKakutei: { no: 29, title: '入金確定', kind: 'notyet' },
+  btnNyukinKakutei: { no: 29, title: '入金確定', kind: 'ready', href: '#/kingaku/no029' }, // 2026-12-04 お金：No.29
   btnShunyuKakutei: { no: 30, title: '収入確定', kind: 'notyet' },
   // ── 予約タブ ＜一覧表・データ出力＞
   btnIventIchiran: { no: 31, title: 'イベント一覧表', kind: 'notyet' },
