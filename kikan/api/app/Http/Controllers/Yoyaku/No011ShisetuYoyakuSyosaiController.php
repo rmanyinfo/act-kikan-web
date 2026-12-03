@@ -87,6 +87,35 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         ]);
     }
 
+    /**
+     * メモボタンの色を直す（現行 SetMemoBTN：台帳メモ作成を閉じたあと。画面の使用日・施設・部屋・時間帯で f_memo を見る）
+     * 2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」
+     */
+    public function memoBtn(Request $request): JsonResponse
+    {
+        $memo = array_values(array_map(fn ($x) => (bool) $x, (array) $request->input('memo', [])));
+        $memo = array_pad(array_slice($memo, 0, 3), 3, false);
+        $sisecd = (string) $request->input('sisecd', '');
+        $heyacd = (string) $request->input('heyacd', '');
+        $ymd = (int) str_replace(['-', '/'], '', (string) $request->input('siyoub', ''));
+        $h1 = (string) $request->input('siyouh1', '');
+        $h2 = (string) $request->input('siyouh2', '');
+        $memoD = 'メモ';
+        if ($sisecd !== '' && $heyacd !== '' && ctype_digit($sisecd) && ctype_digit($heyacd) && $ymd > 0) {
+            $m = $this->yoyaku->memoCount(sprintf('%02d', (int) $sisecd), sprintf('%04d', (int) $heyacd), $ymd);
+            foreach ([[0, 'a', ['A', 'Z'], []], [1, 'p', ['P', 'Z'], ['P']], [2, 'n', ['N', 'Z'], ['N']]] as [$ix, $key, $on1, $on2]) {
+                if (in_array($h1, $on1, true) || in_array($h2, $on2, true)) {
+                    $memo[$ix] = $m[$key] > 0;
+                    if ($m[$key] > 0) {
+                        $memoD = 'メモあり';
+                    }
+                }
+            }
+        }
+
+        return response()->json(['memo' => $memo, 'memoD' => $memoD]);
+    }
+
     /** 予約詳細の読込（現行 Load） */
     public function syosai(Request $request): JsonResponse
     {

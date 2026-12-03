@@ -26,6 +26,9 @@ import No011SyoshituDialog from './No011SyoshituDialog'
 import No011BihinDialog, { type BihinBody, type BihinData } from './No011BihinDialog'
 import No011ZatuDialog from './No011ZatuDialog'
 import No011TaheyaKiseiDialog from './No011TaheyaKiseiDialog'
+import No006DaicyoMemo, { type SiseHeya } from './No006DaicyoMemo'
+import WinDialog from '../../components/WinDialog'
+import no006Layout from '../../layouts/no006.json'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 
@@ -58,6 +61,8 @@ interface Syosai {
   tkiseiBack: string
   touColor: boolean
   cancelmati: boolean
+  /** 予約の顧客コード（キャンセル待ち入力に渡す。2026-12-03） */
+  kokcd: string
   editable: boolean
   syositu: { heyanm: string; sta: string; end: string; ryo: string }[]
   bihin: { basyo: string; kbn: string; nm: string; tanka: string; q: number[]; ryo: string }[]
@@ -135,6 +140,8 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   const [busy, setBusy] = useState(false)
   // 開いている子画面（2026-12-03 区切り5）
   const [sub, setSub] = useState<'syoshitu' | 'zatu' | 'bihin' | 'taheya' | null>(null)
+  // 台帳メモ作成（No.6）を開いている時間帯。2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」
+  const [memoAt, setMemoAt] = useState<SiseHeya | null>(null)
   // 確認の答えを待っている登録・取消（押したときの画面の値と、それまでの答え）
   const pending = useRef<{ kind: Kind; form: Form; answers: Record<string, boolean>; back: Form | null } | null>(null)
   // 備品移動を待っている登録（施設・部屋・使用日・時間帯を変えたとき。現行 FormSubBihinIdou）2026-12-03 区切り5
@@ -360,6 +367,21 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     if (n === 'btnTouroku' && d.touColor) return 'win-fc-fuchsia'
     return undefined
   }
+  // 台帳メモ作成を閉じたらメモボタンの色を直す（現行 SetMemoBTN）。2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」
+  const closeMemo = () => {
+    setMemoAt(null)
+    if (!d) return
+    apiSend<{ memo: [boolean, boolean, boolean]; memoD: string }>('POST', `${API}/memobtn`, {
+      memo: d.memo,
+      sisecd: selValue('cmbSisecd'),
+      heyacd: selValue('cmbHeyacd'),
+      siyoub: d.sel.dtpSiyoub ?? '',
+      siyouh1: selValue('cmbSiyouh1'),
+      siyouh2: selValue('cmbSiyouh2'),
+    })
+      .then((r) => setD((x) => (x ? { ...x, memo: r.memo, tx: { ...x.tx, txtMemoD: r.memoD } } : x)))
+      .catch(fail)
+  }
   const onButton = (n: string) => {
     if (n === 'btnClose') return onClose()
     // 使用料計算（現行 btnCalc_Click → CheckAndEdit）2026-12-03 区切り5
@@ -372,9 +394,22 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
         return setMessages([{ title: TITLE, message: '雑収入は本番時間を登録してから入力してください' }])
       return post('zatu', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     }
+    // キャンセル待ち入力・照会（現行 btnCancelmati_Click・btnCMSyokai_Click：別のプログラムとして開く）。Web版は新しいタブで No.19・No.20
+    // 2026-12-03 古屋さん依頼「予約の残り No.19・20 キャンセル待ち」
+    if (n === 'btnCancelmati') return void window.open(`${window.location.pathname}#/yoyaku/no019?kokcd=${encodeURIComponent(d?.kokcd ?? '')}`, '_blank')
+    if (n === 'btnCMSyokai') return void window.open(`${window.location.pathname}#/yoyaku/no020?yoyano=${encodeURIComponent(d?.tx.txtYoyakuNo ?? yoyano)}`, '_blank')
     // 打合せ・備品明細（現行 btnUchiawase_Click・btnBihinMeisai_Click）2026-12-03 区切り6
     if (n === 'btnUchiawase') return setPrt('uchiawase')
     if (n === 'btnBihinMeisai') return setPrt('bihin')
+    // 台帳メモ（現行 btnMemA_Click など → subMemoAdd：その部屋と分けた部屋の台帳メモ作成を開く。分けた部屋はサーバーで足す）
+    // 2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」
+    if ((n === 'btnMemA' || n === 'btnMemP' || n === 'btnMemN') && d) {
+      const sisecd = selValue('cmbSisecd')
+      const heyacd = selValue('cmbHeyacd')
+      const ymd = Number(String(d.sel.dtpSiyoub ?? '').replace(/\D/g, ''))
+      if (sisecd === '' || heyacd === '' || !ymd) return
+      return setMemoAt({ taiymd: ymd, tkbn: n.slice(-1), sisecd, heyacd })
+    }
     // 他部屋規制（現行 btnTKisei_Click：登録せずに開く）2026-12-03 区切り5
     if (n === 'btnTKisei' && d) return setSub('taheya')
     if ((n === 'btnTouroku' || n === 'btnTorikesi') && d) {
@@ -470,6 +505,15 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
             void read()
           }}
         />
+      )}
+      {memoAt && (
+        <WinDialog
+          show
+          layout={no006Layout as DLayout}
+          onHide={() => closeMemo()}
+        >
+          <No006DaicyoMemo open={{ syosai: memoAt }} onClose={() => closeMemo()} />
+        </WinDialog>
       )}
       {sub === 'taheya' && d && (
         <No011TaheyaKiseiDialog

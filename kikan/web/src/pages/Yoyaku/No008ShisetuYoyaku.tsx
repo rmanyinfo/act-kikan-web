@@ -858,6 +858,13 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnPrtKKakunin':
         // 書類（現行 btnPrtKeikaku_Click など）2026-12-03 区切り6b
         return startShorui(n)
+      case 'btnCancelMati':
+        // キャンセル待ち入力（現行 btnCancelmati_Click：顧客コードを渡して別のプログラムとして開く）。Web版は新しいタブで No.19
+        // 2026-12-03 古屋さん依頼「予約の残り No.19・20 キャンセル待ち」
+        return void window.open(`${window.location.pathname}#/yoyaku/no019?kokcd=${encodeURIComponent(kokcd)}`, '_blank')
+      case 'btnCMSyokai':
+        // キャンセル待ち照会（現行 btnCMSyokai_Click：予約番号を渡して別のプログラムとして開く）。Web版は新しいタブで No.20 2026-12-03
+        return void window.open(`${window.location.pathname}#/yoyaku/no020?yoyano=${encodeURIComponent(y?.yoyano ?? '')}`, '_blank')
       case 'btnHenkoRireki':
         // 予約変更履歴（現行 btnHenkoRireki_Click：別のプログラムとして開く）。Web版は新しいタブで No.13 を開く 2026-12-03
         return void window.open(`${window.location.pathname}#/yoyaku/no013?yoyano=${encodeURIComponent(y?.yoyano ?? '')}`, '_blank')

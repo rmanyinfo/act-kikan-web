@@ -26,6 +26,8 @@ export interface KanriColumn {
   width?: number
   /** 数値は右寄せ（現行：Int/Float/Decimal/Double の列は右寄せ） */
   align?: 'left' | 'right'
+  /** ボタンの列（現行 DataGridViewButtonColumn。ボタンの文字）。押すと onCellButton。2026-12-03 No.20 キャンセル待ち照会の「訂正」で追加 */
+  button?: string
 }
 
 export type KanriRow = Record<string, unknown>
@@ -63,6 +65,8 @@ interface Props {
   selectedKey?: string | null
   /** 交互の行に色を付ける（現行 FormKanri の一覧：AlternatingRowsDefaultCellStyle＝Linen。2026-12-02 見た目を現行に合わせる） */
   alternate?: boolean
+  /** ボタンの列を押したとき（現行 CellContentClick）。2026-12-03 No.20 で追加 */
+  onCellButton?: (row: KanriRow, key: string) => void
 }
 
 const OPS: { op: Op; label: string }[] = [
@@ -136,6 +140,7 @@ export default function KanriList({
   height = 480,
   selectedKey,
   alternate = false,
+  onCellButton,
 }: Props) {
   const sk = (name: string) => `kanri:${storageKey}:${name}`
 
@@ -367,8 +372,16 @@ export default function KanriList({
                 >
                   <td className="kanri-rownum">{i + 1}</td>
                   {columns.map((c) => (
-                    <td key={c.key} style={{ textAlign: c.align ?? (typeof r[c.key] === 'number' ? 'right' : 'left') }}>
-                      {r[c.key] === null || r[c.key] === undefined ? '' : String(r[c.key])}
+                    <td key={c.key} style={{ textAlign: c.button ? 'center' : (c.align ?? (typeof r[c.key] === 'number' ? 'right' : 'left')), padding: c.button ? 0 : undefined }}>
+                      {c.button ? (
+                        <button type="button" className="kanri-cellbtn" style={{ width: '100%', height: ROW_H - 2, fontSize: 'inherit', padding: 0 }} onClick={() => onCellButton?.(r, c.key)}>
+                          {c.button}
+                        </button>
+                      ) : r[c.key] === null || r[c.key] === undefined ? (
+                        ''
+                      ) : (
+                        String(r[c.key])
+                      )}
                     </td>
                   ))}
                 </tr>

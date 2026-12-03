@@ -23,6 +23,9 @@ import No087SaibanNendo from './pages/Master/No087SaibanNendo'
 import No015KokyakuSyokai from './pages/Yoyaku/No015KokyakuSyokai'
 import No012YoyakuSyokai from './pages/Yoyaku/No012YoyakuSyokai'
 import No013YoyakuHenkoRireki from './pages/Yoyaku/No013YoyakuHenkoRireki'
+import No007MemoSyokai from './pages/Yoyaku/No007MemoSyokai'
+import No019CancelMatiNyuryoku from './pages/Yoyaku/No019CancelMatiNyuryoku'
+import No020CancelMatiSyokai from './pages/Yoyaku/No020CancelMatiSyokai'
 import No014KokyakuTouroku from './pages/Yoyaku/No014KokyakuTouroku'
 import No023SeikyuJoho from './pages/Seikyu/No023SeikyuJoho'
 import No008ShisetuYoyaku from './pages/Yoyaku/No008ShisetuYoyaku'
@@ -119,6 +122,26 @@ export default function App() {
       ) : path === '#/yoyaku/no013' ? (
         // No.13 予約変更履歴（2026-12-03）。?yoyano= で開ける。No.8 から新しいタブで開いたときは、終了でそのタブを閉じる
         <No013YoyakuHenkoRireki
+          key={params.get('yoyano') ?? ''}
+          user={user}
+          yoyano={params.get('yoyano') ?? ''}
+          onClose={() => (window.opener ? window.close() : setHash(''))}
+        />
+      ) : path === '#/yoyaku/no007' ? (
+        // No.7 台帳メモ照会（2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」）。台帳メモ作成（No.6）は「修正」からダイアログで開く
+        <No007MemoSyokai user={user} onClose={() => setHash('')} />
+      ) : path === '#/yoyaku/no019' ? (
+        // No.19 キャンセル待ち入力（2026-12-03 古屋さん依頼「予約の残り No.19・20 キャンセル待ち」）。?kokcd= で顧客を読む。
+        // 顧客照会から開いたときは閉じると顧客照会へ、No.8・No.11 から新しいタブで開いたときはそのタブを閉じる
+        <No019CancelMatiNyuryoku
+          key={params.get('kokcd') ?? ''}
+          user={user}
+          kokcd={params.get('kokcd') ?? ''}
+          onClose={() => (params.get('from') === 'no015' ? setHash('#/yoyaku/no015') : window.opener ? window.close() : setHash(''))}
+        />
+      ) : path === '#/yoyaku/no020' ? (
+        // No.20 キャンセル待ち照会（2026-12-03）。?yoyano= を渡すとすぐ検索する。No.8・No.11 から新しいタブで開いたときは、閉じるとそのタブを閉じる
+        <No020CancelMatiSyokai
           key={params.get('yoyano') ?? ''}
           user={user}
           yoyano={params.get('yoyano') ?? ''}

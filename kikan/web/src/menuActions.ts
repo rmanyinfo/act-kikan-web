@@ -21,7 +21,7 @@ export interface MenuAction {
 export const MENU_ACTIONS: Record<string, MenuAction> = {
   // ── 予約タブ ＜予約処理＞
   btnYoyakuDaicyo: { no: 5, title: '予約台帳', kind: 'notyet' },
-  btnMemoSyokai: { no: 7, title: '台帳メモ照会', kind: 'notyet' },
+  btnMemoSyokai: { no: 7, title: '台帳メモ照会', kind: 'ready', href: '#/yoyaku/no007' }, // 2026-12-03
   btnShisetuYoyaku: { no: 8, title: '施設予約', kind: 'ready', href: '#/yoyaku/no008' }, // 2026-12-03 区切り1（表示）
   btnYoyakuSyokai: { no: 12, title: '予約照会', kind: 'ready', href: '#/yoyaku/no012' }, // 2026-12-03
   btnYoyakuHenkoRireki: { no: 13, title: '予約変更履歴', kind: 'ready', href: '#/yoyaku/no013' }, // 2026-12-03
@@ -30,8 +30,8 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnKokyakuSyokai: { no: 15, title: '顧客照会', kind: 'ready', href: '#/yoyaku/no015' },
   btnMitumoriSakusei: { no: 16, title: '見積登録', kind: 'notyet' },
   btnMitumoriSyokai: { no: 18, title: '見積照会', kind: 'notyet' },
-  btnCancelMatiNyuryoku: { no: 19, title: 'キャンセル待ち入力', kind: 'notyet' },
-  btnCancelMatiSyokai: { no: 20, title: 'キャンセル待ち照会', kind: 'notyet' },
+  btnCancelMatiNyuryoku: { no: 19, title: 'キャンセル待ち入力', kind: 'ready', href: '#/yoyaku/no019' }, // 2026-12-03
+  btnCancelMatiSyokai: { no: 20, title: 'キャンセル待ち照会', kind: 'ready', href: '#/yoyaku/no020' }, // 2026-12-03
   // ── 予約タブ ＜WEB予約＞
   btnCyokuZen: { no: 21, title: '直前割引予約管理', kind: 'notyet' },
   btnWebKanri: { no: 22, title: 'Web管理ログイン', kind: 'excluded' },

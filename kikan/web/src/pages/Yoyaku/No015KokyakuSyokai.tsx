@@ -255,8 +255,12 @@ export default function No015KokyakuSyokai({ onNavigate, onClose, pick }: Props)
         return notYet('見積のみ登録', 16)
       case 'btnMoveKokyakuTouroku':
         return toTouroku()
-      case 'btnMoveCancelMTouroku':
-        return notYet('キャンセル待ち登録', 19)
+      case 'btnMoveCancelMTouroku': {
+        // キャンセル待ち登録（現行：顧客コードを渡して No.19 を開き、顧客照会は隠す）。閉じると顧客照会に戻る 2026-12-03
+        const cd = selectedKokcd()
+        if (cd !== null) onNavigate?.(`#/yoyaku/no019?kokcd=${encodeURIComponent(String(Number(cd) || 0).padStart(6, '0'))}&from=no015`)
+        return
+      }
       // 現行の btnBunkatuSTouroku_Click は中身がなく、押しても何も起きない（No.23 から選ぶために開いたときは、選んだ顧客CD を返す）
       case 'btnBunkatuSTouroku': {
         if (!pick) return
