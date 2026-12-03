@@ -417,6 +417,16 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no043/read', [$sss, 'read']);
     Route::post('/no043/output', [$sss, 'output']);
     Route::post('/no043/csv', [$sss, 'csv']);
+    // No.39 サポートサービス検索（2026-12-04 古屋さん依頼「サポート：No.39 サポートサービス検索」）
+    $ssk = \App\Http\Controllers\Ichiran\No039SsKensakuController::class;
+    Route::get('/no039/init', [$ssk, 'init']);
+    Route::get('/no039/syubetu', [$ssk, 'syubetu']);
+    Route::get('/no039/service', [$ssk, 'service']);
+    Route::get('/no039/heya', [$ssk, 'heya']);
+    Route::post('/no039/search', [$ssk, 'search']);
+    Route::get('/no039/dankai', [$ssk, 'dankai']);
+    Route::post('/no039/output', [$ssk, 'output']);
+    Route::post('/no039/csv', [$ssk, 'csv']);
 });
 
 // MS マスタメンテ（ログインが必要）

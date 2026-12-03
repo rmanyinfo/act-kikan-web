@@ -55,7 +55,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnMail: { no: 36, title: 'メール送信', kind: 'ready' },
   // ── サポートタブ
   btnSupHacchu: { no: 37, title: 'サポートサービス発注', kind: 'notyet' },
-  btnSupKensaku: { no: 39, title: 'サポートサービス検索', kind: 'notyet' },
+  btnSupKensaku: { no: 39, title: 'サポートサービス検索', kind: 'ready', href: '#/ichiran/no039' }, // 2026-12-04 サポート：No.39
   btnSupSyunyu: { no: 40, title: 'サポートサービス収入確定・支払', kind: 'notyet' },
   btnSupDay: { no: 41, title: '日別サービス提供一覧', kind: 'ready', href: '#/ichiran/no041' }, // 2026-12-04 サポート：No.41
   btnSupMon: { no: 42, title: '提携企業別月間集計', kind: 'ready', href: '#/ichiran/no042' }, // 2026-12-04 サポート：No.42

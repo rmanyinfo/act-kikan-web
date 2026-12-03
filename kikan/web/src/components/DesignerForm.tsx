@@ -242,7 +242,8 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
       case 'DateTimePicker':
         return (
           <Pos key={c.n} {...box} style={font}>
-            <input type="date" className="win-input" value={f?.value ?? ''} disabled={f?.disabled ?? !f?.onChange} onChange={(e) => f?.onChange?.(e.target.value)} aria-label={c.n} style={f?.style} />
+            {/* onBlur は 2026-12-04 No.39 で追加（現行 dtp…_Leave の範囲チェック） */}
+            <input type="date" className="win-input" value={f?.value ?? ''} disabled={f?.disabled ?? !f?.onChange} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style} />
           </Pos>
         )
       case 'CheckBox':
