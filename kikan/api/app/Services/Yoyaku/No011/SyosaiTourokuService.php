@@ -127,9 +127,9 @@ class SyosaiTourokuService
      * @param array<string, bool> $answers
      * @return array{message:string, warnings:list<array{title:string,message:string}>}
      */
-    public function touroku(int $opecd, int $yn, int $yr, int $eda, bool $kakutei, bool $disp, string $token, SyosaiForm $f, array $answers): array
+    public function touroku(int $opecd, int $yn, int $yr, int $eda, bool $kakutei, bool $disp, string $token, SyosaiForm $f, array $answers, bool $sub = false): array
     {
-        return $this->repo->tx(function () use ($opecd, $yn, $yr, $eda, $kakutei, $disp, $token, $f, $answers) {
+        return $this->repo->tx(function () use ($opecd, $yn, $yr, $eda, $kakutei, $disp, $token, $f, $answers, $sub) {
             $this->load($yn, $yr, $eda, $f, $answers);
             // 現行は「登録」を押せない状態（ほかの人が編集中・2019/09/30 以前の確認書）。画面を通さずに送られたときのため
             if ($disp) {
@@ -137,6 +137,15 @@ class SyosaiTourokuService
             }
             if (! $this->editable($kakutei, $disp) && (int) $this->K['kyokab'] !== 0 && (int) $this->K['kyokab'] <= 20190930) {
                 $this->stop('予約確認書発行日が2019/09/30以前の場合は、データの変更はできません');
+            }
+
+            // 子画面（諸室・雑収入・備品）を開く前の登録（現行 btnSyosituEdit_Click などの CheckAndEdit → TourokuShori。完了のメッセージは出さない）
+            // 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）」
+            if ($sub) {
+                $this->checkAndEdit();
+                $this->tourokuShori($opecd, $token, $this->editable($kakutei, $disp));
+
+                return $this->done('');
             }
 
             if ((int) $this->M['torflg'] === 2) {

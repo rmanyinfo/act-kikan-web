@@ -73,6 +73,10 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     // No.11 予約詳細（区切り3：登録・取消。2026-12-03 古屋さん依頼「No.11 予約詳細 区切り3（登録・取消）」）
     Route::post('/no011/touroku', [$ys, 'tourokuPost']);
     Route::post('/no011/torikesi', [$ys, 'torikesiPost']);
+    // No.11 区切り5 子画面「諸室予約一覧」（現行 FormSubSyoshitu）。2026-12-03 古屋さん依頼
+    Route::get('/no011/syoshitu', [$ys, 'syoshitu']);
+    Route::post('/no011/syoshitu/cell', [$ys, 'syoshituCell']);
+    Route::post('/no011/syoshitu/touroku', [$ys, 'syoshituTouroku']);
 });
 
 // SK 請求（ログインが必要）

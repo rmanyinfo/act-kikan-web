@@ -16,6 +16,7 @@ use App\Services\Common\Ryokin\HanteiService;
 use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
 use App\Services\Yoyaku\No011\SyosaiTourokuService;
+use App\Services\Yoyaku\No011\SyoshituService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -62,6 +63,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         private readonly RyokinMasterRepository $ryokin,
         private readonly YoyakuSyosaiKoshinRepository $koshinRepo,
         private readonly SyosaiTourokuService $touroku,
+        private readonly SyoshituService $syoshitu,
     ) {
     }
 
@@ -487,6 +489,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
             'chk' => ['required', 'array'],
             'memo' => ['nullable', 'array'],
             'answers' => ['nullable', 'array'],
+            'sub' => ['nullable', 'boolean'],
         ]);
         $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
         if (strlen($no) < 7) {
@@ -503,12 +506,76 @@ class No011ShisetuYoyakuSyosaiController extends Controller
 
         try {
             $r = $touroku
-                ? $this->touroku->touroku($opecd, $yn, $yr, $eda, $kakutei, $disp, (string) ($v['token'] ?? ''), $form, $answers)
+                ? $this->touroku->touroku($opecd, $yn, $yr, $eda, $kakutei, $disp, (string) ($v['token'] ?? ''), $form, $answers, (bool) ($v['sub'] ?? false))
                 : $this->touroku->torikesi($opecd, $yn, $yr, $eda, $kakutei, $disp, $form, $answers);
         } catch (SyosaiStopException $e) {
             return response()->json(['ok' => false, 'messages' => $e->messages, 'confirm' => $e->confirm, 'form' => $e->form, 'warnings' => $e->warnings]);
         }
 
         return response()->json(['ok' => true] + $r);
+    }
+
+    // ================================================================ 区切り5 子画面「諸室予約一覧」（現行 FormSubSyoshitu）2026-12-03
+
+    /** @return array{0:int,1:int,2:int} */
+    private function key3(Request $request): array
+    {
+        $no = preg_replace('/\D/', '', (string) $request->input('yoyano', '')) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException(self::TITLE, '該当の予約番号は未登録です。', 404);
+        }
+
+        return [(int) substr($no, 0, 2), (int) substr($no, 2, 5), (int) $request->input('eda', 0)];
+    }
+
+    /** 諸室の画面の値（一覧の行は決まった項目だけ受け取る） */
+    private static function syoshituState(array $st): array
+    {
+        $rows = [];
+        foreach (is_array($st['rows'] ?? null) ? $st['rows'] : [] as $r) {
+            $rows[] = [
+                'yoyaku' => (bool) ($r['yoyaku'] ?? false), 'heyanm' => (string) ($r['heyanm'] ?? ''), 'syohey' => (string) ($r['syohey'] ?? ''),
+                'kai' => (string) ($r['kai'] ?? ''), 'statim' => (string) ($r['statim'] ?? ''), 'endtim' => (string) ($r['endtim'] ?? ''),
+                'siyour' => (string) ($r['siyour'] ?? ''), 'gaisen' => (int) ($r['gaisen'] ?? 0), 'gaisnm' => (string) ($r['gaisnm'] ?? ''),
+                'timkbn' => (int) ($r['timkbn'] ?? 0), 'syosis' => (string) ($r['syosis'] ?? ''), 'syucd' => (string) ($r['syucd'] ?? ''),
+                'heyakbn' => (int) ($r['heyakbn'] ?? 0),
+            ];
+        }
+        $s = static fn (string $k): string => (string) ($st[$k] ?? '');
+
+        return ['statim' => $s('statim'), 'endtim' => $s('endtim'), 'intim' => $s('intim'), 'outtim' => $s('outtim'), 'genmri' => $s('genmri'),
+            'tgenmri' => $s('tgenmri'), 'chkGT' => (bool) ($st['chkGT'] ?? false), 'total' => $s('total'), 'daichu' => (bool) ($st['daichu'] ?? false), 'rows' => $rows];
+    }
+
+    /** 開く（FormSubSyoshitu_Load） */
+    public function syoshitu(Request $request): JsonResponse
+    {
+        [$yn, $yr, $ye] = $this->key3($request);
+
+        return response()->json($this->syoshitu->load($yn, $yr, $ye));
+    }
+
+    /** 一覧の操作（予約のチェック・開始・終了・全クリア・再計算） */
+    public function syoshituCell(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'act' => ['required', 'string', 'in:check,sta,end,clear,calc,inout'],
+            'idx' => ['nullable', 'integer'],
+            'value' => ['nullable'],
+            'state' => ['required', 'array'],
+        ]);
+        [$yn, $yr, $ye] = $this->key3($request);
+
+        return response()->json($this->syoshitu->cell($yn, $yr, $ye, self::syoshituState($v['state']), $v['act'], (int) ($v['idx'] ?? -1), $v['value'] ?? null));
+    }
+
+    /** 登録（TourokuShori） */
+    public function syoshituTouroku(Request $request): JsonResponse
+    {
+        $v = $request->validate(['state' => ['required', 'array']]);
+        [$yn, $yr, $ye] = $this->key3($request);
+        $opecd = No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
+
+        return response()->json($this->syoshitu->touroku($opecd, $yn, $yr, $ye, self::syoshituState($v['state'])));
     }
 }
