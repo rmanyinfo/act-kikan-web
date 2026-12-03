@@ -218,6 +218,12 @@ Route::prefix('seikyu')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no023/bunkatu-info', [$bk, 'info']);
     Route::get('/no023/bunkatu-kokyaku', [$bk, 'kokyaku']);
     Route::post('/no023/bunkatu', [$bk, 'store']);
+    // No.25 請求データ検索・No.26 請求対象検索（2026-12-04 古屋さん依頼「お金：No.25・26 検索」）
+    Route::get('/no025/search', [\App\Http\Controllers\Seikyu\No025SeikyuKensakuController::class, 'search']);
+    $tg = \App\Http\Controllers\Seikyu\No026SeikyuTaishoController::class;
+    Route::get('/no026/init', [$tg, 'init']);
+    Route::get('/no026/search', [$tg, 'search']);
+    Route::post('/no026/excel', [$tg, 'excel']);
 });
 
 // KN お金（ログインが必要）

@@ -28,6 +28,10 @@ import printLayout from '../../layouts/no023_FormSeikyuSyuturyoku.json'
 import bunkatuLayout from '../../layouts/no023_FormSeikyuBunkatu.json'
 import nyrLayout from '../../layouts/no023_FormNyuukinrireki.json'
 import No023Bunkatu, { type BunkatuHeader } from './No023Bunkatu'
+import No025SeikyuKensaku from './No025SeikyuKensaku'
+import No026SeikyuTaisho from './No026SeikyuTaisho'
+import no025Layout from '../../layouts/no025.json'
+import no026Layout from '../../layouts/no026.json'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
@@ -535,7 +539,6 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const notYet = (title: string) => setMessages([{ title: TITLE, message: `「${title}」は準備中です。` }])
 
   // ── 区切り2：請求情報修正・請求書削除（2026-12-02 古屋さん依頼「No.23 請求情報 区切り2」）
   const [editMode, setEditMode] = useState(false)
@@ -1184,6 +1187,25 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     }
   }
 
+  // No.25・No.26 を開いているか（2026-12-04 古屋さん依頼「お金：No.25・26 検索」）
+  const [subSearch, setSubSearch] = useState<'no025' | 'no026' | null>(null)
+  /**
+   * No.25 で選んだ請求（予約番号 9 桁）：予約番号で検索し直し、その請求の行を選ぶ（現行 FuncRyokinGridSeleSet）
+   * No.26 で選んだ予約（7 桁）：予約番号に入れて検索し直す（現行 btnSeikyuTarget_Click → btnKread_Click）
+   */
+  const pickSub = (no: string, kind: 'no025' | 'no026') => {
+    setSubSearch(null)
+    if (no === '') return
+    const work = String(Number(no) || 0).padStart(9, '0')
+    const y = kind === 'no025' ? work.substring(0, 7) : no
+    setKyoyano(y)
+    void search({ yoyano: y, kokcd: kokcdLocked ? '' : kkokcd, seikj: kseikj, moyonm: kmoyonm, gokeis: kgokeis, kannogai }).then((rows) => {
+      if (kind !== 'no025') return
+      const i = rows.findIndex((r) => r.seino === `${work.substring(0, 7)}-${work.substring(7)}`)
+      if (i >= 0) void select(rows, i, false)
+    })
+  }
+
   const doSearch = () => void search({ yoyano: kyoyano, kokcd: kokcdLocked ? '' : kkokcd, seikj: kseikj, moyonm: kmoyonm, gokeis: kgokeis, kannogai })
 
   const clear = () => {
@@ -1613,10 +1635,11 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
 
   const onButton = (n: string) => {
     switch (n) {
+      // 請求データ検索（No.25）・請求対象検索（No.26）：現行はこの画面の上に開く（ShowDialog・dllCall = "DLL"）。2026-12-04 古屋さん依頼「お金：No.25・26 検索」
       case 'btnSeikyuSearch':
-        return notYet('請求データ検索（No.25）')
+        return setSubSearch('no025')
       case 'btnSeikyuTarget':
-        return notYet('請求対象（No.26）')
+        return setSubSearch('no026')
       case 'btnShisetuYoyaku':
         // 現行 btnShisetuYoyaku_Click：予約番号があれば施設予約をその予約で開き、自分は閉じる（顧客番号は渡さない 2017-05-31）
         // 2026-12-03 古屋さん依頼「お金：No.23 請求情報の残り」
@@ -1789,6 +1812,13 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
           ),
         }}
       />
+      {/* 請求データ検索（No.25）・請求対象検索（No.26）。2026-12-04 古屋さん依頼「お金：No.25・26 検索」 */}
+      <WinDialog show={subSearch === 'no025'} layout={no025Layout as DLayout} onHide={() => setSubSearch(null)}>
+        {subSearch === 'no025' && <No025SeikyuKensaku dll={{ onPick: (no) => pickSub(no, 'no025') }} onClose={() => setSubSearch(null)} />}
+      </WinDialog>
+      <WinDialog show={subSearch === 'no026'} layout={no026Layout as DLayout} onHide={() => setSubSearch(null)}>
+        {subSearch === 'no026' && <No026SeikyuTaisho dll={{ onPick: (no) => pickSub(no, 'no026') }} onClose={() => setSubSearch(null)} />}
+      </WinDialog>
       {/* 入金履歴（現行 FormNyuukinrireki。配置は layouts/no023_FormNyuukinrireki.json）。2026-12-03 古屋さん依頼「お金：No.23 請求情報の残り」 */}
       <WinDialog show={nyr !== null} layout={nyrLayout as DLayout} onHide={() => closeNyr(false)}>
         {nyr && (

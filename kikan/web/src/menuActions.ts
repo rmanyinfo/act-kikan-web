@@ -38,8 +38,8 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   // ── 予約タブ ＜請求・入金処理＞
   btnRyokinJoho: { no: 23, title: '請求情報', kind: 'ready', href: '#/seikyu/no023' }, // 2026-12-02 区切り1（表示）
   btnSonotaKakutei: { no: 24, title: 'その他使用料', kind: 'ready', href: '#/kingaku/no024' }, // 2026-12-03 お金：No.24
-  btnSeikyuKensaku: { no: 25, title: '請求データ検索', kind: 'notyet' },
-  btnSeikyuTaishoKensaku: { no: 26, title: '請求対象検索', kind: 'notyet' },
+  btnSeikyuKensaku: { no: 25, title: '請求データ検索', kind: 'ready', href: '#/seikyu/no025' }, // 2026-12-04 お金：No.25
+  btnSeikyuTaishoKensaku: { no: 26, title: '請求対象検索', kind: 'ready', href: '#/seikyu/no026' }, // 2026-12-04 お金：No.26
   btnNyukinIchiran: { no: 27, title: '入金一覧表', kind: 'notyet' },
   btnMiNyukinIchiran: { no: 28, title: '未入金一覧表', kind: 'notyet' },
   // ── 予約タブ ＜入金・収入確定処理＞

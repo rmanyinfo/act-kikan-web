@@ -33,6 +33,8 @@ import No008ShisetuYoyaku from './pages/Yoyaku/No008ShisetuYoyaku'
 import No016MitumoriSakusei from './pages/Yoyaku/No016MitumoriSakusei'
 import No009SSInput from './pages/Yoyaku/No009SSInput'
 import No024Sonota from './pages/Kingaku/No024Sonota'
+import No025SeikyuKensaku from './pages/Seikyu/No025SeikyuKensaku'
+import No026SeikyuTaisho from './pages/Seikyu/No026SeikyuTaisho'
 
 /**
  * アドレスの # の部分（画面の切り替えに使う）。「#/yoyaku/no014?kokcd=000123」のように ? の後ろで値も渡せる
@@ -203,8 +205,18 @@ export default function App() {
           user={user}
           yoyano={params.get('yoyano') ?? ''}
           seino={params.get('seino') ?? ''}
-          onClose={() => setHash(params.get('from') === 'no014' ? `#/yoyaku/no014?kokcd=${params.get('kokcd') ?? ''}&from=no015` : '')}
+          onClose={() =>
+            // No.25・26 から新しいタブで開いたときは、閉じるとそのタブを閉じる（2026-12-04）
+            (['no025', 'no026'].includes(params.get('from') ?? '') && window.opener
+              ? window.close()
+              : setHash(params.get('from') === 'no014' ? `#/yoyaku/no014?kokcd=${params.get('kokcd') ?? ''}&from=no015` : ''))
+          }
         />
+      ) : path === '#/seikyu/no025' ? (
+        // No.25 請求データ検索・No.26 請求対象検索（2026-12-04 古屋さん依頼「お金：No.25・26 検索」）
+        <No025SeikyuKensaku onClose={() => setHash('')} />
+      ) : path === '#/seikyu/no026' ? (
+        <No026SeikyuTaisho onClose={() => setHash('')} />
       ) : path === '#/kingaku/no024' ? (
         // No.24 その他使用料（2026-12-03 古屋さん依頼「お金：No.24 その他使用料」）
         <No024Sonota onClose={() => setHash('')} />
