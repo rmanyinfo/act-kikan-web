@@ -72,6 +72,28 @@ class No011SubRepository extends BaseRepository
         return $this->select($this->sql(self::D . 'bihin_ReadListZatu'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'yoyeda' => $yoyeda]);
     }
 
+    // ---------------------------------------------------------------- 設備備品（FormSubBihin）
+
+    /**
+     * 設備備品の一覧（単価は使用日の適用日で選ぶ。サポートサービス（備品区分 7）と雑収入は出さない）
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function bihinList(int $tekiymd): array
+    {
+        return $this->select($this->sql(self::D . 'bihin_List'), ['tekiymd' => $tekiymd]);
+    }
+
+    /**
+     * 登録済みの設備備品（現行 ReadBihinYoyakuList の 1）
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function bihinYoyakuList(int $ynendo, int $yrenbn, int $yoyeda): array
+    {
+        return $this->select($this->sql(self::D . 'bihin_ReadListBihin'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'yoyeda' => $yoyeda]);
+    }
+
     /** 予約詳細の備品使用中（bihuse）を付ける・はずす */
     public function setBihuse(int $ynendo, int $yrenbn, int $yoyeda, int $bihuse): void
     {

@@ -226,10 +226,13 @@ class ZatuService
     /**
      * 実数量に数える時間帯（KAKIN_CHK_SEC）と入力できる時間帯（SIYOU_CHK_SEC）
      *
+     * 設備備品（FormSubBihin）の KAKIN_CHK_SEC は、リハーサル・本番の 3 つ目の時間も見る（$third）。ほかは同じ
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）設備備品」で設備備品からも使えるようにした
+     *
      * @param array<string, mixed> $S 予約詳細
      * @return array{0: list<bool>, 1: list<bool>}
      */
-    private function flags(array $S): array
+    public function flags(array $S, bool $third = false): array
     {
         $heya = $this->koshinRepo->heya((string) $S['sisecd'], (string) $S['heyacd']);
         $uj = $this->ryokin->unyojyoken();
@@ -246,6 +249,9 @@ class ZatuService
         // KAKIN_CHK_SEC
         $k = [false, false, false, false, false];
         $times = [[$i('r_sta1'), $i('r_end1')], [$i('r_sta2'), $i('r_end2')], [$i('h_sta1'), $i('h_end1')], [$i('h_sta2'), $i('h_end2')]];
+        if ($third) {
+            $times = [[$i('r_sta1'), $i('r_end1')], [$i('r_sta2'), $i('r_end2')], [$i('r_sta3'), $i('r_end3')], [$i('h_sta1'), $i('h_end1')], [$i('h_sta2'), $i('h_end2')], [$i('h_sta3'), $i('h_end3')]];
+        }
         $any = false;
         foreach ($times as [$s, $e]) {
             $any = $any || $s !== 0 || $e !== 0;

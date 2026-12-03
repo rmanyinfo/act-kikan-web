@@ -13,6 +13,7 @@ use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
 use App\Repositories\Yoyaku\No011ShisetuYoyakuSyosaiRepository;
 use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Common\Ryokin\HanteiService;
+use App\Services\Yoyaku\No011\BihinService;
 use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
 use App\Services\Yoyaku\No011\SyosaiTourokuService;
@@ -66,6 +67,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         private readonly SyosaiTourokuService $touroku,
         private readonly SyoshituService $syoshitu,
         private readonly ZatuService $zatu,
+        private readonly BihinService $bihin,
     ) {
     }
 
@@ -492,6 +494,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
             'memo' => ['nullable', 'array'],
             'answers' => ['nullable', 'array'],
             'sub' => ['nullable', 'boolean'],
+            'bflg' => ['nullable', 'boolean'],
         ]);
         $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
         if (strlen($no) < 7) {
@@ -508,7 +511,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
 
         try {
             $r = $touroku
-                ? $this->touroku->touroku($opecd, $yn, $yr, $eda, $kakutei, $disp, (string) ($v['token'] ?? ''), $form, $answers, (bool) ($v['sub'] ?? false))
+                ? $this->touroku->touroku($opecd, $yn, $yr, $eda, $kakutei, $disp, (string) ($v['token'] ?? ''), $form, $answers, (bool) ($v['sub'] ?? false), (bool) ($v['bflg'] ?? false))
                 : $this->touroku->torikesi($opecd, $yn, $yr, $eda, $kakutei, $disp, $form, $answers);
         } catch (SyosaiStopException $e) {
             return response()->json(['ok' => false, 'messages' => $e->messages, 'confirm' => $e->confirm, 'form' => $e->form, 'warnings' => $e->warnings]);
@@ -617,5 +620,53 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         $q = array_map(static fn ($r) => array_map(static fn ($x) => (string) ($x ?? ''), array_values((array) $r)), (array) $v['q']);
 
         return response()->json($this->zatu->touroku($opecd, $yn, $yr, $ye, $q, (string) ($v['uketuk'] ?? ''), (string) ($v['saisyu'] ?? ''), $answers));
+    }
+
+    // ================================================================ 区切り5 子画面「設備／備品予約一覧」（現行 FormSubBihin）2026-12-03
+
+    /** 開く（予約詳細の備品使用中を付ける。使用中なら確認を返す。受付担当はログインした人） */
+    public function bihinOpen(Request $request): JsonResponse
+    {
+        $v = $request->validate(['force' => ['nullable', 'boolean']]);
+        [$yn, $yr, $ye] = $this->key3($request);
+        $opecd = No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
+
+        return response()->json($this->bihin->open($yn, $yr, $ye, (bool) ($v['force'] ?? false), $opecd));
+    }
+
+    /** 閉じる（備品使用中をはずす） */
+    public function bihinClose(Request $request): JsonResponse
+    {
+        [$yn, $yr, $ye] = $this->key3($request);
+        $this->bihin->close($yn, $yr, $ye);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** 登録（行のキー → 越前〜越後の数。出し直した行・再計算の有無・担当・減免） */
+    public function bihinTouroku(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'q' => ['present', 'array'],
+            'q.*' => ['array', 'size:5'],
+            'q.*.*' => ['nullable', 'string', 'max:10'],
+            'dirty' => ['present', 'array'],
+            'dirty.*' => ['string', 'max:60'],
+            'all' => ['required', 'boolean'],
+            'keisan' => ['required', 'boolean'],
+            'uketuk' => ['nullable', 'string', 'max:5'],
+            'saisyu' => ['nullable', 'string', 'max:5'],
+            'genmcd' => ['nullable', 'string', 'max:2'],
+            'genmri' => ['required', 'integer', 'min:0', 'max:100'],
+            'answers' => ['nullable', 'array'],
+        ]);
+        [$yn, $yr, $ye] = $this->key3($request);
+        $opecd = No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
+        $answers = array_map(static fn ($x) => (bool) $x, (array) ($v['answers'] ?? []));
+        $q = array_map(static fn ($r) => array_map(static fn ($x) => (string) ($x ?? ''), array_values((array) $r)), (array) $v['q']);
+        $dirty = array_values(array_map('strval', (array) $v['dirty']));
+
+        return response()->json($this->bihin->touroku($opecd, $yn, $yr, $ye, $q, $dirty, (bool) $v['all'], (bool) $v['keisan'],
+            (string) ($v['uketuk'] ?? ''), (string) ($v['saisyu'] ?? ''), (string) ($v['genmcd'] ?? ''), (int) $v['genmri'], $answers));
     }
 }

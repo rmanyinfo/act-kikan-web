@@ -127,9 +127,9 @@ class SyosaiTourokuService
      * @param array<string, bool> $answers
      * @return array{message:string, warnings:list<array{title:string,message:string}>}
      */
-    public function touroku(int $opecd, int $yn, int $yr, int $eda, bool $kakutei, bool $disp, string $token, SyosaiForm $f, array $answers, bool $sub = false): array
+    public function touroku(int $opecd, int $yn, int $yr, int $eda, bool $kakutei, bool $disp, string $token, SyosaiForm $f, array $answers, bool $sub = false, bool $bflg = false): array
     {
-        return $this->repo->tx(function () use ($opecd, $yn, $yr, $eda, $kakutei, $disp, $token, $f, $answers, $sub) {
+        return $this->repo->tx(function () use ($opecd, $yn, $yr, $eda, $kakutei, $disp, $token, $f, $answers, $sub, $bflg) {
             $this->load($yn, $yr, $eda, $f, $answers);
             // 現行は「登録」を押せない状態（ほかの人が編集中・2019/09/30 以前の確認書）。画面を通さずに送られたときのため
             if ($disp) {
@@ -141,9 +141,10 @@ class SyosaiTourokuService
 
             // 子画面（諸室・雑収入・備品）を開く前の登録（現行 btnSyosituEdit_Click などの CheckAndEdit → TourokuShori。完了のメッセージは出さない）
             // 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）」
+            // $bflg は設備備品のボタン（現行 TourokuShori(True)：施設・部屋・使用日・時間帯を変えたら、備品が無くても備品移動を出す）
             if ($sub) {
                 $this->checkAndEdit();
-                $this->tourokuShori($opecd, $token, $this->editable($kakutei, $disp));
+                $this->tourokuShori($opecd, $token, $this->editable($kakutei, $disp), $bflg);
 
                 return $this->done('');
             }
@@ -969,7 +970,7 @@ class SyosaiTourokuService
     // ---------------------------------------------------------------- 登録（TourokuShori）
 
     /** 現行 TourokuShori */
-    private function tourokuShori(int $opecd, string $token, bool $editable): void
+    private function tourokuShori(int $opecd, string $token, bool $editable, bool $bflg = false): void
     {
         $f = $this->f;
         $m = $this->M;
@@ -988,7 +989,7 @@ class SyosaiTourokuService
         $ne = static fn (string $c): bool => (string) $m[$c] !== (string) $d[$c];
         if ($ne('sisecd') || $ne('heyacd') || $ne('siyoub') || $ne('siyouh1') || $ne('siyouh2')) {
             $this->askOrStop('henko', "施設、部屋、使用時間帯が変更されています。\n登録すると諸室予約がクリアされます。");
-            if ($bihin > 0) {
+            if ($bihin > 0 || $bflg) {
                 $this->stop(self::BIHIN_IDOU);
             }
         } elseif (($ne('statim') || $ne('endtim')) && $bihin > 0) {

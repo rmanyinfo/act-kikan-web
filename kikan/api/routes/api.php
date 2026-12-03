@@ -81,6 +81,10 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no011/zatu/open', [$ys, 'zatuOpen']);
     Route::post('/no011/zatu/close', [$ys, 'zatuClose']);
     Route::post('/no011/zatu/touroku', [$ys, 'zatuTouroku']);
+    // No.11 区切り5 子画面「設備／備品予約一覧」（現行 FormSubBihin）。2026-12-03 古屋さん依頼
+    Route::post('/no011/bihin/open', [$ys, 'bihinOpen']);
+    Route::post('/no011/bihin/close', [$ys, 'bihinClose']);
+    Route::post('/no011/bihin/touroku', [$ys, 'bihinTouroku']);
 });
 
 // SK 請求（ログインが必要）
