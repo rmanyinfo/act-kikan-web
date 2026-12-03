@@ -47,6 +47,7 @@ import No051NyukinKakuteiJoho from './pages/Kingaku/No051NyukinKakuteiJoho'
 import No052SyunyuKakuteiJoho from './pages/Kingaku/No052SyunyuKakuteiJoho'
 import No031IventIchiran from './pages/Ichiran/No031IventIchiran'
 import No033ShisetuYoyakuJoho from './pages/Ichiran/No033ShisetuYoyakuJoho'
+import No035YoyakuAtenaJoho from './pages/Ichiran/No035YoyakuAtenaJoho'
 import No025SeikyuKensaku from './pages/Seikyu/No025SeikyuKensaku'
 import No026SeikyuTaisho from './pages/Seikyu/No026SeikyuTaisho'
 
@@ -280,6 +281,9 @@ export default function App() {
       ) : path === '#/ichiran/no033' ? (
         // No.33 施設予約情報（2026-12-04 古屋さん依頼「一覧：No.33 施設予約情報」）
         <No033ShisetuYoyakuJoho user={user} onClose={() => setHash('')} />
+      ) : path === '#/ichiran/no035' ? (
+        // No.35 予約宛名情報（2026-12-04 古屋さん依頼「一覧：No.35 予約宛名情報」）
+        <No035YoyakuAtenaJoho user={user} onClose={() => setHash('')} />
       ) : (
         <MenuForm user={user} onLogout={() => setUser(null)} onNavigate={setHash} />
       )}

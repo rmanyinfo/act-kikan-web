@@ -50,7 +50,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnYoyakuJokyoIchiran: { no: 32, title: '予約状況一覧表', kind: 'notyet' },
   btnShisetuYoyakuJoho: { no: 33, title: '施設予約情報', kind: 'ready', href: '#/ichiran/no033' }, // 2026-12-04 一覧：No.33
   btnAzoneReidan: { no: 34, title: 'Aゾーン冷暖房指示書', kind: 'notyet' },
-  btnYoyakuAtenaJoho: { no: 35, title: '予約宛名情報', kind: 'notyet' },
+  btnYoyakuAtenaJoho: { no: 35, title: '予約宛名情報', kind: 'ready', href: '#/ichiran/no035' }, // 2026-12-04 一覧：No.35
   // 現行もメーラーを起動するだけ（mailto:）なので、Web版でもそのまま動かす
   btnMail: { no: 36, title: 'メール送信', kind: 'ready' },
   // ── サポートタブ

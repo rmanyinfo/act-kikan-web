@@ -335,6 +335,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no031/init', [$iv, 'init']);
     Route::get('/no031/list', [$iv, 'list']);
     Route::post('/no031/output', [$iv, 'output']);
+    // No.35 予約宛名情報（2026-12-04 古屋さん依頼「一覧：No.35 予約宛名情報」）
+    $ya = \App\Http\Controllers\Ichiran\No035YoyakuAtenaJohoController::class;
+    Route::get('/no035/init', [$ya, 'init']);
+    Route::get('/no035/list', [$ya, 'list']);
+    Route::post('/no035/output', [$ya, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）
