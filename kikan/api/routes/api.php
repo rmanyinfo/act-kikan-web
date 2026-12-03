@@ -350,6 +350,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no060/init', [$gr, 'init']);
     Route::get('/no060/list', [$gr, 'list']);
     Route::post('/no060/output', [$gr, 'output']);
+    // No.56 減免措置一覧表（2026-12-04 古屋さん依頼「集計：No.56 減免措置一覧表」）
+    $gm = \App\Http\Controllers\Ichiran\No056GenmenSochiIchiranController::class;
+    Route::get('/no056/init', [$gm, 'init']);
+    Route::get('/no056/list', [$gm, 'list']);
+    Route::post('/no056/output', [$gm, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）

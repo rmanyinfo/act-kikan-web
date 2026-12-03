@@ -73,7 +73,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnSiyoryoShukei: { no: 53, title: '施設使用料集計表', kind: 'notyet' },
   btnKadorituSyukeiJoho: { no: 54, title: '施設別稼働率集計情報', kind: 'notyet' },
   btnShisetuKadoritu: { no: 55, title: '部屋別稼働率集計情報', kind: 'notyet' },
-  btnGenmenSochiIchiran: { no: 56, title: '減免措置一覧表', kind: 'notyet' },
+  btnGenmenSochiIchiran: { no: 56, title: '減免措置一覧表', kind: 'ready', href: '#/ichiran/no056' }, // 2026-12-04 集計：No.56
   btnBihinbetuShiyoZisseki: { no: 57, title: '備品別使用実績一覧表', kind: 'notyet' },
   btnRyokinHosyo: { no: 58, title: '補償金請求明細', kind: 'notyet' },
   btnIventLayoutShiji: { no: 59, title: 'レイアウト指示書', kind: 'notyet' },
