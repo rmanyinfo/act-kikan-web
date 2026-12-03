@@ -25,9 +25,15 @@ export interface KanriColumn {
   caption: string
   width?: number
   /** 数値は右寄せ（現行：Int/Float/Decimal/Double の列は右寄せ） */
-  align?: 'left' | 'right'
+  align?: 'left' | 'right' | 'center'
   /** ボタンの列（現行 DataGridViewButtonColumn。ボタンの文字）。押すと onCellButton。2026-12-03 No.20 キャンセル待ち照会の「訂正」で追加 */
   button?: string
+  /** 表示の書式（例：#,##0）。並べ替え・絞り込みは元の値で。2026-12-03 No.18 見積照会で追加 */
+  format?: (v: unknown) => string
+  /** 打ち込める列（現行 DataGridView の ReadOnly でない列）。直すと onCellEdit。2026-12-03 No.18 見積照会の備考①で追加 */
+  edit?: boolean
+  /** 列の背景色（現行 DefaultCellStyle.BackColor） */
+  bg?: string
 }
 
 export type KanriRow = Record<string, unknown>
@@ -67,6 +73,10 @@ interface Props {
   alternate?: boolean
   /** ボタンの列を押したとき（現行 CellContentClick）。2026-12-03 No.20 で追加 */
   onCellButton?: (row: KanriRow, key: string) => void
+  /** 打ち込める列を直したとき。2026-12-03 No.18 で追加 */
+  onCellEdit?: (row: KanriRow, key: string, value: string) => void
+  /** 交互の行の背景色（現行 AlternatingRowsDefaultCellStyle.BackColor。列の色より優先＝DataGridView と同じ）。2026-12-03 No.18 で追加 */
+  alternateBg?: string
 }
 
 const OPS: { op: Op; label: string }[] = [
@@ -141,6 +151,8 @@ export default function KanriList({
   selectedKey,
   alternate = false,
   onCellButton,
+  onCellEdit,
+  alternateBg,
 }: Props) {
   const sk = (name: string) => `kanri:${storageKey}:${name}`
 
@@ -372,13 +384,38 @@ export default function KanriList({
                 >
                   <td className="kanri-rownum">{i + 1}</td>
                   {columns.map((c) => (
-                    <td key={c.key} style={{ textAlign: c.button ? 'center' : (c.align ?? (typeof r[c.key] === 'number' ? 'right' : 'left')), padding: c.button ? 0 : undefined }}>
-                      {c.button ? (
+                    <td
+                      key={c.key}
+                      style={{
+                        textAlign: c.button ? 'center' : (c.align ?? (typeof r[c.key] === 'number' ? 'right' : 'left')),
+                        padding: c.button || c.edit ? 0 : undefined,
+                        background: alternateBg && i % 2 === 1 ? alternateBg : c.bg,
+                      }}
+                    >
+                      {c.edit ? (
+                        <input
+                          className="kanri-celledit"
+                          aria-label={`${c.key}${i + 1}`}
+                          value={r[c.key] === null || r[c.key] === undefined ? '' : String(r[c.key])}
+                          onChange={(e) => onCellEdit?.(r, c.key, e.target.value)}
+                          onKeyDown={(e) => {
+                            // 現行 dgvMeisai_CellKeyDown：Enter・Tab で下の行の同じ列へ
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              const next = (e.currentTarget.closest('tbody')?.querySelector(`input[aria-label="${c.key}${i + 2}"]`) ?? null) as HTMLInputElement | null
+                              next?.focus()
+                            }
+                          }}
+                          style={{ width: '100%', height: ROW_H - 2, border: 0, padding: '0 2px', font: 'inherit', background: 'transparent' }}
+                        />
+                      ) : c.button ? (
                         <button type="button" className="kanri-cellbtn" style={{ width: '100%', height: ROW_H - 2, fontSize: 'inherit', padding: 0 }} onClick={() => onCellButton?.(r, c.key)}>
                           {c.button}
                         </button>
                       ) : r[c.key] === null || r[c.key] === undefined ? (
                         ''
+                      ) : c.format ? (
+                        c.format(r[c.key])
                       ) : (
                         String(r[c.key])
                       )}

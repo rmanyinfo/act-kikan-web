@@ -24,6 +24,7 @@ import No015KokyakuSyokai from './pages/Yoyaku/No015KokyakuSyokai'
 import No012YoyakuSyokai from './pages/Yoyaku/No012YoyakuSyokai'
 import No013YoyakuHenkoRireki from './pages/Yoyaku/No013YoyakuHenkoRireki'
 import No007MemoSyokai from './pages/Yoyaku/No007MemoSyokai'
+import No018MitumoriSyokai from './pages/Yoyaku/No018MitumoriSyokai'
 import No019CancelMatiNyuryoku from './pages/Yoyaku/No019CancelMatiNyuryoku'
 import No020CancelMatiSyokai from './pages/Yoyaku/No020CancelMatiSyokai'
 import No014KokyakuTouroku from './pages/Yoyaku/No014KokyakuTouroku'
@@ -130,6 +131,16 @@ export default function App() {
       ) : path === '#/yoyaku/no007' ? (
         // No.7 台帳メモ照会（2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」）。台帳メモ作成（No.6）は「修正」からダイアログで開く
         <No007MemoSyokai user={user} onClose={() => setHash('')} />
+      ) : path === '#/yoyaku/no018' ? (
+        // No.18 見積照会（2026-12-03 古屋さん依頼「見積 No.18 見積照会」）。?yoybn= か ?mitubn= で開くとすぐ読む。
+        // No.12 から新しいタブで開いたときは、閉じるとそのタブを閉じる
+        <No018MitumoriSyokai
+          key={(params.get('yoybn') ?? '') + (params.get('mitubn') ?? '')}
+          user={user}
+          yoybn={params.get('yoybn') ?? ''}
+          mitubn={params.get('mitubn') ?? ''}
+          onClose={() => (window.opener ? window.close() : setHash(''))}
+        />
       ) : path === '#/yoyaku/no019' ? (
         // No.19 キャンセル待ち入力（2026-12-03 古屋さん依頼「予約の残り No.19・20 キャンセル待ち」）。?kokcd= で顧客を読む。
         // 顧客照会から開いたときは閉じると顧客照会へ、No.8・No.11 から新しいタブで開いたときはそのタブを閉じる

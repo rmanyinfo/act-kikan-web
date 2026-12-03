@@ -238,6 +238,8 @@ class No008ShisetuYoyakuController extends Controller
             'seikyuZG' => $this->repo->seikyuSum($yn, $yr),
             'alert' => $this->repo->ihanLatest(trim($s('kokcd'))),
             'mituno' => $mitu === [] ? '' : (string) $mitu[0]['mituno'],
+            // 見積の件数（現行 intMituCnt。「見積照会」で 1 件なら見積番号、ほかは予約番号で開く）2026-12-03 No.18
+            'mituCnt' => count($mitu),
             'syosai' => $syosai,
             'seikyu' => $seikyu,
             'alertS' => $alertS,

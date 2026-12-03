@@ -12,7 +12,7 @@
 //   ・施設予約：予約段階が「見積」なら見積のみ登録（No.16）、ほかは施設予約（No.8）。No.8 から開いたときは見積照会・予約変更履歴は押せない
 // Web版で変えたところ（docs/画面/No012_予約照会.md）：
 //   ・コンボは選ぶだけ（現行は番号を打てて、違えば「…が正しくありません。」）。使用部屋は施設を選ぶまで押せない
-//   ・予約変更履歴は新しいタブで No.13 を開く。見積照会（No.18）・見積のみ登録（No.16）は「準備中」
+//   ・予約変更履歴は新しいタブで No.13 を開く。見積照会（No.18）は新しいタブで開く（2026-12-03）。見積のみ登録（No.16）は「準備中」
 //   ・同じ予約番号の中は枝番の順（現行は決めていなかった）
 // 2026-12-03 古屋さん依頼「予約の残り No.12 予約照会」
 import { useEffect, useRef, useState } from 'react'
@@ -308,9 +308,12 @@ export default function No012YoyakuSyokai({ kokcd: initKokcd = '', onClose, from
       case 'btnMoveShisetsuYoyaku':
         return moveShisetu()
       case 'btnMitsumoriSyokai':
-        // 現行：Act.Yoyaku.MitumoriSyokaiStart.exe を予約番号で開く
-        if (current()) setMessages([{ title: TITLE, message: '「見積照会」は準備中です。\n（プログラム一覧 No.18）' }])
+      {
+        // 現行：Act.Yoyaku.MitumoriSyokaiStart.exe を予約番号で開く（別のプログラム）。Web版は新しいタブで No.18（2026-12-03 古屋さん依頼「見積 No.18 見積照会」）
+        const r = current()
+        if (r) window.open(`${window.location.pathname}#/yoyaku/no018?yoybn=${encodeURIComponent(String(r['予約番号']))}`, '_blank')
         return
+      }
       case 'btnYoyakuRireki': {
         // 現行：Act.Yoyaku.YoyakuhenkouRirekiStart.exe を予約番号で開く（別のプログラム）。Web版は新しいタブで No.13
         const r = current()

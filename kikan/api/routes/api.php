@@ -60,6 +60,12 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no006/touroku', [\App\Http\Controllers\Yoyaku\No006DaicyoMemoController::class, 'touroku']);
     Route::get('/no007/combos', [\App\Http\Controllers\Yoyaku\No007MemoSyokaiController::class, 'combos']);
     Route::post('/no007/search', [\App\Http\Controllers\Yoyaku\No007MemoSyokaiController::class, 'search']);
+    // 2026-12-03 古屋さん依頼「見積 No.18 見積照会」
+    Route::post('/no018/search', [\App\Http\Controllers\Yoyaku\No018MitumoriSyokaiController::class, 'search']);
+    Route::post('/no018/meisai', [\App\Http\Controllers\Yoyaku\No018MitumoriSyokaiController::class, 'meisai']);
+    Route::post('/no018/ast', [\App\Http\Controllers\Yoyaku\No018MitumoriSyokaiController::class, 'ast']);
+    Route::post('/no018/touroku', [\App\Http\Controllers\Yoyaku\No018MitumoriSyokaiController::class, 'touroku']);
+    Route::post('/no018/print', [\App\Http\Controllers\Yoyaku\No018MitumoriSyokaiController::class, 'print']);
     // 2026-12-03 No.13 予約変更履歴
     Route::get('/no013/rireki', [\App\Http\Controllers\Yoyaku\No013YoyakuHenkoRirekiController::class, 'rireki']);
     Route::post('/no013/excel', [\App\Http\Controllers\Yoyaku\No013YoyakuHenkoRirekiController::class, 'excel']);

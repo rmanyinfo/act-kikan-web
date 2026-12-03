@@ -48,6 +48,8 @@ import WinDialog from '../../components/WinDialog'
 import no015Layout from '../../layouts/no015.json'
 import No012YoyakuSyokai from './No012YoyakuSyokai'
 import no012Layout from '../../layouts/no012.json'
+import No018MitumoriSyokai from './No018MitumoriSyokai'
+import no018Layout from '../../layouts/no018.json'
 
 const TITLE = '施設予約'
 const API = '/yoyaku/no008'
@@ -149,6 +151,8 @@ interface Yoyaku {
   seikyuZG: number
   alert: string
   mituno: string
+  /** 予約の見積の件数（現行 intMituCnt）。2026-12-03 No.18 見積照会で追加 */
+  mituCnt: number
   syosai: Syosai[]
   seikyu: Seikyu[]
   alertS: string
@@ -223,7 +227,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   // 開いている子画面（2026-12-03 区切り5）
-  const [sub, setSub] = useState<'azukin' | 'tokki' | 'outai' | 'kokyaku' | 'yoyaku' | null>(null)
+  const [sub, setSub] = useState<'azukin' | 'tokki' | 'outai' | 'kokyaku' | 'yoyaku' | 'mitumori' | null>(null)
   // 予約詳細枝番情報一覧の出力様式選択を開いているか（区切り6a 2026-12-03）
   const [prtIchiran, setPrtIchiran] = useState(false)
   // 書類の小窓（区切り6b）：日付の小窓（仮予約締日・予約確認書出力日）と施設予約帳票出力（PrintDataForm）
@@ -768,7 +772,9 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     if (n === 'btnSaiban') return !!y || busy
     if (n === 'btnNew') return busy || !editable || (!!y && !b.btnNew)
     if (n === 'btnKokRead') return y ? !b.btnKokRead : false
-    if (!y) return !['btnKokyakuSyokai', 'btnYoyakuSyokai', 'btnMitusyo', 'btnNew', 'btnCancelMati'].includes(n)
+    // 現行 txtMitumoribn_TextChanged：見積番号があるときだけ「見積照会」が押せる（2026-12-03 No.18 見積照会）
+    if (n === 'btnMitusyo') return (y?.mituno ?? '') === ''
+    if (!y) return !['btnKokyakuSyokai', 'btnYoyakuSyokai', 'btnNew', 'btnCancelMati'].includes(n)
     if (lockedByOther && LOCK_OFF.includes(n)) return true
     // 直したあと（現行 btnTouroku_Color_CHG）：段階に合う登録ボタンは押せる。サポートサービス入力・料金情報・帳票（disp1・disp2）は押せない
     if (dirty && editable && n === tourokuBtn) return busy
@@ -777,7 +783,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     if (n === tourokuBtn || n === 'btnTouroku' || n === 'btnTenkenTouroku' || n === 'btnHikikomi') return busy || !editable || !b[n]
     if (n === 'btnCMSyokai') return !y.cancelmati
     if (n === 'btnAzukin') return !(kok ? kok.azukin : y.azukin)
-    if (n === 'btnSort' || n === 'btnOutai' || n === 'btnTokki' || n === 'btnRyokin' || n === 'btnIchiranP' || n === 'btnMail' || n === 'btnYoyakuSyokai' || n === 'btnMitusyo') return false
+    if (n === 'btnSort' || n === 'btnOutai' || n === 'btnTokki' || n === 'btnRyokin' || n === 'btnIchiranP' || n === 'btnMail' || n === 'btnYoyakuSyokai') return false
     if (n in b) return !b[n]
     return false
   }
@@ -844,6 +850,9 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnKokyakuSyokai':
         // 顧客照会（現行 btnKokyakuSyokai_Click：No.15 をモーダルで開き、「施設予約」で選んだ顧客を読む）2026-12-03 区切り5
         return setSub('kokyaku')
+      case 'btnMitusyo':
+        // 見積照会（現行 btnMitusyo_Click：見積が 1 件なら見積番号、ほかは予約番号で No.18 をモーダルで開く）2026-12-03 古屋さん依頼「見積 No.18 見積照会」
+        return y ? setSub('mitumori') : undefined
       case 'btnYoyakuSyokai':
         // 予約照会（現行 btnYoyakuSyokai_Click：作業用の詳細があれば確認して消し、顧客コードを渡して No.12 を開く）
         // 2026-12-03 古屋さん依頼「予約の残り No.12 予約照会」
@@ -1266,6 +1275,15 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
                 void readYoyaku(no)
               },
             }}
+          />
+        </WinDialog>
+      )}
+      {sub === 'mitumori' && y && (
+        <WinDialog show layout={no018Layout as DLayout} onHide={() => setSub(null)}>
+          <No018MitumoriSyokai
+            yoybn={y.mituCnt === 1 ? '' : y.yoyano}
+            mitubn={y.mituCnt === 1 ? y.mituno : ''}
+            onClose={() => setSub(null)}
           />
         </WinDialog>
       )}
