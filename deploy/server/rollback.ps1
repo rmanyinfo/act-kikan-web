@@ -24,8 +24,7 @@ if ($To) {
     if ($idx -le 0) { Fail 'いまの版より前の版がありません' }
     $target = $all[$idx - 1]
 }
-$ans = Read-Host "「$($target.Name)」に戻します。よろしいですか？（y で実行）"
-if ($ans -ne 'y') { Write-Host 'やめました。'; exit 0 }
+if (-not (Confirm-Yes "「$($target.Name)」に戻します。よろしいですか？（y で実行）")) { Write-Host 'やめました。'; exit 0 }
 
 # その版の .env を最新の shared\.env にそろえてから戻す（DB の設定を変えていることがあるため）
 $api = Join-Path $target.FullName 'kikan\api'

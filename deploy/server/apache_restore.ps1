@@ -20,8 +20,7 @@ if ($list.Count -eq 0) { Fail "控えがありません（$conf\httpd.conf.bak_a
 Write-Host '控え（新しい順）：'
 $list | ForEach-Object { Write-Host "  $($_.Name)" }
 $src = if ($Backup) { Get-Item $Backup } else { $list[0] }
-$ans = Read-Host "httpd.conf を「$($src.Name)」に戻します。よろしいですか？（y で実行）"
-if ($ans -ne 'y') { Write-Host 'やめました。'; exit 0 }
+if (-not (Confirm-Yes "httpd.conf を「$($src.Name)」に戻します。よろしいですか？（y で実行）")) { Write-Host 'やめました。'; exit 0 }
 
 $stamp = Get-Date -Format 'yyyyMMdd_HHmm'
 Copy-Item $HTTPD_CONF "$HTTPD_CONF.before_restore_$stamp"
@@ -32,7 +31,7 @@ Write-Host $t
 if ($t -notmatch 'Syntax OK') { Fail '構文の確認で失敗しました。上のメッセージを確かめてください（Apache は再起動していません）' }
 Write-Log "apache restore from $($src.Name)"
 Write-Host '再起動すると、既存のサイト（htdocs など）も数秒止まります。' -ForegroundColor Yellow
-if ((Read-Host 'Apache を再起動しますか？（y で実行）') -eq 'y') {
+if (Confirm-Yes 'Apache を再起動しますか？（y で実行）') {
     cmd /c "`"$HTTPD`" -k restart -n `"$APACHE_SERVICE`" 2>&1" | Write-Host
     Start-Sleep -Seconds 5
     Write-Host "Apache：$((Get-Service -Name $APACHE_SERVICE).Status)"

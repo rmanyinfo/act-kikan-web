@@ -82,8 +82,9 @@ try {
         Q "alter database $Db rename to $old" | Out-Null
         Write-Host "残しました：$old"
     } else {
-        $ans = Read-Host "$Db を新しく作ります。よろしいですか？（y で実行）"
-        if ($ans -ne 'y') { Write-Host 'やめました（何も変えていません）。'; exit 0 }
+        $ans = ([string](Read-Host "$Db を新しく作ります。よろしいですか？（y で実行）")).Trim().ToLower()
+        # y で始まれば y（yy・yes も）。2026-12-03 yy の件の直し
+        if ($ans -notmatch '^[yｙ]') { Write-Host 'やめました（何も変えていません）。'; exit 0 }
     }
 
     Write-Host "作っています：$Db"

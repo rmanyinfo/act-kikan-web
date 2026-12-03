@@ -12,6 +12,42 @@ function Fail([string]$msg) {
     exit 1
 }
 
+# y/n を聞く。前後の空白を除き、y で始まれば「する」（y・yes・yy・Y・全角ｙ も）、空か n で始まれば「しない」、それ以外は聞き直す
+# 2026-12-03 NASB で「Apache を再起動しますか？」に yy と打ち、再起動がやめになった件の直し（ふるやさん）
+function Confirm-Yes([string]$prompt) {
+    while ($true) {
+        $a = ([string](Read-Host $prompt)).Trim().ToLower()
+        if ($a -match '^[yｙ]') { return $true }
+        if ($a -eq '' -or $a -match '^[nｎ]') { return $false }
+        Write-Host '  y（する）か n（しない）で答えてください。' -ForegroundColor Yellow
+    }
+}
+
+# Apache の再起動がまだか：Web 版の設定（httpd-act-kikan.conf・httpd.conf）が、動いている Apache（httpd）の起動より後に書き換えられていれば「まだ」
+#   Windows の httpd -k restart は子プロセスを起こし直すので、httpd の一番新しい起動時刻と比べる。
+#   戻り値：$true＝まだ／$false＝済み／$null＝分からない（httpd の起動時刻が読めない：管理者でないときなど）
+#   2026-12-03 置き場所を移したあと Apache を再起動しないまま「すべて OK」と出た件の直し
+function Test-ApacheRestartPending {
+    $confs = @($ACT_CONF, $HTTPD_CONF) | Where-Object { $_ -and (Test-Path $_) }
+    if (-not $confs) { return $null }
+    $procs = @(Get-Process httpd -ErrorAction SilentlyContinue)
+    if ($procs.Count -eq 0) { return $true }
+    $starts = @($procs | ForEach-Object { try { $_.StartTime } catch { $null } } | Where-Object { $_ })
+    if ($starts.Count -eq 0) { return $null }
+    $started = ($starts | Sort-Object -Descending)[0]
+    $written = (@($confs | ForEach-Object { (Get-Item $_).LastWriteTime }) | Sort-Object -Descending)[0]
+    return ($written -gt $started)
+}
+
+function Write-ApacheRestartWarning([string]$dir = $PSScriptRoot) {
+    Write-Host ''
+    Write-Host '############################################################' -ForegroundColor Red
+    Write-Host '  Apache の再起動がまだです。Web 版は新しい設定でまだ動いていません。' -ForegroundColor Red
+    Write-Host "  $dir\Apache設定.bat を右クリック →「管理者として実行」し、" -ForegroundColor Red
+    Write-Host '  「Apache を再起動しますか？」に y と答えてください（既存のサイトも数秒止まります）。' -ForegroundColor Red
+    Write-Host '############################################################' -ForegroundColor Red
+}
+
 # 外部コマンドを動かし、失敗（終了コード 0 以外）なら止める
 function Run([string]$what, [scriptblock]$cmd) {
     $global:LASTEXITCODE = 0

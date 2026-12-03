@@ -84,11 +84,11 @@ if ($LASTEXITCODE -ne 0 -or $t -notmatch 'Syntax OK') {
 }
 Write-Log "apache setup: include added, httpd -t OK (backup $bak)"
 
-if ($NoRestart) { Write-Host 'Apache の再起動はしていません（-NoRestart）。'; exit 0 }
+# 再起動しなかったときは終了コード 2（置き場所を移す.bat が見て、最後に「再起動がまだ」と出す。2026-12-03）
+if ($NoRestart) { Write-Host 'Apache の再起動はしていません（-NoRestart）。'; Write-ApacheRestartWarning; exit 2 }
 Step '6. Apache の再起動'
 Write-Host '再起動すると、既存のサイト（htdocs など）も数秒止まります。人が使っていない時間に行ってください。' -ForegroundColor Yellow
-$ans = Read-Host 'Apache を再起動しますか？（y で実行）'
-if ($ans -ne 'y') { Write-Host 'やめました。設定ファイルは入っていますが、次に Apache を再起動するまで Web 版は開けません。'; exit 0 }
+if (-not (Confirm-Yes 'Apache を再起動しますか？（y で実行）')) { Write-Host 'やめました。設定ファイルは入っていますが、次に Apache を再起動するまで Web 版は新しい設定で動きません。'; Write-ApacheRestartWarning; exit 2 }
 Write-Host '再起動の前に、既存のサイトの応答を記録します'
 $before = Get-SiteStatus $CHECK_SITES
 $global:LASTEXITCODE = 0

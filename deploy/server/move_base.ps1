@@ -56,8 +56,7 @@ Write-Host "配信中の版　：$verName"
 Write-Host "ダンプの置き場所：$DumpDir（公開フォルダの外）"
 Write-Host "Web から開ける範囲（server.config.ps1 の `$LAN）：$LAN"
 Write-Host "既存の公開フォルダ（この中には入らないことを確かめた）：$(($docRoots | Sort-Object -Unique) -join ', ')"
-$ans = if ($Yes) { 'y' } else { Read-Host '移しますか？（y で実行。元のフォルダは消しません）' }
-if ($ans -ne 'y') { Write-Host 'やめました（何も変えていません）。'; exit 0 }
+if (-not ($Yes -or (Confirm-Yes '移しますか？（y で実行。元のフォルダは消しません）'))) { Write-Host 'やめました（何も変えていません）。'; exit 0 }
 
 Step '2. PHP 8.5 の FastCGI を止める'
 if (-not $NoTask) { Stop-Serve; Write-Host '止めました（Web 版は、5. が終わるまで開けません。既存のサイトは動いたまま）' }
@@ -90,6 +89,7 @@ try {
 Write-Log "move-base $From -> $To ($verName)"
 Add-Content -Path (Join-Path $To 'log\server.log') -Encoding UTF8 -Value ("{0}`tmoved from {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $From) -ErrorAction SilentlyContinue
 
+$apacheCode = 0
 Step '5. 常駐登録 → Apache 設定 → 初回確認（移す先の道具で）'
 if (-not $NoTask) {
     Write-Host '常駐登録：「登録し直しますか？」と聞かれたら y'
@@ -98,8 +98,20 @@ if (-not $NoTask) {
 if (-not $NoApache) {
     Write-Host 'Apache 設定：Web 版の設定ファイルを新しい場所で作り直します（前の設定は控えます）。「再起動しますか？」と聞かれたら y'
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $To 'apache_setup.ps1')
+    $apacheCode = $LASTEXITCODE
 }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $To 'check.ps1')
+
+# Apache を再起動していなければ「移しました」とは出さない（2026-12-03 yy と打って再起動がやめになったのに「移しました」と出た件）
+$pending = (-not $NoApache) -and ($apacheCode -ne 0 -or (Test-ApacheRestartPending) -eq $true)
+if ($pending) {
+    Write-Log "move-base: apache restart pending (apache_setup exit $apacheCode)"
+    Write-Host ''
+    Write-Host "一式は $To に写しましたが、まだ終わっていません。" -ForegroundColor Red
+    Write-ApacheRestartWarning $To
+    Write-Host '再起動のあと、初回確認.bat で「すべて OK」になれば移し終わりです。'
+    exit 2
+}
 
 Write-Host ''
 Write-Host "移しました。これからは $To の .bat を使ってください（元の $From は残してあります）。" -ForegroundColor Green

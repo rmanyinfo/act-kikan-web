@@ -20,8 +20,7 @@ if ($used) {
 }
 
 if (Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue) {
-    $ans = Read-Host "タスク $TASK_NAME は登録済みです。登録し直しますか？（y で実行）"
-    if ($ans -ne 'y') { Write-Host 'やめました。'; exit 0 }
+    if (-not (Confirm-Yes "タスク $TASK_NAME は登録済みです。登録し直しますか？（y で実行）")) { Write-Host 'やめました。'; exit 0 }
     Stop-Serve
     Unregister-ScheduledTask -TaskName $TASK_NAME -Confirm:$false
 }

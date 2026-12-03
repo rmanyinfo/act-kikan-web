@@ -5,6 +5,8 @@
 # ============================================================
 $ErrorActionPreference = 'Continue'
 . "$PSScriptRoot\server.config.ps1"
+# Test-ApacheRestartPending・Write-ApacheRestartWarning を使う（関数を読むだけ。2026-12-03）
+. "$PSScriptRoot\common.ps1"
 
 $ng = 0
 function Show([string]$label, [bool]$ok, [string]$value, [string]$hint = '') {
@@ -73,6 +75,11 @@ Show 'httpd.conf の Include' ([bool]$inc) $(if ($inc) { 'あり' } else { 'な�
 $used = Get-NetTCPConnection -LocalPort $PORT -State Listen -ErrorAction SilentlyContinue
 $pn = if ($used) { (Get-Process -Id $used[0].OwningProcess -ErrorAction SilentlyContinue).ProcessName } else { '' }
 Show "ポート $PORT" ($pn -eq 'httpd') $(if (-not $used) { '開いていない' } elseif ($pn -eq 'httpd') { 'Apache が待ち受け中' } else { "別のソフトが使用中（$pn）" }) 'Apache設定.bat のあと Apache を再起動する'
+# 動いている Apache が、いまの Web 版の設定（新しい公開フォルダ）を読んでいるか。設定を書き換えた後に再起動していなければ「まだ」
+# 2026-12-03 置き場所を移したとき、Apache を再起動しないまま「すべて OK」と出た件の直し
+$pend = Test-ApacheRestartPending
+$pendMsg = if ($pend -eq $true) { 'まだ（設定を書き換えた後に再起動していない）' } elseif ($pend -eq $false) { '済み（今の設定で動いている）' } else { '分からない（管理者として実行すると確かめられます）' }
+Show 'Apache の再起動' ($pend -ne $true) $pendMsg 'Apache設定.bat（管理者で実行）→「Apache を再起動しますか？」に y'
 $fw = Get-NetFirewallPortFilter -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq "$PORT" } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' -and $_.Action -eq 'Allow' }
 Show "受信規則（$PORT）" ($null -ne $fw) $(if ($fw) { ($fw | Select-Object -First 1).DisplayName } else { 'なし' }) 'docs の 4章（ファイアウォール）'
 Write-Host ''
@@ -87,6 +94,7 @@ if ($cur -and (Test-Path $PHP)) {
     Pop-Location
 }
 
+if ($pend -eq $true) { Write-ApacheRestartWarning }
 Write-Host ''
 if ($ng -eq 0) { Write-Host 'すべて OK です。' -ForegroundColor Green }
 else { Write-Host "要確認が $ng 件あります。上の → の通りに直してから、もう一度実行してください。" -ForegroundColor Yellow }
