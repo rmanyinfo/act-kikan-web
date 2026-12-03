@@ -322,6 +322,18 @@ class ReportService
     {
         $last = Coordinate::columnIndexFromString($ws->getCellCollection()->getHighestColumn()); // セル（書式だけのセルも含む）のある最後の列
         $dims = $ws->getColumnDimensions();
+        if ($uniform && isset($dims['XFD'])) {
+            // 2026-12-04 古屋さん依頼「サポート：No.43 サポートサービス実績集計」
+            //   提携企業 メニュー別.xlsx は、セルの右にも XFD と違う幅の列が少しあり、全部同じ幅でないため外せず、ページごとに 18MB 増えていた。
+            //   XFD と違う幅の列は残し（その列までを「使っている列」とみなす）、その右だけを外す
+            $ref = $dims['XFD']->getWidth();
+            foreach ($dims as $col => $d) {
+                $ci = Coordinate::columnIndexFromString((string) $col);
+                if ($ci > $last && $d->getWidth() !== $ref) {
+                    $last = $ci;
+                }
+            }
+        }
         $default = $ws->getDefaultColumnDimension()->getWidth();
         $beyond = 0;
         $width = null;

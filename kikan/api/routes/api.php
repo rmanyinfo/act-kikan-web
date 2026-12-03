@@ -412,6 +412,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no041/read', [$ssd, 'read']);
     Route::post('/no041/output', [$ssd, 'output']);
     Route::post('/no041/csv', [$ssd, 'csv']);
+    // No.43 サポートサービス実績集計（2026-12-04 古屋さん依頼「サポート：No.43 サポートサービス実績集計」）
+    $sss = \App\Http\Controllers\Ichiran\No043SsSumController::class;
+    Route::get('/no043/read', [$sss, 'read']);
+    Route::post('/no043/output', [$sss, 'output']);
+    Route::post('/no043/csv', [$sss, 'csv']);
 });
 
 // MS マスタメンテ（ログインが必要）
