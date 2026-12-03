@@ -84,7 +84,14 @@ interface Props {
   onNavigate?: (hash: string) => void
   onClose: () => void
   /** 選ぶための画面として開くとき（No.23 請求分割の「顧客照会」＝現行 Act.Seikyu の FormKokyakuSyokai）：配置と、「分割請求登録」で選んだ顧客CD（6桁） */
-  pick?: { layout: DLayout; onPick: (kokcd: string) => void }
+  pick?: {
+    layout: DLayout
+    onPick: (kokcd: string) => void
+    /** 選ぶボタン（省略時は「分割請求登録」）。No.8 施設予約から開いたときは「施設予約」（現行 gfrmYTouroku がある btnMoveShisetsuYoyaku_Click）2026-12-03 */
+    button?: string
+    /** 「顧客登録」で No.14 を開く（呼び出し元の画面を残したまま。No.8 から開いたとき）2026-12-03 */
+    openTouroku?: (kokcd: string) => void
+  }
 }
 
 export default function No015KokyakuSyokai({ onNavigate, onClose, pick }: Props) {
@@ -183,7 +190,9 @@ export default function No015KokyakuSyokai({ onNavigate, onClose, pick }: Props)
 
   const toTouroku = () => {
     const cd = selectedKokcd()
-    if (cd !== null) onNavigate?.(`#/yoyaku/no014?kokcd=${encodeURIComponent(cd)}&from=no015`)
+    if (cd === null) return
+    if (pick?.openTouroku) return pick.openTouroku(cd)
+    onNavigate?.(`#/yoyaku/no014?kokcd=${encodeURIComponent(cd)}&from=no015`)
   }
 
   const count = rows.length.toLocaleString('ja-JP')
@@ -227,6 +236,12 @@ export default function No015KokyakuSyokai({ onNavigate, onClose, pick }: Props)
     return undefined
   }
   const onButton = (n: string) => {
+    // 選ぶための画面として開いたとき：選ぶボタンで、選んだ行の顧客CD を返す（2026-12-03 No.8 施設予約の「顧客照会」でも使う）
+    if (pick && n === (pick.button ?? 'btnBunkatuSTouroku')) {
+      const cd = selectedKokcd()
+      if (cd !== null) pick.onPick(String(Number(cd) || 0).padStart(6, '0'))
+      return
+    }
     switch (n) {
       case 'btnClose':
         return onClose()

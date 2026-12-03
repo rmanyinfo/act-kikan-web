@@ -39,6 +39,9 @@ import No008OutaiDialog from './No008OutaiDialog'
 import No008TokkiDialog from './No008TokkiDialog'
 import layout from '../../layouts/no008.json'
 import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
+import No015KokyakuSyokai from './No015KokyakuSyokai'
+import WinDialog from '../../components/WinDialog'
+import no015Layout from '../../layouts/no015.json'
 
 const TITLE = '施設予約'
 const API = '/yoyaku/no008'
@@ -205,7 +208,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   // 開いている子画面（2026-12-03 区切り5）
-  const [sub, setSub] = useState<'azukin' | 'tokki' | 'outai' | null>(null)
+  const [sub, setSub] = useState<'azukin' | 'tokki' | 'outai' | 'kokyaku' | null>(null)
   // 顧客備考・請求備考を直したか（現行 btnTouroku_Color_CHG2。備考更新で戻す）
   const [bikoEdited, setBikoEdited] = useState(false)
   // 特記事項の子画面で設定した名前（現行 lblTokki。名前だけでは「直した」にしない）
@@ -814,6 +817,9 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
         // 預り金情報（現行 btnAzukin_Click → FormAzukin）2026-12-03 区切り5
         if (kokcd.trim() === '') return setMessages([{ title: TITLE, message: '顧客コードを入力してください。' }])
         return setSub('azukin')
+      case 'btnKokyakuSyokai':
+        // 顧客照会（現行 btnKokyakuSyokai_Click：No.15 をモーダルで開き、「施設予約」で選んだ顧客を読む）2026-12-03 区切り5
+        return setSub('kokyaku')
       case 'btnMail': {
         const m = T.txtMail1
         return m ? void (window.location.href = `mailto:${m}`) : undefined
@@ -1085,6 +1091,25 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
           }}
           onClose={() => setSub(null)}
         />
+      )}
+      {sub === 'kokyaku' && (
+        <WinDialog show layout={no015Layout as DLayout} onHide={() => setSub(null)}>
+          <No015KokyakuSyokai
+            onClose={() => setSub(null)}
+            pick={{
+              layout: no015Layout as DLayout,
+              button: 'btnMoveShisetsuYoyaku',
+              onPick: (cd) => {
+                // 現行：顧客コードを入れて ReadKokyaku・chkAzuzan（預り金は読込の結果に入っている）
+                setSub(null)
+                setKokcd(cd)
+                void readKokyaku(cd)
+              },
+              // 現行は顧客照会の「顧客登録」で No.14 を別の窓で開く。Web版は別のタブで開く（施設予約は残す）
+              openTouroku: (cd) => void window.open(`${window.location.pathname}#/yoyaku/no014?kokcd=${encodeURIComponent(cd)}`, '_blank'),
+            }}
+          />
+        </WinDialog>
       )}
       {sub === 'azukin' && <No008AzukinDialog kokcd={kokcd.trim()} koknm={T.txtKokkj ?? ''} onClose={() => setSub(null)} />}
       <MessageDialog messages={messages} onClose={setMessages} />
