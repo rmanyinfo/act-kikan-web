@@ -99,6 +99,8 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no016/touroku', [$ms, 'touroku']);
     Route::post('/no016/copy', [$ms, 'copy']);
     Route::post('/no016/mitumori', [$ms, 'mitumori']);
+    // 2026-12-04 見積詳細枝番情報一覧（古屋さん依頼「取りこぼし一覧」）
+    Route::post('/no016/print/ichiran', [$ms, 'ichiranPrint']);
     // No.8 施設予約 区切り1（表示）。2026-12-03 古屋さん依頼
     $sy = \App\Http\Controllers\Yoyaku\No008ShisetuYoyakuController::class;
     Route::get('/no008/combos', [$sy, 'combos']);
@@ -465,6 +467,8 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     // No.87 システム採番年度更新（2026-12-02）
     Route::get('/no087', [\App\Http\Controllers\Master\No087SaibanNendoController::class, 'show']);
     Route::post('/no087', [\App\Http\Controllers\Master\No087SaibanNendoController::class, 'update']);
+    // No.95 予約状況作成処理（2026-12-04 古屋さん依頼「取りこぼし一覧」）
+    Route::post('/no095', [\App\Http\Controllers\Master\No095JyokyoSakuseiController::class, 'sakusei']);
     // No.79 施設マスタ（2026-12-02）
     Route::get('/no079/list', [\App\Http\Controllers\Master\No079ShisetuController::class, 'list']);
     Route::get('/no079/shisetu', [\App\Http\Controllers\Master\No079ShisetuController::class, 'show']);

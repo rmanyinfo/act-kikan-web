@@ -20,6 +20,7 @@ import No084ZaSS from './pages/Master/No084ZaSS'
 import No085Kisei from './pages/Master/No085Kisei'
 import No086Dispchk from './pages/Master/No086Dispchk'
 import No087SaibanNendo from './pages/Master/No087SaibanNendo'
+import No095JyokyoSakusei from './pages/Master/No095JyokyoSakusei'
 import No015KokyakuSyokai from './pages/Yoyaku/No015KokyakuSyokai'
 import No012YoyakuSyokai from './pages/Yoyaku/No012YoyakuSyokai'
 import No013YoyakuHenkoRireki from './pages/Yoyaku/No013YoyakuHenkoRireki'
@@ -153,6 +154,9 @@ export default function App() {
       ) : path === '#/master/no087' ? (
         // No.87 システム採番年度更新（2026-12-02）。閉じるとシステム管理メニューへ
         <No087SaibanNendo user={user} onClose={() => setHash('#/kanri')} />
+      ) : path === '#/master/no095' ? (
+        // No.95 予約状況作成処理（現行は管理用の単独のプログラム。メニューには無い）。閉じるとシステム管理メニューへ 2026-12-04
+        <No095JyokyoSakusei user={user} onClose={() => setHash('#/kanri')} />
       ) : path === '#/kanri' ? (
         // No.75 システム管理メニュー（統合メニューとは別の画面。2026-12-01 古屋さん決定）
         <No075KanriMenu user={user} onNavigate={setHash} onClose={() => setHash('')} />

@@ -10,14 +10,17 @@ use App\Http\Controllers\Seikyu\No023SeikyuJohoController;
 use App\Repositories\Yoyaku\No008ShisetuTourokuRepository;
 use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
 use App\Repositories\Yoyaku\No016MitumoriSakuseiRepository;
+use App\Services\Common\ReportService;
 use App\Services\Yoyaku\MitumoriSakusei;
 use App\Services\Yoyaku\MitumoriSakuseiService;
 use App\Services\Yoyaku\No008\ShisetuShinkiService;
 use App\Services\Yoyaku\No008\ShisetuTourokuService;
 use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
+use App\Services\Yoyaku\YoyakuPrint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * No.16 見積のみ登録（現行 Act.Yoyaku.MitumoriSakusei の FormMitumoriSakusei）
@@ -242,6 +245,30 @@ class No016MitumoriSakuseiController extends Controller
         $ymd = fn (int $d) => sprintf('%04d/%02d/%02d', intdiv($d, 10000), intdiv($d, 100) % 100, $d % 100);
 
         return response()->json(['syosai' => $syosai, 'hasWork' => $hasWork, 'startDate' => $ymd($s), 'endDate' => $ymd($e)]);
+    }
+
+    /**
+     * 見積詳細枝番情報一覧（現行 btnIchiranP_Click）。印刷・PDF は html、Excel は xlsx。読むだけ
+     *   一覧の行はサーバーで作り直す（画面の一覧と同じ。作業用の詳細も入る）。担当者・利用開始日・終了日・顧客名・催事名は画面の値
+     * 2026-12-04 古屋さん依頼「取りこぼし一覧」（No.8 の予約詳細枝番情報一覧と同じ形）
+     */
+    public function ichiranPrint(Request $request, YoyakuPrint $print, ReportService $report): Response
+    {
+        $v = $request->validate([
+            'yoyano' => ['required', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
+            'format' => ['required', 'in:xlsx,html'], 'tanto' => ['nullable', 'string', 'max:100'],
+            'startDate' => ['nullable', 'string', 'max:10'], 'endDate' => ['nullable', 'string', 'max:10'],
+            'kokkj' => ['nullable', 'string', 'max:200'], 'saiji' => ['nullable', 'string', 'max:200'], 'tDisp' => ['boolean'],
+        ]);
+        [$yn, $yr] = $this->no($v['yoyano']);
+        [$syosai] = $this->syosaiDisp($yn, $yr, (string) ($v['sdhms'] ?? ''), $this->opecd($request));
+        $book = $print->mitumoriIchiran($syosai, [
+            'yoyano' => sprintf('%02d%05d', $yn, $yr), 'tanto' => (string) ($v['tanto'] ?? ''), 'startDate' => (string) ($v['startDate'] ?? ''),
+            'endDate' => (string) ($v['endDate'] ?? ''), 'kokkj' => (string) ($v['kokkj'] ?? ''), 'saiji' => (string) ($v['saiji'] ?? ''),
+            'tDisp' => (bool) ($v['tDisp'] ?? false),
+        ]);
+
+        return $v['format'] === 'html' ? $report->htmlResponse($book, true) : $report->xlsxResponse($book, '見積詳細枝番情報一覧');
     }
 
     /** 作業用の詳細を消す（現行 DeleteWorkData） */

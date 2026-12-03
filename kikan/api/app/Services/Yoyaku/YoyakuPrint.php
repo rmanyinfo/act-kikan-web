@@ -336,7 +336,30 @@ class YoyakuPrint
      */
     public function ichiran(array $syosai, array $h): Spreadsheet
     {
-        $x = new CellReport(resource_path(self::T . '予約詳細枝番情報一覧.xlsx'));
+        return $this->ichiranBook($syosai, $h, '予約詳細枝番情報一覧', ['使用施設', '使用部屋', '使用日'], true);
+    }
+
+    /**
+     * 見積詳細枝番情報一覧（No.16 見積のみ登録の「一覧出力」。現行 Act.Yoyaku.MitumoriSakusei の btnIchiranP_Click）。
+     * 予約詳細枝番情報一覧と同じ組み方で、見出しの名前（施設名称・部屋名称・日付）とテンプレートだけちがう。他規制は読まない（現行どおり）
+     * 2026-12-04 古屋さん依頼「取りこぼし一覧」
+     *
+     * @param list<array<string, mixed>> $syosai No016MitumoriSakuseiController::syosaiDisp の行
+     * @param array{yoyano:string, tanto:string, startDate:string, endDate:string, kokkj:string, saiji:string, tDisp:bool} $h 画面の値
+     */
+    public function mitumoriIchiran(array $syosai, array $h): Spreadsheet
+    {
+        return $this->ichiranBook($syosai, $h, '見積詳細枝番情報一覧', ['施設名称', '部屋名称', '日付'], false);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $syosai
+     * @param array{yoyano:string, tanto:string, startDate:string, endDate:string, kokkj:string, saiji:string, tDisp:bool} $h
+     * @param array{0:string,1:string,2:string} $names 施設・部屋・日付の列の名前（テンプレートの「**名前」）
+     */
+    private function ichiranBook(array $syosai, array $h, string $sheet, array $names, bool $kisei): Spreadsheet
+    {
+        $x = new CellReport(resource_path(self::T . $sheet . '.xlsx'));
         $max = $x->var('**最大行数', 0);
         $dansu = $x->var('**段数', 1);
         $start = self::date($h['startDate']);
@@ -344,7 +367,7 @@ class YoyakuPrint
         $yoyano = (int) preg_replace('/\D/', '', $h['yoyano']);
 
         // 他規制（現行 20240722：印刷の直前に、一覧の i 行目について枝番 i+1 で読む。読めなければ空のまま）
-        foreach ($syosai as $n => &$r) {
+        foreach ($kisei ? $syosai : [] as $n => &$r) {
             $k = $this->repo->kiseiDisp($yoyano, $n + 1, (int) ($start?->format('Ymd') ?? 0), (int) ($end?->format('Ymd') ?? 0));
             $r['kisei'] = $k === [] ? '' : (string) ($k[0]['他規制'] ?? '');
         }
@@ -353,10 +376,10 @@ class YoyakuPrint
         $pages = $max > 0 ? (int) ceil(count($syosai) / $max) : 0;
         $p = 1;
         $y = 0;
-        $x->pageStart('予約詳細枝番情報一覧');
+        $x->pageStart($sheet);
         foreach ($syosai as $r) {
             if ($y > 0 && $y > $max - 1) {
-                $x->pageStart('予約詳細枝番情報一覧');
+                $x->pageStart($sheet);
                 $p++;
                 $y = 0;
             }
@@ -375,8 +398,8 @@ class YoyakuPrint
                 continue;
             }
             $cols = [
-                '枝番' => $r['eda'] ?? '', '使用施設' => $r['sisenm'] ?? '', '使用部屋' => $r['heyanm'] ?? '',
-                '使用日' => self::date((string) ($r['siyou'] ?? '')) ?? ($r['siyou'] ?? ''), '曜日' => $r['youbi'] ?? '',
+                '枝番' => $r['eda'] ?? '', $names[0] => $r['sisenm'] ?? '', $names[1] => $r['heyanm'] ?? '',
+                $names[2] => self::date((string) ($r['siyou'] ?? '')) ?? ($r['siyou'] ?? ''), '曜日' => $r['youbi'] ?? '',
                 '時間帯1' => $r['h1'] ?? '', '時間帯2' => $r['h2'] ?? '',
                 '開始時刻' => is_numeric($r['sta'] ?? '') ? (int) $r['sta'] : ($r['sta'] ?? ''),
                 '終了時刻' => is_numeric($r['end'] ?? '') ? (int) $r['end'] : ($r['end'] ?? ''),

@@ -27,6 +27,8 @@ import No018MitumoriSyokai from './No018MitumoriSyokai'
 import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
 import No009SSInput from './No009SSInput'
 import no018Layout from '../../layouts/no018.json'
+import { downloadFile, openPrintPreview } from '../Common/download'
+import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 
 const TITLE = '見積作成'
 const API = '/yoyaku/no016'
@@ -220,6 +222,8 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
   const [renIdx, setRenIdx] = useState(0)
   const [tDisp, setTDisp] = useState(false)
   const [busy, setBusy] = useState(false)
+  // 見積詳細枝番情報一覧の出力様式選択（2026-12-04 古屋さん依頼「取りこぼし一覧」）
+  const [prtIchiran, setPrtIchiran] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   const [sub, setSub] = useState<'kokyaku' | 'yoyaku' | 'mitumori' | null>(null)
   // No.18 見積照会で開く見積番号（見積作成で作った番号・見積履歴で選んだ番号）
@@ -651,10 +655,37 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
       case 'btnHenkoRireki':
         // 予約変更履歴（現行：別のプログラムとして開く）。Web版は新しいタブで No.13
         return void window.open(`${window.location.pathname}#/yoyaku/no013?yoyano=${encodeURIComponent(y?.yoyano ?? '')}`, '_blank')
+      case 'btnIchiranP':
+        // 見積詳細枝番情報一覧（現行 btnIchiranP_Click：出力様式選択 → プリンタ・EXCEL・PDF）2026-12-04 古屋さん依頼「取りこぼし一覧」
+        return y ? setPrtIchiran(true) : undefined
       default: {
         const c = (layout as DLayout).ctls.find((x) => x.n === n)
         return notYet(String(c?.text ?? n).replace(/\s+/g, ''))
       }
+    }
+  }
+  /**
+   * 見積詳細枝番情報一覧の出力（現行 btnIchiranP_Click。No.8 の予約詳細枝番情報一覧と同じ形）
+   *   一覧の行はサーバーが作り直す（画面の一覧と同じ）。見出しの担当者・利用開始日・終了日・顧客名・催事名は画面の値。
+   *   「取消除く」（tDisp）なら取消の行を出さない（現行 chkTDisp）
+   */
+  const outputIchiran = async (mode: OutputMode) => {
+    if (!y) return
+    const body = {
+      yoyano: y.yoyano,
+      sdhms: sdhms.current,
+      tanto: (combos?.tanto ?? []).find((c) => c.cd === sv('cmbTanto1'))?.nm ?? '',
+      startDate: tx('txtStartDate'),
+      endDate: tx('txtEndDate'),
+      kokkj: tx('txtKokkj'),
+      saiji: tx('txtSaijiName'),
+      tDisp,
+    }
+    try {
+      if (mode === 'excel') await downloadFile(`${API}/print/ichiran`, { ...body, format: 'xlsx' }, '見積詳細枝番情報一覧.xlsx')
+      else await openPrintPreview(`${API}/print/ichiran`, { ...body, format: 'html' }, true)
+    } catch (e) {
+      fail(e)
     }
   }
   /**
@@ -973,6 +1004,14 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
           />
         </WinDialog>
       )}
+      {/* 出力様式選択（現行 FormOutputSelect：プリンタ・EXCEL・PDF）2026-12-04 */}
+      <OutputSelectDialog
+        show={prtIchiran}
+        onClose={(mode) => {
+          setPrtIchiran(false)
+          if (mode) void outputIchiran(mode)
+        }}
+      />
       <MessageDialog messages={messages} onClose={setMessages} />
     </div>
   )
