@@ -305,6 +305,13 @@ Route::prefix('kingaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no052/list', [$sj, 'list']);
     Route::post('/no052/output', [$sj, 'output']);
     Route::post('/no052/check', [$sj, 'checkOutput']);
+    // No.48 入金日計表チェック（2026-12-04 古屋さん依頼「お金：No.48 入金日計表チェック」）
+    $nc = \App\Http\Controllers\Kingaku\No048NyukinNikkeiCheckController::class;
+    Route::get('/no048/idou', [$nc, 'idou']);
+    Route::post('/no048/idou/sumi', [$nc, 'idouSumi']);
+    Route::get('/no048/list', [$nc, 'list']);
+    Route::post('/no048/nikkei-check', [$nc, 'nikkeiCheck']);
+    Route::post('/no048/nikkei', [$nc, 'nikkei']);
 });
 
 // MS マスタメンテ（ログインが必要）

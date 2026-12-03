@@ -24,6 +24,14 @@ class No029Print
 {
     public const BESSI_KOKCD = '950143';
 
+    // 2026-12-04 古屋さん依頼「お金：No.48 入金日計表チェック」：No.48 の現行は古い作りの入金日計表なので、違うところを切り替えられるようにした（No048Print）
+    /** ページを「1／3」でなく数だけで書く */
+    protected bool $plainPage = false;
+    /** 小計のあとサポート預り金の小計を 0 に戻す（No.48 の現行は戻さない） */
+    protected bool $resetSAzukari = true;
+    /** 一般で催物名が「預り金」の行は利用終了日を空にする（No.48 の現行はしない） */
+    protected bool $blankAzukari = true;
+
     /**
      * 使用料入金チェック表（現行 PrintCheckReport）
      *
@@ -151,7 +159,7 @@ class No029Print
      * @param list<array<string, mixed>> $rows
      * @return list<string> 別紙（顧客コード 950143）の請求書番号
      */
-    private function printNikkei(CellReport $x, array $rows, int $cnt, int $max, int $dansu, string $login, bool $zaidan): array
+    protected function printNikkei(CellReport $x, array $rows, int $cnt, int $max, int $dansu, string $login, bool $zaidan): array
     {
         $sheet = '入金日計表';
         $bessi = [];
@@ -169,7 +177,7 @@ class No029Print
             foreach ($row as $col => $v) {
                 self::put($x, '**' . $col, $v, 0, $y);
             }
-            if (! $zaidan && (string) ($row['催物名'] ?? '') === '預り金') {
+            if ($this->blankAzukari && ! $zaidan && (string) ($row['催物名'] ?? '') === '預り金') {
                 $x->text('**利用終了日', '', 0, $y);
             }
             foreach (array_keys($s) as $k) {
@@ -189,7 +197,12 @@ class No029Print
                     $x->text('**顧客名', '　振込（' . (string) ($row['口座'] ?? '') . '）小計', 0, $y);
                 }
                 $this->sums($x, $s, $y, $zaidan);
+                $keep = $s['サポート預り金'];
                 $s = array_map(fn () => 0, $s);
+                if (! $this->resetSAzukari) {
+                    // No.48 の現行：サポート預り金の小計だけ 0 に戻さない（次の小計に足されていく）
+                    $s['サポート預り金'] = $keep;
+                }
             }
             if (! $zaidan && trim((string) ($row['顧客コード'] ?? '')) === self::BESSI_KOKCD) {
                 $bessi[] = (string) ($row['請求書番号'] ?? '');
@@ -207,7 +220,7 @@ class No029Print
     }
 
     /** @param array<string, int> $s */
-    private function sums(CellReport $x, array $s, int $y, bool $zaidan): void
+    protected function sums(CellReport $x, array $s, int $y, bool $zaidan): void
     {
         $x->cell('**前受金', $s['前受金'], 0, $y);
         $x->cell('**未収金', $s['未収金'], 0, $y);
@@ -223,7 +236,7 @@ class No029Print
      *
      * @param list<array<string, mixed>> $rows
      */
-    private function printBessi1(CellReport $x, array $rows, int $max, int $dansu, string $login): void
+    protected function printBessi1(CellReport $x, array $rows, int $max, int $dansu, string $login): void
     {
         $sheet = 'その他使用料日計表';
         $p = 1;
@@ -269,7 +282,7 @@ class No029Print
      *
      * @param list<array<string, mixed>> $rows
      */
-    private function printBessi2(CellReport $x, array $rows): void
+    protected function printBessi2(CellReport $x, array $rows): void
     {
         $sheet = 'その他使用料集計詳細';
         $x->pageStart($sheet);
@@ -290,7 +303,7 @@ class No029Print
     }
 
     /** 現行 KaiPageNikkeiShori：改ページ・罫線の行を写す・見出し */
-    private function kaiPage(CellReport $x, int &$y, int &$p, int $pp, int $max, string $sheet, ?array $row, string $login): void
+    protected function kaiPage(CellReport $x, int &$y, int &$p, int $pp, int $max, string $sheet, ?array $row, string $login): void
     {
         if ($row === null) {
             return;
@@ -312,7 +325,7 @@ class No029Print
             $x->text('**[担当者名]', $login);
             $x->cell('**[発行日]', new \DateTimeImmutable());
             // 現行 String.Format("{0:000}／{1:000}", p.ToString(), pp.ToString)：文字に書式は効かないので「1／3」の形になる
-            if ($sheet === '入金日計表') {
+            if ($sheet === '入金日計表' && ! $this->plainPage) {
                 $x->text('**[ページ]', $p . '／' . $pp);
             } else {
                 $x->cell('**[ページ]', $p);
@@ -324,7 +337,7 @@ class No029Print
     }
 
     /** 現行の書き方：空は書かない・「yyyy/MM/dd」は日付・文字は文字・数は数 */
-    private static function put(CellReport $x, string $name, mixed $v, int $dx = 0, int $dy = 0): void
+    protected static function put(CellReport $x, string $name, mixed $v, int $dx = 0, int $dy = 0): void
     {
         if ($v === null || $v === '' || is_bool($v)) {
             return;
@@ -338,12 +351,12 @@ class No029Print
         }
     }
 
-    private static function isYmd(mixed $v): bool
+    protected static function isYmd(mixed $v): bool
     {
         return is_string($v) && preg_match('#^\d{4}/\d{2}/\d{2}$#', $v) === 1;
     }
 
-    private static function date(string $ymd): ?\DateTimeImmutable
+    protected static function date(string $ymd): ?\DateTimeImmutable
     {
         $d = \DateTimeImmutable::createFromFormat('!Ymd', $ymd);
 

@@ -84,7 +84,14 @@ interface Dlg {
   resolve: (ok: boolean) => void
 }
 
-export default function No029NyukinKakutei({ onClose }: { onClose: () => void }) {
+/** yyyymmdd → yyyy-mm-dd（正しくなければ空） */
+const isoOfYmd = (v?: string) => (v && /^\d{8}$/.test(v) ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}` : '')
+
+/**
+ * nyuymd・nyukak：現行の起動の引数（入金日指定・入金確定日。No.48 入金日計表チェックの「入金確定」から開くとき）
+ * 2026-12-04 古屋さん依頼「お金：No.48 入金日計表チェック」で足した
+ */
+export default function No029NyukinKakutei({ onClose, nyuymd, nyukak }: { onClose: () => void; nyuymd?: string; nyukak?: string }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [dlg, setDlg] = useState<Dlg | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
@@ -100,9 +107,10 @@ export default function No029NyukinKakutei({ onClose }: { onClose: () => void })
   const [chkNyuymd, setChkNyuymd] = useState(true)
   const [kak, setKak] = useState({ kak0: true, kak1: true, kak2: false, kak3: true })
   const [zenD, setZenD] = useState(true)
-  const [sta, setSta] = useState(yesterdayIso())
-  const [end, setEnd] = useState(todayIso())
-  const [shori, setShori] = useState(todayIso())
+  // 現行 Load：入金日指定があれば開始日・終了日をその日に、入金確定日があれば入金確定日をその日に
+  const [sta, setSta] = useState(isoOfYmd(nyuymd) || yesterdayIso())
+  const [end, setEnd] = useState(isoOfYmd(nyuymd) || todayIso())
+  const [shori, setShori] = useState(isoOfYmd(nyukak) || todayIso())
   const [rows, setRows] = useState<Row[]>([])
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [cur, setCur] = useState<string | null>(null)

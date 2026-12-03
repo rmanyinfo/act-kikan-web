@@ -40,6 +40,7 @@ import No028MiNyukinIchiran from './pages/Kingaku/No028MiNyukinIchiran'
 import No045NyukinzumigakuMisyori from './pages/Kingaku/No045NyukinzumigakuMisyori'
 import No046KanpuIchiran from './pages/Kingaku/No046KanpuIchiran'
 import No047MiKanpuIchiran from './pages/Kingaku/No047MiKanpuIchiran'
+import No048NyukinNikkeiCheck from './pages/Kingaku/No048NyukinNikkeiCheck'
 import No051NyukinKakuteiJoho from './pages/Kingaku/No051NyukinKakuteiJoho'
 import No052SyunyuKakuteiJoho from './pages/Kingaku/No052SyunyuKakuteiJoho'
 import No025SeikyuKensaku from './pages/Seikyu/No025SeikyuKensaku'
@@ -231,7 +232,11 @@ export default function App() {
         <No024Sonota onClose={() => setHash('')} />
       ) : path === '#/kingaku/no029' ? (
         // No.29 入金確定（2026-12-04 古屋さん依頼「お金：No.29 入金確定」）
-        <No029NyukinKakutei onClose={() => setHash('')} />
+        <No029NyukinKakutei
+          nyuymd={params.get('nyuymd') ?? undefined}
+          nyukak={params.get('nyukak') ?? undefined}
+          onClose={() => (window.opener ? window.close() : setHash(''))}
+        />
       ) : path === '#/kingaku/no030' ? (
         // No.30 収入確定（2026-12-04 古屋さん依頼「お金：No.30 収入確定」）
         <No030ShunyuKakutei onClose={() => setHash('')} />
@@ -250,6 +255,9 @@ export default function App() {
       ) : path === '#/kingaku/no047' ? (
         // No.47 未還付一覧表（2026-12-04 古屋さん依頼「お金：No.47 未還付一覧表」）
         <No047MiKanpuIchiran user={user} onClose={() => setHash('')} />
+      ) : path === '#/kingaku/no048' ? (
+        // No.48 入金日計表チェック（2026-12-04 古屋さん依頼「お金：No.48 入金日計表チェック」）
+        <No048NyukinNikkeiCheck onClose={() => setHash('')} />
       ) : path === '#/kingaku/no051' ? (
         // No.51 入金確定情報（2026-12-04 古屋さん依頼「お金：No.51 入金確定情報」）
         <No051NyukinKakuteiJoho user={user} onClose={() => setHash('')} />
