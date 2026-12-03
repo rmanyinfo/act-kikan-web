@@ -19,6 +19,7 @@ use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
 use App\Services\Yoyaku\No011\SyosaiTourokuService;
 use App\Services\Yoyaku\No011\SyoshituService;
+use App\Services\Yoyaku\No011\TaheyaKiseiService;
 use App\Services\Yoyaku\No011\ZatuService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -69,6 +70,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         private readonly SyoshituService $syoshitu,
         private readonly ZatuService $zatu,
         private readonly BihinService $bihin,
+        private readonly TaheyaKiseiService $taheya,
     ) {
     }
 
@@ -670,6 +672,59 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         $answers = array_map(static fn ($x) => (bool) $x, (array) ($v['answers'] ?? []));
 
         return response()->json($this->bihin->touroku($opecd, $yn, $yr, $ye, self::bihinInput($v), $answers));
+    }
+
+    // ================================================================ 区切り5 子画面「他部屋規制」（現行 FormTaheyaKisei）2026-12-03
+
+    /** 一覧とコンボの候補 */
+    public function taheya(Request $request): JsonResponse
+    {
+        [$yn, $yr, $ye] = $this->key3($request);
+
+        return response()->json($this->taheya->load($yn, $yr, $ye));
+    }
+
+    /** 登録（開いたときの一覧 before と、いまの一覧 rows） */
+    public function taheyaTouroku(Request $request): JsonResponse
+    {
+        $rules = [];
+        foreach (['before', 'rows'] as $k) {
+            $rules += [
+                $k => ['present', 'array', 'max:500'],
+                "{$k}.*.ymd" => ['required', 'integer', 'min:19000101', 'max:29991231'],
+                "{$k}.*.h1" => ['present', 'nullable', 'string', 'in:A,P,N,Z'],
+                "{$k}.*.h2" => ['present', 'nullable', 'string', 'in:A,P,N'],
+                "{$k}.*.sisecd" => ['required', 'string', 'max:2'],
+                "{$k}.*.heyacd" => ['required', 'string', 'max:4'],
+                "{$k}.*.kisei" => ['present', 'nullable', 'string', 'max:2'],
+                "{$k}.*.biko" => ['present', 'nullable', 'string', 'max:200'],
+                "{$k}.*.sisenm" => ['present', 'nullable', 'string', 'max:100'],
+                "{$k}.*.heyanm" => ['present', 'nullable', 'string', 'max:100'],
+            ];
+        }
+        $v = $request->validate($rules);
+        [$yn, $yr, $ye] = $this->key3($request);
+        $norm = static fn (array $xs): array => array_map(static fn (array $r): array => [
+            'ymd' => (int) $r['ymd'], 'h1' => (string) ($r['h1'] ?? ''), 'h2' => (string) ($r['h2'] ?? ''),
+            'sisecd' => (string) $r['sisecd'], 'heyacd' => (string) $r['heyacd'], 'kisei' => (string) ($r['kisei'] ?? ''),
+            'biko' => (string) ($r['biko'] ?? ''), 'sisenm' => (string) ($r['sisenm'] ?? ''), 'heyanm' => (string) ($r['heyanm'] ?? ''),
+        ], array_values($xs));
+
+        return response()->json($this->taheya->touroku(self::yoyanoInt($yn, $yr), $ye, $norm((array) $v['before']), $norm((array) $v['rows'])));
+    }
+
+    /** 閉じたとき（他部屋規制ボタンの色・押せるか・音注意） */
+    public function taheyaClose(Request $request): JsonResponse
+    {
+        [$yn, $yr, $ye] = $this->key3($request);
+
+        return response()->json($this->taheya->close($yn, $yr, $ye));
+    }
+
+    /** 予約番号（年度 2 桁＋連番 5 桁）を数にする */
+    private static function yoyanoInt(int $yn, int $yr): int
+    {
+        return (int) (sprintf('%02d', $yn) . sprintf('%05d', $yr));
     }
 
     /**

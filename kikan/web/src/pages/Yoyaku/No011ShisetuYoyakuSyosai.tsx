@@ -25,6 +25,7 @@ import layout from '../../layouts/no011.json'
 import No011SyoshituDialog from './No011SyoshituDialog'
 import No011BihinDialog, { type BihinBody, type BihinData } from './No011BihinDialog'
 import No011ZatuDialog from './No011ZatuDialog'
+import No011TaheyaKiseiDialog from './No011TaheyaKiseiDialog'
 
 const TITLE = '予約詳細'
 const API = '/yoyaku/no011'
@@ -131,7 +132,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [busy, setBusy] = useState(false)
   // 開いている子画面（2026-12-03 区切り5）
-  const [sub, setSub] = useState<'syoshitu' | 'zatu' | 'bihin' | null>(null)
+  const [sub, setSub] = useState<'syoshitu' | 'zatu' | 'bihin' | 'taheya' | null>(null)
   // 確認の答えを待っている登録・取消（押したときの画面の値と、それまでの答え）
   const pending = useRef<{ kind: Kind; form: Form; answers: Record<string, boolean>; back: Form | null } | null>(null)
   // 備品移動を待っている登録（施設・部屋・使用日・時間帯を変えたとき。現行 FormSubBihinIdou）2026-12-03 区切り5
@@ -356,6 +357,8 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
         return setMessages([{ title: TITLE, message: '雑収入は本番時間を登録してから入力してください' }])
       return post('zatu', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     }
+    // 他部屋規制（現行 btnTKisei_Click：登録せずに開く）2026-12-03 区切り5
+    if (n === 'btnTKisei' && d) return setSub('taheya')
     if ((n === 'btnTouroku' || n === 'btnTorikesi') && d) {
       return post(n === 'btnTouroku' ? 'touroku' : 'torikesi', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     }
@@ -447,6 +450,43 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
             // 閉じたら予約を読み直す（現行 ReadZatuData・ReadShoriMain）
             setSub(null)
             void read()
+          }}
+        />
+      )}
+      {sub === 'taheya' && d && (
+        <No011TaheyaKiseiDialog
+          head={{
+            yoyano: d.tx.txtYoyakuNo ?? yoyano,
+            yoyeda: d.tx.txtYoyakuNoEda ?? String(eda),
+            siyoub: d.sel.dtpSiyoub ?? '',
+            siyouh1: d.sel.cmbSiyouh1 ?? '',
+            siyouh2: d.sel.cmbSiyouh2 ?? '',
+            statim: d.tx.txtStatim ?? '',
+            endtim: d.tx.txtEndtim ?? '',
+            enchob: d.tx.txtEnchob ?? '',
+            enchoa: d.tx.txtEnchoa ?? '',
+            siseNm: items('cmbSisecd').find((x) => x.value === selValue('cmbSisecd'))?.label ?? '',
+            heyaNm: items('cmbHeyacd').find((x) => x.value === selValue('cmbHeyacd'))?.label ?? '',
+            maxeda: d.tx.txtMaxEda ?? '',
+          }}
+          disp={disp}
+          onClose={() => {
+            // 閉じたら他部屋規制ボタンの色・押せるか・音注意だけを直す（現行 btnTKisei_Click の ShowDialog のあと。予約詳細は読み直さない）
+            setSub(null)
+            apiSend<{ tkiseiBack: string; enabled: boolean | null; otoOff: boolean }>('POST', `${API}/taheya/close`, { yoyano, eda })
+              .then((r) =>
+                setD((x) =>
+                  x
+                    ? {
+                        ...x,
+                        tkiseiBack: r.tkiseiBack,
+                        en: r.enabled === null ? x.en : { ...x.en, btnTKisei: r.enabled },
+                        chk: r.otoOff ? { ...x.chk, chkOto: false } : x.chk,
+                      }
+                    : x,
+                ),
+              )
+              .catch(fail)
           }}
         />
       )}

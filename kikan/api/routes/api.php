@@ -93,6 +93,10 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no011/bihin/open', [$ys, 'bihinOpen']);
     Route::post('/no011/bihin/close', [$ys, 'bihinClose']);
     Route::post('/no011/bihin/touroku', [$ys, 'bihinTouroku']);
+    // 2026-12-03 区切り5 他部屋規制
+    Route::get('/no011/taheya', [$ys, 'taheya']);
+    Route::post('/no011/taheya/touroku', [$ys, 'taheyaTouroku']);
+    Route::post('/no011/taheya/close', [$ys, 'taheyaClose']);
 });
 
 // SK 請求（ログインが必要）

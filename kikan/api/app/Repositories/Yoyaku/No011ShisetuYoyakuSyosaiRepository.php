@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Yoyaku;
 
+use App\Exceptions\DbException;
 use App\Repositories\Common\BaseRepository;
 
 /**
@@ -103,5 +104,43 @@ class No011ShisetuYoyakuSyosaiRepository extends BaseRepository
         $r = $this->selectOne($this->sql(self::D . 'kokyaku_Oto'), ['kokcd' => $kokcd]);
 
         return $r === null ? null : (int) $r['otoflg'];
+    }
+
+    // ---------------------------------------------------------------- 他部屋規制（現行 FormTaheyaKisei）2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）他部屋規制」
+
+    /** @return list<array<string, mixed>> 他部屋規制の一覧（現行 f_yoyakujyokyo_ReadKiseiList） */
+    public function taheyaList(int $yoyano, int $yoyeda): array
+    {
+        $p = [];
+        for ($i = 1; $i <= 6; $i++) {
+            $p["y{$i}"] = $yoyano;
+            $p["e{$i}"] = $yoyeda;
+        }
+
+        return $this->select($this->sql(self::D . 'taheya_KiseiList'), $p);
+    }
+
+    /** @return list<array<string, mixed>> 貸出しする部屋（全部の施設。施設・部屋の順） */
+    public function taheyaHeya(): array
+    {
+        return $this->select($this->sql(self::D . 'taheya_HeyaList'));
+    }
+
+    /** 音規制のうち、備考が「音規制（マスタ自動）」でないものの件数（現行 f_yoyakujyokyo_ReadKiseiList3） */
+    public function taheyaOtoCount(int $yoyano, int $yoyeda): int
+    {
+        $p = [];
+        for ($i = 1; $i <= 3; $i++) {
+            $p["y{$i}"] = $yoyano;
+            $p["e{$i}"] = $yoyeda;
+        }
+
+        return (int) ($this->selectOne($this->sql(self::D . 'taheya_OtoCount'), $p)['n'] ?? 0);
+    }
+
+    /** 予約詳細の音注意をはずす（現行 OTO_UPDATE） */
+    public function otoOff(int $ynendo, int $yrenbn, int $yoyeda): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'syosai_OtoOff'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'yoyeda' => $yoyeda]);
     }
 }
