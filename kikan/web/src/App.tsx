@@ -60,6 +60,7 @@ import No056GenmenSochiIchiran from './pages/Ichiran/No056GenmenSochiIchiran'
 import No057BihinbetuShiyoZisseki from './pages/Ichiran/No057BihinbetuShiyoZisseki'
 import No058RyokinHosyo from './pages/Ichiran/No058RyokinHosyo'
 import No044SsNendo from './pages/Ichiran/No044SsNendo'
+import No042SsMon from './pages/Ichiran/No042SsMon'
 import No060GekkanRiyoYoyaku from './pages/Ichiran/No060GekkanRiyoYoyaku'
 import No025SeikyuKensaku from './pages/Seikyu/No025SeikyuKensaku'
 import No026SeikyuTaisho from './pages/Seikyu/No026SeikyuTaisho'
@@ -330,6 +331,9 @@ export default function App() {
       ) : path === '#/ichiran/no058' ? (
         // No.58 補償金請求明細（2026-12-04 古屋さん依頼「一覧：No.58 補償金請求明細」）
         <No058RyokinHosyo user={user} onClose={() => setHash('')} />
+      ) : path === '#/ichiran/no042' ? (
+        // No.42 提携企業別月間集計（2026-12-04 古屋さん依頼「サポート：No.42 提携企業別月間集計」）
+        <No042SsMon user={user} onClose={() => setHash('')} />
       ) : path === '#/ichiran/no044' ? (
         // No.44 年度別実績一覧（2026-12-04 古屋さん依頼「サポート：No.44 年度別実績一覧」）
         <No044SsNendo user={user} onClose={() => setHash('')} />

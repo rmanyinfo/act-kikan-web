@@ -401,6 +401,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no044/init', [$ssn, 'init']);
     Route::get('/no044/read', [$ssn, 'read']);
     Route::post('/no044/output', [$ssn, 'output']);
+    // No.42 提携企業別月間集計（2026-12-04 古屋さん依頼「サポート：No.42 提携企業別月間集計」）
+    $ssm = \App\Http\Controllers\Ichiran\No042SsMonController::class;
+    Route::get('/no042/init', [$ssm, 'init']);
+    Route::get('/no042/read', [$ssm, 'read']);
+    Route::post('/no042/output', [$ssm, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）
