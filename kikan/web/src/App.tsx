@@ -34,6 +34,7 @@ import No016MitumoriSakusei from './pages/Yoyaku/No016MitumoriSakusei'
 import No009SSInput from './pages/Yoyaku/No009SSInput'
 import No024Sonota from './pages/Kingaku/No024Sonota'
 import No029NyukinKakutei from './pages/Kingaku/No029NyukinKakutei'
+import No030ShunyuKakutei from './pages/Kingaku/No030ShunyuKakutei'
 import No025SeikyuKensaku from './pages/Seikyu/No025SeikyuKensaku'
 import No026SeikyuTaisho from './pages/Seikyu/No026SeikyuTaisho'
 
@@ -224,6 +225,9 @@ export default function App() {
       ) : path === '#/kingaku/no029' ? (
         // No.29 入金確定（2026-12-04 古屋さん依頼「お金：No.29 入金確定」）
         <No029NyukinKakutei onClose={() => setHash('')} />
+      ) : path === '#/kingaku/no030' ? (
+        // No.30 収入確定（2026-12-04 古屋さん依頼「お金：No.30 収入確定」）
+        <No030ShunyuKakutei onClose={() => setHash('')} />
       ) : (
         <MenuForm user={user} onLogout={() => setUser(null)} onNavigate={setHash} />
       )}

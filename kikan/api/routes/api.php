@@ -259,6 +259,15 @@ Route::prefix('kingaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no029/nikkei-check', [$nk, 'nikkeiCheck']);
     Route::post('/no029/nikkei', [$nk, 'nikkei']);
     Route::post('/no029/csv', [$nk, 'csv']);
+    // No.30 収入確定（2026-12-04 古屋さん依頼「お金：No.30 収入確定」）
+    $sk = \App\Http\Controllers\Kingaku\No030ShunyuKakuteiController::class;
+    Route::get('/no030/init', [$sk, 'init']);
+    Route::get('/no030/list', [$sk, 'list']);
+    Route::post('/no030/check', [$sk, 'check']);
+    Route::post('/no030/kakutei', [$sk, 'kakutei']);
+    Route::post('/no030/torikesi', [$sk, 'torikesi']);
+    Route::post('/no030/nikkei', [$sk, 'nikkei']);
+    Route::post('/no030/csv', [$sk, 'csv']);
 });
 
 // MS マスタメンテ（ログインが必要）

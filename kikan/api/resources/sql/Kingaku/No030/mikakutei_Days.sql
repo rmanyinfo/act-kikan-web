@@ -1,0 +1,2 @@
+-- 確定未処理の利用終了日（現行 RightUpDisp の中の文字の SQL。最新収入確定済日より前）。2026-12-04 古屋さん依頼「お金：No.30 収入確定」
+Select endymd From f_yoyakukyotu Where ( kakflg = 0 or kakflg = 1) AND endymd != 0 AND ( moyonm != '預り金' AND moyonm != 'サポートサービス支払' ) AND (dankai = '1' or dankai = '2' or dankai = '3' or dankai = '4' or dankai = '5' or dankai = '7' ) AND endymd < :maxymd AND gokeir <> 0 AND ssryo != gokeir group by endymd ORDER by endymd desc

@@ -227,13 +227,14 @@ class CellReport
      * 明細の下に余分に写した罫線の行を消すのに使う。消した行より下に「**」があるシートでは使わない（位置がずれるため）。
      * 2026-12-04 古屋さん依頼「お金：No.29 入金確定」：入金日計表
      */
-    public function rowDelete(string $name, int $dy): void
+    public function rowDelete(string $name, int $dy, int $count = 1): void
     {
         $pos = $this->markers[$this->sheetProto][$name] ?? null;
         if ($this->sheet === null || $pos === null) {
             return;
         }
-        $this->sheet->removeRow($pos[1] + $dy, 1);
+        // count：消す行の数（現行 .RowDelete(行1, 行2) は 2 行。2026-12-04 古屋さん依頼「お金：No.30 収入確定」使用料収入チェック表）
+        $this->sheet->removeRow($pos[1] + $dy, $count);
     }
 
     /** ページを閉じる：書かなかった「**」のセルを空にする（現行 .Page.End()） */

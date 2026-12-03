@@ -234,6 +234,23 @@ class ReportService
         }, $fileName . '.csv', 'text/csv; charset=Shift_JIS');
     }
 
+    /**
+     * 値を囲まずに「,」でつなぐ CSV（Shift_JIS・CRLF）。現行で文字をそのまま書いていた CSV 用
+     * 2026-12-04 古屋さん依頼「お金：No.30 収入確定」収入日計表のあとの CSV
+     *
+     * @param list<list<string>> $lines
+     */
+    public function csvPlainResponse(array $lines, string $fileName): StreamedResponse
+    {
+        return $this->stream(function () use ($lines) {
+            $out = fopen('php://output', 'wb');
+            foreach ($lines as $line) {
+                fwrite($out, $this->sjis(implode(',', $line)) . "\r\n");
+            }
+            fclose($out);
+        }, $fileName . '.csv', 'text/csv; charset=Shift_JIS');
+    }
+
     // ───────────── ここから内部用 ─────────────
 
     /** @return array<string, array{0: int, 1: int}> マーカー名 => [列番号, 行番号] */
