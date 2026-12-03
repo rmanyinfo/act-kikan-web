@@ -41,6 +41,10 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     // No.15 顧客照会
     Route::get('/no015/combos', [\App\Http\Controllers\Yoyaku\No015KokyakuSyokaiController::class, 'combos']);
     Route::get('/no015/search', [\App\Http\Controllers\Yoyaku\No015KokyakuSyokaiController::class, 'search']);
+    // 2026-12-03 No.12 予約照会
+    Route::get('/no012/combos', [\App\Http\Controllers\Yoyaku\No012YoyakuSyokaiController::class, 'combos']);
+    Route::get('/no012/heya', [\App\Http\Controllers\Yoyaku\No012YoyakuSyokaiController::class, 'heya']);
+    Route::post('/no012/search', [\App\Http\Controllers\Yoyaku\No012YoyakuSyokaiController::class, 'search']);
     // 2026-12-03 No.13 予約変更履歴
     Route::get('/no013/rireki', [\App\Http\Controllers\Yoyaku\No013YoyakuHenkoRirekiController::class, 'rireki']);
     Route::post('/no013/excel', [\App\Http\Controllers\Yoyaku\No013YoyakuHenkoRirekiController::class, 'excel']);

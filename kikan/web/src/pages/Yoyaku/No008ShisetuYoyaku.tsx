@@ -46,6 +46,8 @@ import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
 import No015KokyakuSyokai from './No015KokyakuSyokai'
 import WinDialog from '../../components/WinDialog'
 import no015Layout from '../../layouts/no015.json'
+import No012YoyakuSyokai from './No012YoyakuSyokai'
+import no012Layout from '../../layouts/no012.json'
 
 const TITLE = '施設予約'
 const API = '/yoyaku/no008'
@@ -221,7 +223,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   // 開いている子画面（2026-12-03 区切り5）
-  const [sub, setSub] = useState<'azukin' | 'tokki' | 'outai' | 'kokyaku' | null>(null)
+  const [sub, setSub] = useState<'azukin' | 'tokki' | 'outai' | 'kokyaku' | 'yoyaku' | null>(null)
   // 予約詳細枝番情報一覧の出力様式選択を開いているか（区切り6a 2026-12-03）
   const [prtIchiran, setPrtIchiran] = useState(false)
   // 書類の小窓（区切り6b）：日付の小窓（仮予約締日・予約確認書出力日）と施設予約帳票出力（PrintDataForm）
@@ -842,6 +844,13 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnKokyakuSyokai':
         // 顧客照会（現行 btnKokyakuSyokai_Click：No.15 をモーダルで開き、「施設予約」で選んだ顧客を読む）2026-12-03 区切り5
         return setSub('kokyaku')
+      case 'btnYoyakuSyokai':
+        // 予約照会（現行 btnYoyakuSyokai_Click：作業用の詳細があれば確認して消し、顧客コードを渡して No.12 を開く）
+        // 2026-12-03 古屋さん依頼「予約の残り No.12 予約照会」
+        return workCheck(() => {
+          if (y?.hasWork) void deleteWork()
+          setSub('yoyaku')
+        })
       case 'btnPrtKeikaku':
       case 'btnPrtMoushikomi':
       case 'btnPrtKakunin':
@@ -1229,6 +1238,26 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
               },
               // 現行は顧客照会の「顧客登録」で No.14 を別の窓で開く。Web版は別のタブで開く（施設予約は残す）
               openTouroku: (cd) => void window.open(`${window.location.pathname}#/yoyaku/no014?kokcd=${encodeURIComponent(cd)}`, '_blank'),
+            }}
+          />
+        </WinDialog>
+      )}
+      {sub === 'yoyaku' && (
+        // 予約照会（現行は施設予約を隠して開く。「施設予約」で選んだ予約を新しい施設予約で開き、照会の「閉じる」では施設予約も閉じる）
+        // Web版：選んだ予約をこの画面で読み直す。照会を閉じるとこの画面も閉じる（メニューへ）。2026-12-03
+        <WinDialog show layout={no012Layout as DLayout} onHide={() => { setSub(null); onClose() }}>
+          <No012YoyakuSyokai
+            kokcd={kokcd.trim()}
+            onClose={() => {
+              setSub(null)
+              onClose()
+            }}
+            fromNo8={{
+              onPick: (no) => {
+                setSub(null)
+                clearAll()
+                void readYoyaku(no)
+              },
             }}
           />
         </WinDialog>

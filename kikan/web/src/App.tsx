@@ -21,6 +21,7 @@ import No085Kisei from './pages/Master/No085Kisei'
 import No086Dispchk from './pages/Master/No086Dispchk'
 import No087SaibanNendo from './pages/Master/No087SaibanNendo'
 import No015KokyakuSyokai from './pages/Yoyaku/No015KokyakuSyokai'
+import No012YoyakuSyokai from './pages/Yoyaku/No012YoyakuSyokai'
 import No013YoyakuHenkoRireki from './pages/Yoyaku/No013YoyakuHenkoRireki'
 import No014KokyakuTouroku from './pages/Yoyaku/No014KokyakuTouroku'
 import No023SeikyuJoho from './pages/Seikyu/No023SeikyuJoho'
@@ -112,6 +113,9 @@ export default function App() {
       ) : path === '#/kanri' ? (
         // No.75 システム管理メニュー（統合メニューとは別の画面。2026-12-01 古屋さん決定）
         <No075KanriMenu user={user} onNavigate={setHash} onClose={() => setHash('')} />
+      ) : path === '#/yoyaku/no012' ? (
+        // No.12 予約照会（2026-12-03 古屋さん依頼「予約の残り No.12 予約照会」）。?kokcd= で顧客コードを渡すと開いたときに読む
+        <No012YoyakuSyokai key={params.get('kokcd') ?? ''} user={user} kokcd={params.get('kokcd') ?? ''} onClose={() => setHash('')} />
       ) : path === '#/yoyaku/no013' ? (
         // No.13 予約変更履歴（2026-12-03）。?yoyano= で開ける。No.8 から新しいタブで開いたときは、終了でそのタブを閉じる
         <No013YoyakuHenkoRireki
