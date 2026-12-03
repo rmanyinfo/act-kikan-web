@@ -115,6 +115,12 @@ interface Props {
   noSort?: boolean
   /** 行番号の列を出さない（現行 RowHeadersVisible = False）。2026-12-04 No.58 補償金請求明細で追加 */
   noRowNum?: boolean
+  /**
+   * 列の見出しをドラッグして列の順番を入れ替えられる（現行 FormKanri の AllowUserToOrderColumns = True）。
+   * 順番は列幅と同じく画面ごとに保存する（現行は ini の ColumnDisplayIndex）。
+   * 2026-12-04 古屋さん依頼「取りこぼし一覧の残り：一覧の列の順番の保存」
+   */
+  orderable?: boolean
 }
 
 const OPS: { op: Op; label: string }[] = [
@@ -193,6 +199,7 @@ export default function KanriList({
   alternateBg,
   noSort = false,
   noRowNum = false,
+  orderable = false,
 }: Props) {
   const sk = (name: string) => `kanri:${storageKey}:${name}`
 
@@ -204,6 +211,17 @@ export default function KanriList({
   const [history, setHistory] = useState<string[]>(() => load(sk('history'), []))
   const [sort, setSort] = useState<SortKey[]>([])
   const [widths, setWidths] = useState<Record<string, number>>(() => load(sk('widths'), {}))
+  // 列の順番（列の key の並び。保存したあとで増えた列は後ろに足す）
+  const [order, setOrder] = useState<string[]>(() => (orderable ? load(sk('order'), []) : []))
+  const dragKey = useRef<string | null>(null)
+  const cols = useMemo(() => {
+    if (!orderable || order.length === 0) return columns
+    const pos = (k: string) => {
+      const i = order.indexOf(k)
+      return i < 0 ? order.length : i
+    }
+    return columns.map((c, i) => ({ c, i })).sort((a, b) => pos(a.c.key) - pos(b.c.key) || a.i - b.i).map((x) => x.c)
+  }, [columns, order, orderable])
   const [selected, setSelected] = useState<string | null>(null)
   const [showSortDlg, setShowSortDlg] = useState(false)
   // 絞込ダイアログ（現行 FormShiborikomi）。shibori は実行した条件（簡易絞込・全表示・解除で消す）
@@ -258,6 +276,20 @@ export default function KanriList({
   }
 
   useEffect(() => save(sk('widths'), widths), [widths]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 列の見出しを別の列の見出しに落としたら、その列の前（右へ動かすときは後ろ）に入れる（DataGridView と同じ）
+  const dropColumn = (target: string) => {
+    const from = dragKey.current
+    dragKey.current = null
+    if (!from || from === target) return
+    const keys = cols.map((c) => c.key)
+    const fi = keys.indexOf(from)
+    const ti = keys.indexOf(target)
+    keys.splice(fi, 1)
+    keys.splice(ti, 0, from)
+    setOrder(keys)
+    save(sk('order'), keys)
+  }
 
   // 簡易絞込（値の欄で Enter）
   const onValueKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -396,10 +428,24 @@ export default function KanriList({
           <thead>
             <tr>
               {!noRowNum && <th className="kanri-rownum" />}
-              {columns.map((c) => {
+              {cols.map((c) => {
                 const w = widths[c.key] ?? c.width ?? 100
                 return (
-                  <th key={c.key} style={{ width: w, minWidth: w, maxWidth: w }} onClick={() => onHeaderClick(c.key)}>
+                  <th
+                    key={c.key}
+                    style={{ width: w, minWidth: w, maxWidth: w }}
+                    onClick={() => onHeaderClick(c.key)}
+                    draggable={orderable}
+                    onDragStart={(e) => {
+                      dragKey.current = c.key
+                      e.dataTransfer.effectAllowed = 'move'
+                    }}
+                    onDragOver={(e) => orderable && dragKey.current && e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      dropColumn(c.key)
+                    }}
+                  >
                     {c.caption}
                     {sortMark(c.key)}
                     <span
@@ -419,7 +465,7 @@ export default function KanriList({
           <tbody>
             {first > 0 && (
               <tr className="kanri-spacer" style={{ height: first * ROW_H }}>
-                <td colSpan={columns.length + 1} />
+                <td colSpan={cols.length + 1} />
               </tr>
             )}
             {view.slice(first, last).map((r, j) => {
@@ -435,7 +481,7 @@ export default function KanriList({
                   onDoubleClick={() => onOpen?.(r)}
                 >
                   {!noRowNum && <td className="kanri-rownum">{i + 1}</td>}
-                  {columns.map((c) => (
+                  {cols.map((c) => (
                     <td
                       key={c.key}
                       style={{
@@ -478,7 +524,7 @@ export default function KanriList({
             })}
             {last < view.length && (
               <tr className="kanri-spacer" style={{ height: (view.length - last) * ROW_H }}>
-                <td colSpan={columns.length + 1} />
+                <td colSpan={cols.length + 1} />
               </tr>
             )}
           </tbody>

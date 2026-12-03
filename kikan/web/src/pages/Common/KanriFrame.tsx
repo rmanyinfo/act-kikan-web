@@ -109,6 +109,7 @@ export default function KanriFrame(p: Props) {
           startEmpty={false}
           hideToolbar={!p.hanyo}
           alternate
+          orderable
           noSort={p.noSort}
           height={Math.max(200, window.innerHeight - 130 - (p.below ? (p.belowHeight ?? 0) : 0))}
           onViewChange={(v) => {
