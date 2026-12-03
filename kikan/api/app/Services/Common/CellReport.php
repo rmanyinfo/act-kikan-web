@@ -142,6 +142,22 @@ class CellReport
         }
     }
 
+    /**
+     * 「**名前」のセルに文字として書く（数字の文字も数にしない。現行で文字の値を書いていた帳票用）
+     * 2026-12-03 古屋さん依頼「予約の残り No.13 予約変更履歴」
+     */
+    public function text(string $name, ?string $value, int $dx = 0, int $dy = 0): void
+    {
+        if ($this->sheet === null || ! isset($this->markers[$this->sheetProto][$name])) {
+            return;
+        }
+        foreach ($this->markersAll[$this->sheetProto][$name] as $pos) {
+            $cell = $this->sheet->getCell([$pos[0] + $dx, $pos[1] + $dy]);
+            $cell->setValueExplicit($value ?? '', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $this->filled[$cell->getCoordinate()] = true;
+        }
+    }
+
     /** 「**名前」のセルの文字の大きさ（ポイント）を変える（現行 .Cell(name).Attr.FontPoint = pt） */
     public function font(string $name, float $pt, int $dx = 0, int $dy = 0): void
     {

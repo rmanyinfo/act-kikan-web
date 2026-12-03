@@ -21,6 +21,7 @@ import No085Kisei from './pages/Master/No085Kisei'
 import No086Dispchk from './pages/Master/No086Dispchk'
 import No087SaibanNendo from './pages/Master/No087SaibanNendo'
 import No015KokyakuSyokai from './pages/Yoyaku/No015KokyakuSyokai'
+import No013YoyakuHenkoRireki from './pages/Yoyaku/No013YoyakuHenkoRireki'
 import No014KokyakuTouroku from './pages/Yoyaku/No014KokyakuTouroku'
 import No023SeikyuJoho from './pages/Seikyu/No023SeikyuJoho'
 import No008ShisetuYoyaku from './pages/Yoyaku/No008ShisetuYoyaku'
@@ -111,6 +112,14 @@ export default function App() {
       ) : path === '#/kanri' ? (
         // No.75 システム管理メニュー（統合メニューとは別の画面。2026-12-01 古屋さん決定）
         <No075KanriMenu user={user} onNavigate={setHash} onClose={() => setHash('')} />
+      ) : path === '#/yoyaku/no013' ? (
+        // No.13 予約変更履歴（2026-12-03）。?yoyano= で開ける。No.8 から新しいタブで開いたときは、終了でそのタブを閉じる
+        <No013YoyakuHenkoRireki
+          key={params.get('yoyano') ?? ''}
+          user={user}
+          yoyano={params.get('yoyano') ?? ''}
+          onClose={() => (window.opener ? window.close() : setHash(''))}
+        />
       ) : path === '#/yoyaku/no015' ? (
         // No.15 顧客照会（2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」）
         <No015KokyakuSyokai user={user} onNavigate={setHash} onClose={() => setHash('')} />

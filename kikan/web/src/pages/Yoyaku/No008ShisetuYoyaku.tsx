@@ -849,6 +849,9 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       case 'btnPrtKKakunin':
         // 書類（現行 btnPrtKeikaku_Click など）2026-12-03 区切り6b
         return startShorui(n)
+      case 'btnHenkoRireki':
+        // 予約変更履歴（現行 btnHenkoRireki_Click：別のプログラムとして開く）。Web版は新しいタブで No.13 を開く 2026-12-03
+        return void window.open(`${window.location.pathname}#/yoyaku/no013?yoyano=${encodeURIComponent(y?.yoyano ?? '')}`, '_blank')
       case 'btnPrtKeikakuHT':
       case 'btnHTMout':
         // 変更取消申込書（現行 btnPrtKeikakuHT_Click・btnHTMout_Click → FormHenToriMouOut）2026-12-03 区切り6c
