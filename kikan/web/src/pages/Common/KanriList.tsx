@@ -10,13 +10,16 @@
 //   ・列幅は変えられ、次に開いたときも同じ幅（現行は ini ファイル、Web版はブラウザに保存）
 //   ・行番号を出す（DataGridViewAutoNum）、「行：」に件数
 //   ・行を選んで Enter／ダブルクリックで詳細（呼ぶ側の onOpen）
-// 現行の「絞込」（5条件のダイアログ）・「列固定」・列の並び替えは、共通部品の次の段階で足す（docs/共通部品_計画.md）。
+//   ・「絞込」：5条件（項目・値・＝ ≒ ◎ ≧ ≦・×＝NOT）を AND／OR でつなぐ。実行／解除（解除は全表示）／クリア。
+//       条件はブラウザに保存（現行は ini）。2026-12-04 古屋さん依頼「共通の残り」
+// 現行の「列固定」・列の並び替え（ドラッグ）はまだ（docs/取りこぼし一覧.md）。
 // 2026-12-01 古屋さん依頼「共通部品②」
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { Button } from 'react-bootstrap'
 import DesignerForm, { type DLayout } from '../../components/DesignerForm'
 import WinDialog from '../../components/WinDialog'
 import sortLayout from '../../layouts/narabekae.json'
+import shiboriLayout from '../../layouts/shiborikomi.json'
 
 export interface KanriColumn {
   /** 行データのキー */
@@ -42,6 +45,37 @@ type Op = 'eq' | 'zenpo' | 'fukumu' | 'ijo' | 'ika'
 interface SortKey {
   key: string
   desc: boolean
+}
+
+/** 絞込ダイアログの1行（現行 FormShiborikomi の Field・Value・＝≒◎≧≦・×）。field は見出し（現行も見出しの文字で覚える） */
+interface ShiboriRow {
+  field: string
+  value: string
+  op: Op | ''
+  not: boolean
+}
+interface Shibori {
+  rows: ShiboriRow[]
+  and: boolean
+}
+const EMPTY_SHIBORI: Shibori = { rows: [0, 1, 2, 3, 4].map(() => ({ field: '', value: '', op: '', not: false })), and: true }
+
+/**
+ * 絞込ダイアログの条件で行を判定する（現行 GetShiborikomiText が作る WHERE と同じ意味）。
+ * 項目・○・値のどれかが無い行は使わない。使う行が1つも無ければ0件（現行 WHERE 1 <> 1）。
+ * 値が無い（NULL）の行は、NOT を付けても当たらない（SQL と同じ）。
+ */
+function matchShibori(row: KanriRow, s: Shibori, keyOf: (caption: string) => string | undefined): boolean {
+  const use = s.rows.filter((r) => r.field !== '' && r.op !== '' && r.value !== '')
+  if (use.length === 0) return false
+  const test = (r: ShiboriRow) => {
+    const k = keyOf(r.field)
+    const v = k === undefined ? undefined : row[k]
+    if (v === null || v === undefined) return false
+    const hit = match(v, r.op as Op, r.value)
+    return r.not ? !hit : hit
+  }
+  return s.and ? use.every(test) : use.some(test)
 }
 
 interface Props {
@@ -172,12 +206,19 @@ export default function KanriList({
   const [widths, setWidths] = useState<Record<string, number>>(() => load(sk('widths'), {}))
   const [selected, setSelected] = useState<string | null>(null)
   const [showSortDlg, setShowSortDlg] = useState(false)
+  // 絞込ダイアログ（現行 FormShiborikomi）。shibori は実行した条件（簡易絞込・全表示・解除で消す）
+  const [showShiboriDlg, setShowShiboriDlg] = useState(false)
+  const [shibori, setShibori] = useState<Shibori | null>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const gridRef = useRef<HTMLDivElement>(null)
 
   const view = useMemo(() => {
-    let r = showAll || filter ? rows : []
+    let r = showAll || filter || shibori ? rows : []
     if (filter) r = r.filter((row) => match(row[filter.key], filter.op, filter.text))
+    if (shibori) {
+      const keyOf = (caption: string) => columns.find((c) => c.caption === caption)?.key
+      r = r.filter((row) => matchShibori(row, shibori, keyOf))
+    }
     if (sort.length) {
       r = [...r].sort((a, b) => {
         for (const s of sort) {
@@ -188,7 +229,7 @@ export default function KanriList({
       })
     }
     return r
-  }, [rows, showAll, filter, sort])
+  }, [rows, showAll, filter, shibori, sort, columns])
 
   useEffect(() => {
     onViewChange?.(view)
@@ -229,6 +270,7 @@ export default function KanriList({
       }
       if (!value) return
       setFilter({ key: field, op, text: value })
+      setShibori(null)
       setShowAll(false)
       save(sk('field'), field)
       // 履歴：同じ値は先頭へ移し、10件まで
@@ -298,8 +340,11 @@ export default function KanriList({
   return (
     <div className="kanri-list">
       <div className="kanri-toolbar" style={hideToolbar ? { display: 'none' } : undefined}>
-        <Button size="sm" variant="light" className="border" onClick={() => { setShowAll(true); setFilter(null) }}>
+        <Button size="sm" variant="light" className="border" onClick={() => { setShowAll(true); setFilter(null); setShibori(null) }}>
           全表示
+        </Button>
+        <Button size="sm" variant="light" className="border" onClick={() => setShowShiboriDlg(true)}>
+          絞込
         </Button>
         <Button size="sm" variant="light" className="border" onClick={() => setShowSortDlg(true)}>
           並替
@@ -440,6 +485,26 @@ export default function KanriList({
         </table>
       </div>
 
+      <ShiboriDialog
+        show={showShiboriDlg}
+        columns={columns}
+        storeKey={sk('shibori')}
+        onMessage={onMessage}
+        onClose={(next) => {
+          setShowShiboriDlg(false)
+          if (next === undefined) return
+          setFilter(null)
+          if (next === null) {
+            // 解除＝全表示（現行 btnKaijo_Click：SetShiborikomiText("")・SetZen(True)）
+            setShibori(null)
+            setShowAll(true)
+          } else {
+            setShibori(next)
+            setShowAll(false)
+          }
+        }}
+      />
+
       <SortDialog
         show={showSortDlg}
         columns={columns}
@@ -498,6 +563,111 @@ function SortDialog({
             </Button>
           ),
         }}
+      />
+    </WinDialog>
+  )
+}
+/**
+ * 絞込（現行 FormShiborikomi）。配置・文字は FormShiborikomi.Designer.vb どおり（layouts/shiborikomi.json）。
+ *  - 項目は一覧の見出しから選ぶ。値・○（＝≒◎≧≦。1つだけ押せる）・×（NOT）・AND／OR
+ *  - 実行：項目の無い○の行は「n番目の対象項目を選択してください」、一覧に無い項目は「項目「…」はグリッドに存在しません」
+ *  - 解除：全表示にする。クリア：値・○・× を消す（項目は残す）
+ *  - 条件は閉じるときにブラウザに保存し、次に開いたときに戻す（現行は ini）
+ *  - 現行は一覧の横に出しっぱなしにできる小さい画面。Web版はダイアログで、実行・解除で閉じる（「実行後にパネルを閉じる」はいつも閉じる）
+ * onClose：undefined＝閉じただけ、null＝解除、Shibori＝実行
+ * 2026-12-04 古屋さん依頼「No.4 メニュー・共通の残り（No.65/67/68/69/70）」
+ */
+function ShiboriDialog({
+  show,
+  columns,
+  storeKey,
+  onMessage,
+  onClose,
+}: {
+  show: boolean
+  columns: KanriColumn[]
+  storeKey: string
+  onMessage: (title: string, message: string) => void
+  onClose: (next: Shibori | null | undefined) => void
+}) {
+  const [s, setS] = useState<Shibori>(() => load(storeKey, EMPTY_SHIBORI))
+  const captions = columns.filter((c) => !c.button).map((c) => c.caption)
+  const items = captions.map((c) => ({ value: c, label: c }))
+  const OPN: Record<string, Op> = { Equal: 'eq', Zenpo: 'zenpo', Fukumu: 'fukumu', Ijo: 'ijo', Ika: 'ika' }
+  const setRow = (i: number, patch: Partial<ShiboriRow>) => setS((cur) => ({ ...cur, rows: cur.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }))
+
+  const close = (next: Shibori | null | undefined, cur: Shibori = s) => {
+    save(storeKey, cur)
+    onClose(next)
+  }
+
+  const jikko = () => {
+    // 現行 ShiborikomiCheck
+    const msg1 = s.rows.map((r, i) => (r.op !== '' && r.field === '' ? `${i + 1}番目の対象項目を選択してください` : '')).filter((m) => m !== '')
+    if (msg1.length) {
+      onMessage('', msg1.join('\n'))
+      return
+    }
+    const bad = s.rows.map((r) => r.op !== '' && r.field !== '' && !captions.includes(r.field))
+    if (bad.some((b) => b)) {
+      const next = { ...s, rows: s.rows.map((r, i) => (bad[i] ? { ...r, op: '' as const, not: false } : r)) }
+      setS(next)
+      onMessage('', s.rows.filter((_, i) => bad[i]).map((r) => `項目「${r.field}」はグリッドに存在しません`).join('\n'))
+      return
+    }
+    close(s)
+  }
+
+  // 押すと色が変わるボタン（現行 Appearance = Button のチェックボックス。押したときの色は ControlDarkDark）
+  const toggle = (label: string, on: boolean, onClick: () => void, color?: string) => (
+    <Button size="sm" variant="light" className="border p-0" style={{ width: '100%', height: '100%', fontSize: 'inherit', background: on ? '#696969' : undefined, color: on ? '#fff' : color }} onClick={onClick}>
+      {label}
+    </Button>
+  )
+
+  const render: Record<string, ReactNode> = {
+    btnJikko: (
+      <Button size="sm" variant="light" onClick={jikko}>
+        実行
+      </Button>
+    ),
+    btnKaijo: (
+      <Button size="sm" variant="light" onClick={() => close(null)}>
+        解除
+      </Button>
+    ),
+    btnClear: (
+      <Button size="sm" variant="light" className="border" onClick={() => setS((cur) => ({ ...cur, rows: cur.rows.map((r) => ({ ...r, value: '', op: '', not: false })) }))}>
+        クリア
+      </Button>
+    ),
+  }
+  for (let i = 0; i < 5; i++) {
+    const r = s.rows[i]
+    for (const [name, op] of Object.entries(OPN)) {
+      const label = { eq: '＝', zenpo: '≒', fukumu: '◎', ijo: '≧', ika: '≦' }[op]
+      render[`${name}${i + 1}`] = toggle(label, r.op === op, () => setRow(i, { op: r.op === op ? '' : op }), '#99B4D1')
+    }
+    render[`Not${i + 1}`] = toggle('×', r.not, () => setRow(i, { not: !r.not }), 'HotPink')
+  }
+
+  return (
+    <WinDialog show={show} layout={shiboriLayout as DLayout} onHide={() => close(undefined)}>
+      <DesignerForm
+        layout={shiboriLayout as DLayout}
+        field={(c) => {
+          const m = /^(Field|Value)(\d)$/.exec(c.n)
+          if (m) {
+            const i = Number(m[2]) - 1
+            const r = s.rows[i]
+            if (m[1] === 'Field') return { value: r.field, items: r.field !== '' && !captions.includes(r.field) ? [{ value: r.field, label: r.field }, ...items] : items, onChange: (v) => setRow(i, { field: v }) }
+            return { value: r.value, onChange: (v) => setRow(i, { value: v }) }
+          }
+          if (c.n === 'radAnd' || c.n === 'radOr') return { checked: (c.n === 'radAnd') === s.and, onCheck: () => setS((cur) => ({ ...cur, and: c.n === 'radAnd' })) }
+          if (c.n === 'chkClose') return { checked: true, disabled: true }
+          return undefined
+        }}
+        render={render}
       />
     </WinDialog>
   )

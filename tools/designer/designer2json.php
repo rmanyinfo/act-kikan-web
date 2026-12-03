@@ -69,7 +69,7 @@ foreach ($lines as $ln) {
         continue;
     }
     // Me.X.Prop = value   /  Me.Prop = value（フォーム）
-    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|ReadOnly|Dock|Multiline|MaxLength)\s*=\s*(.+)$/u', $ln, $m)) {
+    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|ReadOnly|Dock|Multiline|MaxLength|MaxByteLength|NumericOnly|NumericHyphenOnly)\s*=\s*(.+)$/u', $ln, $m)) {
         $name = $m[1] !== '' ? $m[1] : '(form)';
         $c = $get($name);
         $prop = $m[2];
@@ -194,6 +194,16 @@ if (in_array('--layout', $args, true)) {
         }
         if (isset($c['maxLength']) && ctype_digit((string) $c['maxLength'])) {
             $o['max'] = (int) $c['maxLength'];
+        }
+        // 共通の入力欄 CustomTextBox の入力制限（2026-12-04 古屋さん依頼「共通の残り」）
+        // mb＝Shift_JIS のバイト数の上限（初めの 65535 は書かない）、num＝'n' 数字だけ（頭の「-」は可）／'nh' 数字とハイフン
+        if (isset($c['maxByteLength']) && ctype_digit((string) $c['maxByteLength']) && (int) $c['maxByteLength'] < 65535) {
+            $o['mb'] = (int) $c['maxByteLength'];
+        }
+        if (($c['numericOnly'] ?? '') === 'True') {
+            $o['num'] = 'n';
+        } elseif (($c['numericHyphenOnly'] ?? '') === 'True') {
+            $o['num'] = 'nh';
         }
         if (($c['borderStyle'] ?? '') === 'FixedSingle' || ($c['borderStyle'] ?? '') === 'Fixed3D') {
             $o['bs'] = $c['borderStyle'] === 'Fixed3D' ? '3d' : '1';

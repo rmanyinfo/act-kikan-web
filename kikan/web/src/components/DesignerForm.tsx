@@ -7,8 +7,11 @@
 //
 // GroupBox・Panel・TabPage の中の部品の座標は、現行と同じく親の左上からの相対。
 // 2026-12-02 古屋さん依頼「他の画面も Designer.vb の座標どおりに合わせる」
-import { useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useRef, useState, type ChangeEvent, type CompositionEvent, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { Button } from 'react-bootstrap'
+import type { Message } from '../api'
+import { applyLimit } from './inputLimit'
+import MessageDialog from './MessageDialog'
 import { Pos, PosGroup, ptPx } from './Pos'
 
 export interface DCtl {
@@ -29,6 +32,10 @@ export interface DCtl {
   ro?: boolean
   ml?: boolean
   max?: number
+  /** CustomTextBox の MaxByteLength（Shift_JIS のバイト数の上限） */
+  mb?: number
+  /** CustomTextBox の NumericOnly（'n'）・NumericHyphenOnly（'nh'） */
+  num?: string
   dock?: string
   auto?: boolean
   /** BorderStyle（'1'＝FixedSingle、'3d'＝Fixed3D） */
@@ -152,6 +159,10 @@ interface Props {
 
 export default function DesignerForm({ layout, field, onButton, disabled, render, text, buttonClass, show, back, children, onTab }: Props) {
   const [tabs, setTabs] = useState<Record<string, number>>({})
+  // 入力制限（現行 CustomTextBox。2026-12-04 古屋さん依頼「共通の残り」）
+  const [limitMsg, setLimitMsg] = useState<Message[]>([])
+  const pasted = useRef<string | undefined>(undefined)
+  const composing = useRef<{ n: string; prev: string } | undefined>(undefined)
   const kids = (parent?: string) => layout.ctls.filter((c) => (c.p ?? undefined) === parent)
 
   const draw = (c: DCtl): ReactNode => {
@@ -197,6 +208,36 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
       }
       case 'TextBox':
       case 'NumericUpDown': {
+        // 現行 CustomTextBox の入力制限（mb・num）。日本語入力の途中は調べず、確定したときに調べる
+        const lim = c.t === 'TextBox' && f?.onChange && (c.mb || c.num) ? { mb: c.mb, num: c.num } : undefined
+        const put = (prev: string, v: string, isPaste: boolean) => {
+          if (!lim) return f?.onChange?.(v)
+          const r = applyLimit(prev, v, lim, isPaste)
+          if (r.message) setLimitMsg([{ title: '入力制限', message: r.message }])
+          if (r.value !== null) f?.onChange?.(r.value)
+          else if (prev !== (f?.value ?? '')) f?.onChange?.(prev)
+        }
+        const onText = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+          if (composing.current?.n === c.n) return f?.onChange?.(e.target.value)
+          const isPaste = pasted.current === c.n
+          pasted.current = undefined
+          put(f?.value ?? '', e.target.value, isPaste)
+        }
+        const limitEvents = lim
+          ? {
+              onPaste: () => {
+                pasted.current = c.n
+              },
+              onCompositionStart: () => {
+                composing.current = { n: c.n, prev: f?.value ?? '' }
+              },
+              onCompositionEnd: (e: CompositionEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                const prev = composing.current?.prev ?? ''
+                composing.current = undefined
+                put(prev, e.currentTarget.value, false)
+              },
+            }
+          : {}
         const common = {
           className: 'win-input',
           value: f?.value ?? '',
@@ -209,7 +250,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
         return (
           <Pos key={c.n} {...box} style={font}>
             {c.ml ? (
-              <textarea {...common} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} />
+              <textarea {...common} {...limitEvents} onChange={onText} onBlur={f?.onBlur} />
             ) : (
               <input
                 {...common}
@@ -217,7 +258,8 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
                 type={f?.type === 'password' ? 'password' : 'text'}
                 inputMode={f?.inputMode}
                 placeholder={f?.placeholder}
-                onChange={(e) => f?.onChange?.(e.target.value)}
+                {...limitEvents}
+                onChange={onText}
                 onKeyDown={f?.onKeyDown}
                 onBlur={f?.onBlur}
                 autoComplete={f?.type === 'password' ? 'new-password' : 'off'}
@@ -315,6 +357,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
     <div className="win-canvas" style={{ width: layout.form.w, height: layout.form.h, background: back ?? winColor(layout.form.back) ?? '#F0F0F0', fontSize: ptPx(layout.form.pt) }}>
       {kids(undefined).map(draw)}
       {children}
+      <MessageDialog messages={limitMsg} onClose={setLimitMsg} />
     </div>
   )
 }

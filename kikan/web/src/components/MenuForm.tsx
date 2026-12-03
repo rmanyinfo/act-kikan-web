@@ -118,6 +118,11 @@ export default function MenuForm({ user, onLogout, onNavigate }: Props) {
       show(`「${a.title}」は移行対象外です。\n（プログラム一覧 No.${a.no}）`)
       return
     }
+    if (name === 'btnYoyakuDaicyo') {
+      // 現行 btnYoyakuDaicyo_Click → CallDaicyo(True)：ボタンから開くときは「本日・大中展示イベ（区分1）」で台帳を開く
+      openDaicyo('1', todayIso())
+      return
+    }
     if (a.kind === 'ready') {
       if (a.href) {
         onNavigate(a.href)
@@ -129,11 +134,6 @@ export default function MenuForm({ user, onLogout, onNavigate }: Props) {
       }
       return
     }
-    if (name === 'btnYoyakuDaicyo') {
-      // 現行: ボタンから開くときは「本日・大中展示イベ（区分1）」で台帳を開く
-      show(`「${a.title}」は準備中です。\n（プログラム一覧 No.${a.no}／区分 1・${todayIso().replace(/-/g, '/')} で開く予定）`)
-      return
-    }
     show(`「${a.title}」は準備中です。\n（プログラム一覧 No.${a.no}）`)
   }
 
@@ -141,8 +141,23 @@ export default function MenuForm({ user, onLogout, onNavigate }: Props) {
   const onDateChange = (v: string) => {
     setDate(v)
     if (!v) return
+    openDaicyo(DAICYO_RADIO_KBN[radio], v)
+  }
+
+  /**
+   * 予約台帳（No.5）を開く（現行 CallDaicyo：Act.Yoyaku.YoyakuDaicyoStart.exe に 区分「1」〜「5」と日付 yyyy/MM/dd を渡す）。
+   * No.5 ができたら menuActions の btnYoyakuDaicyo を ready にして href を書くと、「href?kbn=区分&date=yyyy/MM/dd」で開く。
+   * 現行は開いている台帳を閉じてから開き直す（Web版は同じタブで移るので、開き直すのと同じ）。
+   * 2026-12-04 古屋さん依頼「No.4 メニューのつなぎ（No.5 はつなぐところだけ）」
+   */
+  const openDaicyo = (kbn: string, iso: string) => {
     const a = MENU_ACTIONS.btnYoyakuDaicyo
-    show(`「${a.title}」は準備中です。\n（プログラム一覧 No.${a.no}／区分 ${DAICYO_RADIO_KBN[radio]}・${v.replace(/-/g, '/')} で開く予定）`)
+    const ymd = iso.replace(/-/g, '/')
+    if (a.kind === 'ready' && a.href) {
+      onNavigate(`${a.href}?${new URLSearchParams({ kbn, date: ymd }).toString()}`)
+      return
+    }
+    show(`「${a.title}」は準備中です。\n（プログラム一覧 No.${a.no}／区分 ${kbn}・${ymd} で開く予定）`)
   }
 
   const render = (n: MenuNode): ReactNode => {
