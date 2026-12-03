@@ -18,6 +18,8 @@ use App\Services\Yoyaku\YoyakuPrint;
 use App\Repositories\Yoyaku\YoyakuPrintRepository;
 use App\Services\Yoyaku\YoyakuHenTori;
 use App\Services\Yoyaku\YoyakuShorui;
+use App\Services\Yoyaku\MitumoriSakusei;
+use App\Services\Yoyaku\MitumoriSakuseiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -677,6 +679,18 @@ class No008ShisetuYoyakuController extends Controller
         $request->session()->put(self::SAIBAN_KEY, array_values(array_unique(array_slice($list, -50))));
 
         return response()->json(['yoyano' => $no]);
+    }
+
+    /**
+     * 見積作成（現行 btnPrtMitumori_Click の SetMitumoriTable）。作った見積番号を返し、画面は No.18 見積照会を開く
+     *   作業用の詳細の確認（「未登録の予約詳細データは、書類に反映されません。」）は画面で行う
+     * 2026-12-03 古屋さん依頼「見積：No.8「見積作成」・No.16 見積のみ登録（予約の残り）」
+     */
+    public function mitumori(Request $request, MitumoriSakuseiService $svc): JsonResponse
+    {
+        $v = $request->validate(['yoyano' => ['required', 'string', 'max:7']]);
+
+        return response()->json($svc->sakusei((string) $v['yoyano'], MitumoriSakusei::NO8, (int) date('Ymd')));
     }
 
     /** 部屋のコンボ（現行 SetShisetu）。heyacd を付けるとコンボに無い部屋コードを見る（現行 cmbHeya_Validating の m_code_HeyaComboChk） */

@@ -95,6 +95,7 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no008/touroku', [$sy, 'touroku']);
     // No.8 区切り4b（採番・新規作成・作業用テーブル）。2026-12-03 古屋さん依頼
     Route::post('/no008/saiban', [$sy, 'saiban']);
+    Route::post('/no008/mitumori', [$sy, 'mitumori']);  // 2026-12-03 古屋さん依頼「見積：No.8「見積作成」」
     Route::get('/no008/heya', [$sy, 'heya']);
     Route::post('/no008/shinki', [$sy, 'shinki']);
     Route::get('/no008/grid', [$sy, 'grid']);
