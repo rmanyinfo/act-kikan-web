@@ -322,6 +322,16 @@ Route::prefix('kingaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no050/check', [\App\Http\Controllers\Kingaku\No050ZandakaCheckController::class, 'check']);
 });
 
+// IS 一覧・集計・サポート（ログインが必要）
+// 2026-12-04 古屋さん依頼「一覧・集計・サポートと CSV」
+Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
+    // No.33 施設予約情報（2026-12-04 古屋さん依頼「一覧：No.33 施設予約情報」）
+    $sy = \App\Http\Controllers\Ichiran\No033ShisetuYoyakuJohoController::class;
+    Route::get('/no033/init', [$sy, 'init']);
+    Route::get('/no033/list', [$sy, 'list']);
+    Route::post('/no033/output', [$sy, 'output']);
+});
+
 // MS マスタメンテ（ログインが必要）
 // 2026-12-01 古屋さん依頼「見本画面（マスタメンテ1画面）」
 Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {

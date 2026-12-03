@@ -48,7 +48,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   // ── 予約タブ ＜一覧表・データ出力＞
   btnIventIchiran: { no: 31, title: 'イベント一覧表', kind: 'notyet' },
   btnYoyakuJokyoIchiran: { no: 32, title: '予約状況一覧表', kind: 'notyet' },
-  btnShisetuYoyakuJoho: { no: 33, title: '施設予約情報', kind: 'notyet' },
+  btnShisetuYoyakuJoho: { no: 33, title: '施設予約情報', kind: 'ready', href: '#/ichiran/no033' }, // 2026-12-04 一覧：No.33
   btnAzoneReidan: { no: 34, title: 'Aゾーン冷暖房指示書', kind: 'notyet' },
   btnYoyakuAtenaJoho: { no: 35, title: '予約宛名情報', kind: 'notyet' },
   // 現行もメーラーを起動するだけ（mailto:）なので、Web版でもそのまま動かす
