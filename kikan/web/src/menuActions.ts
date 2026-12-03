@@ -60,7 +60,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnSupDay: { no: 41, title: '日別サービス提供一覧', kind: 'notyet' },
   btnSupMon: { no: 42, title: '提携企業別月間集計', kind: 'notyet' },
   btnSupSum: { no: 43, title: 'サポートサービス実績集計', kind: 'notyet' },
-  btnSSNSum: { no: 44, title: '年度別実績一覧', kind: 'notyet' },
+  btnSSNSum: { no: 44, title: '年度別実績一覧', kind: 'ready', href: '#/ichiran/no044' }, // 2026-12-04 サポート：No.44
   // ── 集計・チェック関係タブ
   btnNyukinzumigakumisyoriIchiran: { no: 45, title: '入金済額未処理一覧', kind: 'ready', href: '#/kingaku/no045' }, // 2026-12-04 お金：No.45
   btnKanpuIchiran: { no: 46, title: '還付一覧表', kind: 'ready', href: '#/kingaku/no046' }, // 2026-12-04 お金：No.46

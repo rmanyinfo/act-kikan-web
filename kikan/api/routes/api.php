@@ -396,6 +396,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no034/output', [$rd, 'output']);
     // No.62 データ抽出（CSV出力）（2026-12-04 古屋さん依頼「CSV：No.62 データ抽出（CSV出力）」）
     Route::post('/no062/csv', [\App\Http\Controllers\Ichiran\No062CsvDataController::class, 'csv']);
+    // No.44 年度別実績一覧（2026-12-04 古屋さん依頼「サポート：No.44 年度別実績一覧」）
+    $ssn = \App\Http\Controllers\Ichiran\No044SsNendoController::class;
+    Route::get('/no044/init', [$ssn, 'init']);
+    Route::get('/no044/read', [$ssn, 'read']);
+    Route::post('/no044/output', [$ssn, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）
