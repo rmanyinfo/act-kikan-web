@@ -80,7 +80,14 @@ interface Dlg {
 /** 現行 nikkeiMisyoriCheck：表示中の行がすべて確定済（0 行のときも true） */
 const allKakutei = (rows: Row[]) => rows.every((r) => r.状態 === '確定済')
 
-export default function No030ShunyuKakutei({ onClose }: { onClose: () => void }) {
+/** yyyymmdd → yyyy-mm-dd（正しくなければ空） */
+const isoOfYmd = (v?: string) => (v && /^\d{8}$/.test(v) ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}` : '')
+
+/**
+ * shori：現行の起動の引数（入金日指定・入金確定日。どちらも利用終了日にする。No.49 収入日計表チェックの「収入確定」から開くとき）
+ * 2026-12-04 古屋さん依頼「お金：No.49 収入日計表チェック」で足した
+ */
+export default function No030ShunyuKakutei({ onClose, shori: shoriArg }: { onClose: () => void; shori?: string }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [dlg, setDlg] = useState<Dlg | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
@@ -91,7 +98,7 @@ export default function No030ShunyuKakutei({ onClose }: { onClose: () => void })
 
   const [status, setStatus] = useState<Status | null>(null)
   const [kak, setKak] = useState({ kak0: true, kak1: true, kak2: true, kak3: true })
-  const [shori, setShori] = useState(todayIso())
+  const [shori, setShori] = useState(isoOfYmd(shoriArg) || todayIso())
   const [rows, setRows] = useState<Row[]>([])
   const [pink, setPink] = useState<Set<number>>(new Set())
   const [cur, setCur] = useState<number | null>(null)
@@ -113,7 +120,8 @@ export default function No030ShunyuKakutei({ onClose }: { onClose: () => void })
 
   useEffect(() => {
     document.title = TITLE
-    loadStatus(false).catch(fail)
+    // 現行 DefDisp：起動の引数があれば、最新収入確定済日のあとで引数の日にする（2026-12-04 古屋さん依頼「お金：No.49 収入日計表チェック」）
+    loadStatus(isoOfYmd(shoriArg) !== '').catch(fail)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

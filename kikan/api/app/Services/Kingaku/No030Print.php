@@ -148,7 +148,7 @@ class No030Print
      * @param list<array<string, mixed>> $rows
      * @return list<string> 別紙の予約番号
      */
-    private function printNikkei(CellReport $x, array $rows, int $max, int $dansu, string $login): array
+    protected function printNikkei(CellReport $x, array $rows, int $max, int $dansu, string $login): array
     {
         $sheet = '収入日計表';
         $bessi = [];
@@ -217,7 +217,7 @@ class No030Print
      * @param array<string, mixed> $row
      * @param array<string, int>   $v
      */
-    private function line(CellReport $x, int $y, string $login, int $p, array $row, string $name, string $rieki, array $v): void
+    protected function line(CellReport $x, int $y, string $login, int $p, array $row, string $name, string $rieki, array $v): void
     {
         $x->text('**担当者名', $login, 0, $y);
         $x->cell('**発行日', new \DateTimeImmutable(), 0, $y);
@@ -236,7 +236,7 @@ class No030Print
      *
      * @param list<array<string, mixed>> $rows
      */
-    private function printBessi1(CellReport $x, array $rows, int $max, int $dansu, string $login): void
+    protected function printBessi1(CellReport $x, array $rows, int $max, int $dansu, string $login): void
     {
         $sheet = 'その他使用料日計表';
         $p = 1;
@@ -264,7 +264,7 @@ class No030Print
     }
 
     /** 現行 KaiPageNikkeiShori：改ページ・罫線の行を写す・見出し */
-    private function kaiPage(CellReport $x, int &$y, int &$p, int $max, string $sheet, ?array $row, string $login): void
+    protected function kaiPage(CellReport $x, int &$y, int &$p, int $max, string $sheet, ?array $row, string $login): void
     {
         if ($row === null) {
             return;
@@ -293,7 +293,7 @@ class No030Print
      * @param array<string, int> $b
      * @return array<string, int>
      */
-    private static function add(array $a, array $b): array
+    protected static function add(array $a, array $b): array
     {
         foreach ($b as $k => $v) {
             $a[$k] += $v;
@@ -316,7 +316,7 @@ class No030Print
     }
 
     /** 現行の書き方：空は書かない・「yyyy/MM/dd」は日付・文字は文字・数は数 */
-    private static function put(CellReport $x, string $name, mixed $v, int $dx = 0, int $dy = 0): void
+    protected static function put(CellReport $x, string $name, mixed $v, int $dx = 0, int $dy = 0): void
     {
         if ($v === null || $v === '' || is_bool($v)) {
             return;
@@ -330,7 +330,7 @@ class No030Print
         }
     }
 
-    private static function date(string $ymd): ?\DateTimeImmutable
+    protected static function date(string $ymd): ?\DateTimeImmutable
     {
         $d = \DateTimeImmutable::createFromFormat('!Ymd', $ymd);
 

@@ -312,6 +312,12 @@ Route::prefix('kingaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no048/list', [$nc, 'list']);
     Route::post('/no048/nikkei-check', [$nc, 'nikkeiCheck']);
     Route::post('/no048/nikkei', [$nc, 'nikkei']);
+    // No.49 収入日計表チェック（2026-12-04 古屋さん依頼「お金：No.49 収入日計表チェック」）
+    $sc = \App\Http\Controllers\Kingaku\No049ShunyuNikkeiCheckController::class;
+    Route::get('/no049/idou', [$sc, 'idou']);
+    Route::post('/no049/idou/sumi', [$sc, 'idouSumi']);
+    Route::get('/no049/list', [$sc, 'list']);
+    Route::post('/no049/nikkei', [$sc, 'nikkei']);
 });
 
 // MS マスタメンテ（ログインが必要）
