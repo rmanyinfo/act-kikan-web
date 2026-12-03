@@ -360,6 +360,10 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no057/init', [$bj, 'init']);
     Route::get('/no057/list', [$bj, 'list']);
     Route::post('/no057/output', [$bj, 'output']);
+    // No.58 補償金請求明細（2026-12-04 古屋さん依頼「一覧：No.58 補償金請求明細」）
+    $rh = \App\Http\Controllers\Ichiran\No058RyokinHosyoController::class;
+    Route::get('/no058/list', [$rh, 'list']);
+    Route::post('/no058/output', [$rh, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）

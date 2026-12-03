@@ -79,6 +79,8 @@ interface Props {
   alternateBg?: string
   /** 見出しのクリックで並べ替えない（現行 SortMode = NotSortable）。2026-12-04 No.51・52 で追加 */
   noSort?: boolean
+  /** 行番号の列を出さない（現行 RowHeadersVisible = False）。2026-12-04 No.58 補償金請求明細で追加 */
+  noRowNum?: boolean
 }
 
 const OPS: { op: Op; label: string }[] = [
@@ -156,6 +158,7 @@ export default function KanriList({
   onCellEdit,
   alternateBg,
   noSort = false,
+  noRowNum = false,
 }: Props) {
   const sk = (name: string) => `kanri:${storageKey}:${name}`
 
@@ -347,7 +350,7 @@ export default function KanriList({
         <table style={{ tableLayout: 'fixed' }}>
           <thead>
             <tr>
-              <th className="kanri-rownum" />
+              {!noRowNum && <th className="kanri-rownum" />}
               {columns.map((c) => {
                 const w = widths[c.key] ?? c.width ?? 100
                 return (
@@ -386,7 +389,7 @@ export default function KanriList({
                   onClick={() => choose(r)}
                   onDoubleClick={() => onOpen?.(r)}
                 >
-                  <td className="kanri-rownum">{i + 1}</td>
+                  {!noRowNum && <td className="kanri-rownum">{i + 1}</td>}
                   {columns.map((c) => (
                     <td
                       key={c.key}
