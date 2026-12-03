@@ -355,6 +355,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no056/init', [$gm, 'init']);
     Route::get('/no056/list', [$gm, 'list']);
     Route::post('/no056/output', [$gm, 'output']);
+    // No.57 備品別使用実績一覧表（2026-12-04 古屋さん依頼「集計：No.57 備品別使用実績一覧表」）
+    $bj = \App\Http\Controllers\Ichiran\No057BihinbetuShiyoZissekiController::class;
+    Route::get('/no057/init', [$bj, 'init']);
+    Route::get('/no057/list', [$bj, 'list']);
+    Route::post('/no057/output', [$bj, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）
