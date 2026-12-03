@@ -49,7 +49,7 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   btnIventIchiran: { no: 31, title: 'イベント一覧表', kind: 'ready', href: '#/ichiran/no031' }, // 2026-12-04 一覧：No.31
   btnYoyakuJokyoIchiran: { no: 32, title: '予約状況一覧表', kind: 'ready', href: '#/ichiran/no032' }, // 2026-12-04 一覧：No.32
   btnShisetuYoyakuJoho: { no: 33, title: '施設予約情報', kind: 'ready', href: '#/ichiran/no033' }, // 2026-12-04 一覧：No.33
-  btnAzoneReidan: { no: 34, title: 'Aゾーン冷暖房指示書', kind: 'notyet' },
+  btnAzoneReidan: { no: 34, title: 'Aゾーン冷暖房指示書', kind: 'ready', href: '#/ichiran/no034' }, // 2026-12-04 集計：No.34
   btnYoyakuAtenaJoho: { no: 35, title: '予約宛名情報', kind: 'ready', href: '#/ichiran/no035' }, // 2026-12-04 一覧：No.35
   // 現行もメーラーを起動するだけ（mailto:）なので、Web版でもそのまま動かす
   btnMail: { no: 36, title: 'メール送信', kind: 'ready' },

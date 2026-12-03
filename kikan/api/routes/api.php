@@ -389,6 +389,11 @@ Route::prefix('ichiran')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no059/init', [$ls, 'init']);
     Route::get('/no059/list', [$ls, 'list']);
     Route::post('/no059/output', [$ls, 'output']);
+    // No.34 Aゾーン冷暖房指示書（2026-12-04 古屋さん依頼「集計：No.34 Aゾーン冷暖房指示書」）
+    $rd = \App\Http\Controllers\Ichiran\No034ReidanboController::class;
+    Route::get('/no034/init', [$rd, 'init']);
+    Route::get('/no034/read', [$rd, 'read']);
+    Route::post('/no034/output', [$rd, 'output']);
 });
 
 // MS マスタメンテ（ログインが必要）
