@@ -503,6 +503,36 @@ class No008ShisetuYoyakuController extends Controller
         return response()->json(['ok' => true] + $r);
     }
 
+    /**
+     * 予約取消（現行 btnYoyakuTorikesi_Click）
+     * 2026-12-03 古屋さん依頼「No.8 施設予約 区切り4c（予約取消）」
+     */
+    public function torikesi(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['required', 'string', 'max:10'],
+            'tx' => ['required', 'array'],
+            'sel' => ['required', 'array'],
+            'chk' => ['required', 'array'],
+            'answers' => ['nullable', 'array'],
+            'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
+        ]);
+        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException('施設予約', '予約番号を正しく入力してください。', 422);
+        }
+        $form = SyosaiForm::fromRequest($v);
+        $answers = array_map(static fn ($a) => (bool) $a, is_array($v['answers'] ?? null) ? $v['answers'] : []);
+        try {
+            $r = $this->touroku->torikesi($this->opecd($request), (int) substr($no, 0, 2), (int) substr($no, 2, 5), $form, $answers, (string) ($v['sdhms'] ?? ''));
+        } catch (SyosaiStopException $e) {
+            return response()->json(['ok' => false, 'messages' => $e->messages, 'confirm' => $e->confirm, 'form' => $e->form, 'warnings' => $e->warnings,
+                'reloadGrid' => false]);
+        }
+
+        return response()->json(['ok' => true] + $r);
+    }
+
     // ================================================================ 区切り4b（採番・新規作成・作業用テーブル）2026-12-03
 
     /** 予約番号の採番（現行 btnSaiban_Click → YoyakuSaiban） */

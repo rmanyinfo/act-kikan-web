@@ -165,6 +165,16 @@ class No008ShisetuTourokuRepository extends BaseRepository
         $this->execute(DbException::INSERT, $this->sql(self::D . 'work_Insert'), $r);
     }
 
+    /**
+     * 予約詳細のキャンセル待ちの印（現行 f_yoyakusyosai_can_Update。予約取消では 0 にする）
+     * 2026-12-03 古屋さん依頼「No.8 施設予約 区切り4c（予約取消）」
+     */
+    public function syosaiCanUpdate(int $yn, int $yr, int $yoyeda, int $c1, int $c2, int $c3, int $rewymd): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'syosai_CanUpdate'),
+            ['canflg1' => $c1, 'canflg2' => $c2, 'canflg3' => $c3, 'rewymd' => $rewymd, 'ynendo' => $yn, 'yrenbn' => $yr, 'yoyeda' => $yoyeda]);
+    }
+
     public function workDelete(string $sdhms, int $opeid, int $yoyeda): void
     {
         $this->execute(DbException::DELETE, $this->sql(self::D . 'work_Delete'), ['sdhms' => $sdhms, 'opeid' => $opeid, 'yoyeda' => $yoyeda]);

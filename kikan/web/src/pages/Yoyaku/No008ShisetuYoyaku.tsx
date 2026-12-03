@@ -24,8 +24,11 @@
 //   ・一覧の「詳細」：台帳から来た予約（催事規模がコンボに無い）は「催事規模を入力し登録/更新してから…」、直したあとは「破棄してもよろしいですか。」を聞く。
 //     作業用の詳細（まだ予約詳細に無い）は開かない（現行も何もしない）
 //   ・現行どおり、予約を読む前・採番の前から入力欄に入れられる
-// まだのもの（押すと「準備中」）：予約取消（区切り4c）、帳票（区切り6）、子画面（区切り5）
-// 2026-12-03 古屋さん依頼「施設予約（No.8）区切り1（表示）」「No.8 施設予約 区切り4（登録・新規作成）」
+// 区切り4c：予約取消（btnYoyakuTorikesi_Click）
+//   ・台帳メモの確認・作業用の詳細・優先理由・担当者・「予約を取り消してもよろしいですか？」・還付の確認はサーバーが現行の順で返す（登録と同じ形）
+//   ・終わったら「取消が完了しました。」を出して予約を読み直す
+// まだのもの（押すと「準備中」）：帳票（区切り6）、子画面（区切り5）
+// 2026-12-03 古屋さん依頼「施設予約（No.8）区切り1（表示）」「No.8 施設予約 区切り4（登録・新規作成）」「区切り4c（予約取消）」
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -106,7 +109,7 @@ interface Confirm {
 type PostResult =
   | { ok: true; message: string; warnings: Message[]; form: Form }
   | { ok: false; messages: Message[]; confirm: Confirm | null; form: Form | null; warnings: Message[]; reloadGrid?: boolean }
-type Mode = '登録' | '点検' | '弾込'
+type Mode = '登録' | '点検' | '弾込' | '取消'
 const EMPTY: Form = { tx: {}, sel: {}, chk: {} }
 const today = () => {
   const d = new Date()
@@ -735,6 +738,9 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
         return post('点検', form(), {})
       case 'btnHikikomi':
         return post('弾込', form(), {})
+      case 'btnYoyakuTorikesi':
+        // 区切り4c 2026-12-03：予約取消（確認・止めるメッセージは登録と同じ形でサーバーが返す）
+        return post('取消', form(), {})
       case 'btnYoyRead':
         return void readYoyaku(yoyano)
       case 'btnKokRead':
@@ -757,11 +763,15 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
       }
     }
   }
-  /** 登録を送る（確認が返ってきたら答えを待つ。No.11 と同じ） */
+  /** 登録・予約取消を送る（確認が返ってきたら答えを待つ。No.11 と同じ） */
   const post = (mode: Mode, f: Form, answers: Record<string, boolean>) => {
     if (!y) return
     setBusy(true)
-    apiSend<PostResult>('POST', `${API}/touroku`, { yoyano: y.yoyano, mode, token: y.token, sdhms: sdhms.current, ...f, answers })
+    const req =
+      mode === '取消'
+        ? apiSend<PostResult>('POST', `${API}/torikesi`, { yoyano: y.yoyano, sdhms: sdhms.current, ...f, answers })
+        : apiSend<PostResult>('POST', `${API}/touroku`, { yoyano: y.yoyano, mode, token: y.token, sdhms: sdhms.current, ...f, answers })
+    req
       .then((r) => {
         if (r.ok) {
           pending.current = null

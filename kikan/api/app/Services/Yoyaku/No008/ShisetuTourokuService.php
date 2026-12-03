@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Yoyaku\No008;
 
+use App\Exceptions\KikanMessageException;
 use App\Repositories\Common\RyokinMasterRepository;
 use App\Repositories\Yoyaku\No008ShisetuTourokuRepository;
 use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
@@ -42,7 +43,12 @@ use App\Services\Yoyaku\YoyakuSyosaiKoshinService;
  *     「登録が完了しました。」を出していた。Web版は全部を1つのトランザクションで行い、止めたら何も書かない
  *   ・顧客の次回予約日は、現行は顧客の全部の列と違反（f_ihan）を読んだ値のまま書き戻していた。Web版は変わる nexymd だけを書く
  *   ・料金計算の共有変数（ModuleSiyouryoCalc）は、1回の登録で1つの SiyouryoCalc を使う
- * 2026-12-03 古屋さん依頼「No.8 施設予約 区切り4（登録・新規作成）」
+ * 区切り4c：予約取消（btnYoyakuTorikesi_Click → KyotuTorikesiSyori）。
+ *   台帳メモの確認 → 作業用の詳細があれば止める → 優先理由 → 担当者 →「予約を取り消してもよろしいですか？」→ 入金済額の還付の確認
+ *   → 全部の詳細を取消（SyosaiTorikesiSyori）→ 他部屋規制の印をはずす（Torikesi_Kiseikaijyo）→ 予約共通を取消（処理番号 53・段階 7）
+ *   ・現行は詳細1件ごと・予約共通をそれぞれ別に確定していた。Web版は全部を1つのトランザクションで行い、止めたら何も書かない
+ *   ・予約共通には画面の値も入れる（現行 KyotuBFToAF → GetInputData）
+ * 2026-12-03 古屋さん依頼「No.8 施設予約 区切り4（登録・新規作成）」「区切り4c（予約取消）」
  */
 class ShisetuTourokuService
 {
@@ -953,6 +959,183 @@ class ShisetuTourokuService
         return false;
     }
 
+    // ================================================================ 予約取消（btnYoyakuTorikesi_Click）区切り4c 2026-12-03
+
+    /** 台帳メモの確認（現行 FormMemochk。No.11 の取消と同じ画面） */
+    private const MEMO_MSG = "台帳メモが登録されている時間帯があります。\n取消する予約に関連したメモ情報は、メモ画面でクリアしてください";
+
+    /**
+     * @param array<string, bool> $answers
+     * @return array{message:string, warnings:list<array{title:string,message:string}>, form:array<string,mixed>}
+     */
+    public function torikesi(int $opecd, int $yn, int $yr, SyosaiForm $f, array $answers, string $sdhms): array
+    {
+        $this->workDeleteFrom = null;
+        $this->reloadGrid = false;
+
+        return $this->repo->tx(function () use ($opecd, $yn, $yr, $f, $answers, $sdhms) {
+            $this->opecd = $opecd;
+            $this->yn = $yn;
+            $this->yr = $yr;
+            $this->f = $f;
+            $this->answers = $answers;
+            $this->warnings = [];
+            $this->sdhms = $sdhms;
+            $this->isNew = false;
+            $bf = $this->koshinRepo->kyotu($yn, $yr);
+            if ($bf === null) {
+                $this->stop('予約情報が見つかりませんでした。');
+            }
+            $this->BF = $bf;
+            $this->grid = $this->shinki->grid($yn, $yr, $sdhms, $opecd);
+            // 現行は取消済・収入確定済のとき「予約取消」を押せない。画面を通さずに送られたときのため
+            $kyokab = (int) $bf['kyokab'];
+            if ((int) $bf['kakflg'] === 2 || ($kyokab !== 0 && $kyokab <= 20190930)) {
+                $this->stop('収入確定が終わっているため、データの変更はできません。');
+            }
+            if ((int) $bf['torflg'] === 2 || trim((string) $bf['dankai']) === '7') {
+                $this->stop('取消できません。');
+            }
+
+            // 台帳メモ（一覧の「メモ」に印がある詳細があれば。現行 chk_Memo）
+            foreach ($this->grid as $g) {
+                if (! empty($g['work'])) {
+                    continue;
+                }
+                $m = $this->repo8->memoCount(trim((string) $g['sisecd']), trim((string) $g['heyacd']), (int) $g['siyoub']);
+                if ($m['a'] + $m['p'] + $m['n'] > 0) {
+                    $this->askOrStop('memo', self::MEMO_MSG, false, [
+                        'title' => '台帳メモ確認', 'okText' => "メモ情報は確認済み\nそのまま予約を取消する", 'cancelText' => 'メモ情報を確認してから取消します',
+                    ]);
+                    break;
+                }
+            }
+            foreach ($this->grid as $g) {
+                if (! empty($g['work'])) {
+                    $this->stop('未登録の予約詳細があるため取り消しできません。');
+                }
+            }
+            if ($f->c('ChkUsen') && $f->s('cmbYusen') === '') {
+                $this->stop('優先理由を登録してから取消してください。');
+            }
+            if ($f->s('cmbTanto1') === '' && $f->s('cmbTanto2') === '') {
+                $this->stop('担当者名を登録してから取消してください。');
+            }
+            $this->askOrStop('torikesi', '予約を取り消してもよろしいですか？');
+            $seisum = (int) $bf['seisum'];
+            if ($seisum > 0 && (int) $bf['penar'] === 0 && $seisum === (int) $bf['nyukin']) {
+                if (! $this->ask('kanpu', '入金済額を還付しますか？', true)) {
+                    $this->stop('請求書を削除するか、ペナルティを登録してから取消してください。');
+                }
+            }
+
+            try {
+                $this->kyotuTorikesiSyori();
+            } catch (KikanMessageException $e) {
+                $this->warnings = [...$this->warnings, ...$this->koshin->warnings];
+                throw new SyosaiStopException([['title' => $e->title, 'message' => $e->getMessage()], ['title' => self::TITLE, 'message' => '取消に失敗しました。']],
+                    null, $this->f->toArray(), $this->warnings);
+            }
+            $this->warnings = [...$this->warnings, ...$this->koshin->warnings];
+
+            return ['message' => '取消が完了しました。', 'warnings' => $this->warnings, 'form' => $this->f->toArray()];
+        });
+    }
+
+    /** 現行 KyotuTorikesiSyori */
+    private function kyotuTorikesiSyori(): void
+    {
+        $this->AF = $this->BF;
+        $this->getInputData();
+        $max = (int) $this->AF['maxeda'];
+        for ($i = 1; $i <= $max; $i++) {
+            $this->syosaiTorikesiSyori($i);
+        }
+        for ($i = 1; $i <= $max; $i++) {
+            $this->torikesiKiseikaijyo($i);
+        }
+        // 現行 ReadYoyakuSyosaiSumTrn（詳細の合計を予約共通へ）は kyotuAndRireki の中で行う
+        $this->AF['torflg'] = 2;
+        $this->AF['tekiflg'] = 0;
+        $this->AF['kftng'] = 0;
+        $this->AF['sftng'] = 0;
+        $this->koshin->kyotuAndRireki($this->opecd, '53', $this->AF);
+    }
+
+    /** 現行 SyosaiTorikesiSyori（詳細1件の取消） */
+    private function syosaiTorikesiSyori(int $ye): void
+    {
+        $d = $this->koshinRepo->syosai($this->yn, $this->yr, $ye);
+        if ($d === null) {
+            throw new KikanMessageException(self::TITLE, '予約詳細の読込に失敗しました。');
+        }
+        if ((int) $d['torflg'] === 2) {
+            return;
+        }
+        // 現行は、取消済でない詳細1件ごとに、一覧の全部の詳細のキャンセル待ちの印を 0 にし、予約状況のキャンセル待ちも 0 にする（現行どおり）
+        foreach ($this->grid as $g) {
+            $this->repo->syosaiCanUpdate($this->yn, $this->yr, (int) $g['yoyeda'], 0, 0, 0, $this->today);
+            $set = [];
+            $h = [trim((string) $g['siyouh1']), trim((string) $g['siyouh2'])];
+            foreach ([1 => 'A', 2 => 'P', 3 => 'N'] as $n => $t) {
+                if (in_array($t, $h, true) || in_array('Z', $h, true)) {
+                    $set["canc{$n}"] = 0;
+                }
+            }
+            if ($set === []) {
+                continue; // 現行は時間帯が無いと SQL が誤りになり、ここから後をしない（時間帯の無い詳細は無い）
+            }
+            $ymd = (int) $g['siyoub'];
+            $sise = trim((string) $g['sisecd']);
+            $hey = trim((string) $g['heyacd']);
+            $this->koshinRepo->kiseiSetByHeya($ymd, $sise, $hey, $set);
+            $bun = $this->koshinRepo->bunkatuheya($sise, $hey);
+            if ($bun !== null) {
+                for ($n = 1; $n <= 30; $n++) {
+                    $b = YoyakuJyokyoSyosaiService::buncd($bun, $n);
+                    if ($b !== '') {
+                        $this->koshinRepo->kiseiSetByHeya($ymd, $sise, $b, $set);
+                    }
+                }
+            }
+        }
+        foreach (['skijyr', 'schokr', 'syosir', 'bihinr', 'reir', 'denkis', 'denkir', 'suidos', 'suidor', 'telr', 'reihosei', 'cyusyar', 'zatur',
+            'syoflg', 'bihflg', 'kihonr', 'akijun', 'pkijun', 'nkijun', 'akihon', 'pkihon', 'nkihon', 'atanka', 'ptanka', 'ntanka',
+            'wariflg', 'warikin', 'canflg1', 'canflg2', 'canflg3', 'sskijyg', 'sschokg', 'tekiflg', 'kftng', 'sftng', 'kgritu'] as $c) {
+            $d[$c] = 0;
+        }
+        $g = (int) $d['penar'];
+        $g += (int) $d['kgflg1'] === 0 ? (int) $d['cyosgk1'] : -(int) $d['cyosgk1'];
+        $g += (int) $d['kgflg2'] === 0 ? (int) $d['cyosgk2'] : -(int) $d['cyosgk2'];
+        $d['gokeir'] = $g;
+        $d['mgokeir'] = 0;
+        $d['torflg'] = 2;
+        $this->koshin->main($this->opecd, $d);
+    }
+
+    /** 現行 Torikesi_Kiseikaijyo（この詳細を規制元にしている予約状況の印をはずす。現行 jyokyo_torikesi） */
+    private function torikesiKiseikaijyo(int $ye): void
+    {
+        $d = $this->koshinRepo->syosai($this->yn, $this->yr, $ye);
+        if ($d === null) {
+            throw new KikanMessageException(self::TITLE, '予約詳細の読込に失敗しました。');
+        }
+        $ymd = (int) $d['siyoub'];
+        $no = $this->yn * 100000 + $this->yr;
+        foreach ([1, 2, 3] as $n) {
+            $this->koshinRepo->kiseiSetByYoyaku($ymd, '', $n, $no, $ye, ["kisei{$n}" => '', "kbiko{$n}" => '', "jkisei{$n}" => 0, "canc{$n}" => 0]);
+        }
+        foreach ([1, 2, 3] as $n) {
+            $this->koshinRepo->kiseiSetByYoyaku($ymd, 'o_', $n, $no, $ye, ["o_kisei{$n}" => '', "o_kbiko{$n}" => '', "o_jkisei{$n}" => 0]);
+        }
+        foreach ([1, 2, 3] as $n) {
+            $this->koshinRepo->kiseiSetByYoyaku($ymd, '', $n, $no, $ye, ["c_yoyano{$n}" => 0, "c_yoyeda{$n}" => 0]);
+        }
+        foreach ([1, 2, 3] as $n) {
+            $this->koshinRepo->kiseiSetByYoyaku($ymd, 'o_', $n, $no, $ye, ["o_c_yoyano{$n}" => 0, "o_c_yoyeda{$n}" => 0]);
+        }
+    }
+
     private function warn(string $message): void
     {
         $this->warnings[] = ['title' => self::TITLE, 'message' => $message];
@@ -965,20 +1148,22 @@ class ShisetuTourokuService
     }
 
     /** 確認（答えがまだなら画面に聞く。答えてあればその答え。現行はどれも2つ目のボタン（キャンセル・いいえ）が初めの選択） */
-    private function ask(string $id, string $message, bool $yesNo = false): bool
+    /** @param array{title?:string, okText?:string, cancelText?:string} $opt */
+    private function ask(string $id, string $message, bool $yesNo = false, array $opt = []): bool
     {
         if (array_key_exists($id, $this->answers)) {
             return (bool) $this->answers[$id];
         }
         throw new SyosaiStopException([], [
-            'id' => $id, 'title' => self::TITLE, 'message' => $message, 'yesNo' => $yesNo,
-            'okText' => null, 'cancelText' => null, 'defaultCancel' => true, 'proceedOnCancel' => false,
+            'id' => $id, 'title' => $opt['title'] ?? self::TITLE, 'message' => $message, 'yesNo' => $yesNo,
+            'okText' => $opt['okText'] ?? null, 'cancelText' => $opt['cancelText'] ?? null, 'defaultCancel' => true, 'proceedOnCancel' => false,
         ], $this->f->toArray(), $this->warnings);
     }
 
-    private function askOrStop(string $id, string $message, bool $yesNo = false): void
+    /** @param array{title?:string, okText?:string, cancelText?:string} $opt */
+    private function askOrStop(string $id, string $message, bool $yesNo = false, array $opt = []): void
     {
-        if (! $this->ask($id, $message, $yesNo)) {
+        if (! $this->ask($id, $message, $yesNo, $opt)) {
             $this->stop('');
         }
     }
