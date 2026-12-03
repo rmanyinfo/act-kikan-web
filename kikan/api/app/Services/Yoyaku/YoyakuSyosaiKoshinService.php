@@ -673,6 +673,114 @@ class YoyakuSyosaiKoshinService
     }
 
     /**
+     * 備品予約の登録（現行 f_bihinyoyakuDAO.UpdateBihinYoyakuTrn）
+     *
+     * 見積（段階 M）でなければ、消す行の数を備品の予約状況から引き、登録する行は前の数との差を足して在庫を確かめる（セットは内訳ごと）。
+     * そのあと種類（1：備品 2：雑収入）の備品予約を消して入れ直し、予約詳細の備品料・雑収入・合計と予約共通（処理番号 72）を書く。
+     * 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）雑収入・設備備品」
+     *
+     * @param list<array<string, mixed>> $list 登録する備品予約（f_bihinyoyaku の列）
+     * @param list<array<string, mixed>> $del  数が 0 になった行（キーと前の数 chozen〜chogo）
+     */
+    public function bihinUpdate(int $opecd, int $yn, int $yr, int $ye, array $list, array $del, int $selType): void
+    {
+        $K = $this->repo->kyotu($yn, $yr);
+        $S = $this->repo->syosai($yn, $yr, $ye);
+        if ($K === null || $S === null) {
+            throw new KikanMessageException('登録エラー', '備品予約の登録に失敗しました。');
+        }
+        $siyoub = (int) $S['siyoub'];
+        $uchiwake = function (array $b): array {
+            $uchi = $this->repo->setuchiwake((int) $b['syosyb'], (string) $b['daibun'], (string) $b['chubun'], (string) $b['syobun'],
+                (int) $b['kikacd'], (string) $b['hsiscd'], (string) $b['hheycd']);
+            if (count($uchi) === 0) {
+                throw new KikanMessageException('登録エラー', '備品種別：' . $b['daibun'] . $b['chubun'] . $b['syobun'] . "\nセット内訳マスターがありません");
+            }
+
+            return $uchi;
+        };
+        if ((string) $K['dankai'] !== 'M') {
+            // キャンセル分
+            foreach ($del as $b) {
+                if ((string) $b['daibun'] === '00') {
+                    foreach ($uchiwake($b) as $u) {
+                        $this->bihinJyokyoMinus($siyoub, $u, $b, (int) $u['kosu']);
+                    }
+                } else {
+                    $this->bihinJyokyoMinus($siyoub, $b, $b, 1);
+                }
+            }
+            // 更新分
+            foreach ($list as $b) {
+                $old = $this->repo->bihinRead(['ynendo' => $yn, 'yrenbn' => $yr, 'yoyeda' => $ye] + $b);
+                if ((string) $b['daibun'] === '00') {
+                    foreach ($uchiwake($b) as $u) {
+                        $set = $this->repo->bihinkyotu(['syosyb' => $u['setsyu'], 'daibun' => $u['setdai'], 'chubun' => $u['setchu'], 'syobun' => $u['setsyo'],
+                            'kikacd' => $u['setkik'], 'hsiscd' => $u['setsis'], 'hheycd' => $u['sethey']]);
+                        if ($set === null) {
+                            throw new KikanMessageException('登録エラー', '備品予約の登録に失敗しました。');
+                        }
+                        $this->bihinJyokyoPlus($siyoub, $u, $b, $old, (int) $u['kosu'], $set);
+                    }
+                } else {
+                    $this->bihinJyokyoPlus($siyoub, $b, $b, $old, 1, null);
+                }
+            }
+        }
+        $this->repo->bihinDeleteBySel($yn, $yr, $ye, $selType);
+        foreach ($list as $b) {
+            $this->repo->bihinInsert($b);
+        }
+        $S['bihflg'] = count($list) > 0 ? 1 : 0;
+        $S['bihinr'] = $this->repo->bihinGokei($yn, $yr, $ye) + $this->repo->cyusyaGokei($yn, $yr, $ye);
+        $S['zatur'] = $this->repo->zatuGokei($yn, $yr, $ye);
+        $i = static fn (string $c): int => (int) $S[$c];
+        $S['gokeir'] = $i('skijyr') + $i('schokr') + $i('syosir') + $i('bihinr') + $i('reir') + $i('denkir') + $i('suidor') + $i('telr')
+            + $i('reihosei') + $i('cyusyar') + $i('zatur') + $i('penar') - $i('warikin');
+        $S['rewymd'] = $this->today;
+        $this->syosaiAndRireki($opecd, $S);
+        $this->kyotuAndRireki($opecd, '72', $K);
+    }
+
+    /**
+     * 備品の予約状況に、登録する数と前の数の差を足し、在庫を確かめる（現行 UpdateBihinYoyakuTrn の「更新分」）
+     *
+     * @param array<string, mixed>      $key 備品の予約状況のキーを持つ行（セットは内訳の行）
+     * @param array<string, mixed>      $b   登録する備品予約
+     * @param array<string, mixed>|null $old 登録済みの同じ備品（無ければ null）
+     * @param array<string, mixed>|null $set セットの備品共通（在庫不足のときの名前に使う。セットでなければ null）
+     */
+    private function bihinJyokyoPlus(int $taiymd, array $key, array $b, ?array $old, int $kosu, ?array $set): void
+    {
+        $k = ['syosyb' => (int) $key['syosyb'], 'daibun' => (string) $key['daibun'], 'chubun' => (string) $key['chubun'], 'syobun' => (string) $key['syobun'],
+            'kikacd' => (int) $key['kikacd'], 'hsiscd' => (string) $key['hsiscd'], 'hheycd' => (string) $key['hheycd']];
+        $j = $this->repo->bihinJyokyoWithInsert(['taiymd' => $taiymd] + $k, $this->today);
+        $kyotu = $this->repo->bihinkyotu($k);
+        if ($kyotu === null) {
+            throw new KikanMessageException('登録エラー', '備品予約の登録に失敗しました。');
+        }
+        $slots = ['chozen' => '越前', 'gozen' => '午前', 'gogo' => '午後', 'yakan' => '夜間', 'chogo' => '越後'];
+        foreach (array_keys($slots) as $c) {
+            $j[$c] = (int) $j[$c] + (((int) $b[$c] - (int) ($old[$c] ?? 0)) * $kosu);
+        }
+        $zaiko = (int) $kyotu['zaiko'];
+        foreach ($slots as $c => $nm) {
+            if ($zaiko - (int) $j[$c] < 0) {
+                // 名前はセットならセットの備品、そうでなければその備品（現行どおり）
+                $m = $set ?? $kyotu;
+                $code = $this->repo->bihsybName((string) $m['daibun'] . $m['chubun'] . $m['syobun']);
+                $heya = $this->repo->heya((string) $m['hsiscd'], (string) $m['hheycd']);
+                if ($code === null || $heya === null) {
+                    throw new KikanMessageException('登録エラー', '備品予約の登録に失敗しました。');
+                }
+                throw new KikanMessageException('在庫不足エラー', "在庫不足が発生しました。\n\n時間帯：{$nm}\n備品名：{$code}\n規格名：{$m['kikanm']}\n保管場所名：{$heya['heyanm']}\n不足数：" . ($zaiko - (int) $j[$c]));
+            }
+        }
+        $j['rewymd'] = $this->today;
+        $this->repo->bihinJyokyoUpdate($j);
+    }
+
+    /**
      * @param array<string, mixed> $key 備品の予約状況のキー（syosyb・daibun・…・hheycd）を持つ行
      * @param array<string, mixed> $b   消す備品予約
      */

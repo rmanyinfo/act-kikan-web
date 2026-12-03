@@ -17,6 +17,7 @@ use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
 use App\Services\Yoyaku\No011\SyosaiTourokuService;
 use App\Services\Yoyaku\No011\SyoshituService;
+use App\Services\Yoyaku\No011\ZatuService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -64,6 +65,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         private readonly YoyakuSyosaiKoshinRepository $koshinRepo,
         private readonly SyosaiTourokuService $touroku,
         private readonly SyoshituService $syoshitu,
+        private readonly ZatuService $zatu,
     ) {
     }
 
@@ -577,5 +579,43 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         $opecd = No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
 
         return response()->json($this->syoshitu->touroku($opecd, $yn, $yr, $ye, self::syoshituState($v['state'])));
+    }
+    // ================================================================ 区切り5 子画面「雑収入一覧」（現行 FormSubZatu）2026-12-03
+
+    /** 開く（予約詳細の備品使用中を付ける。使用中なら確認を返す） */
+    public function zatuOpen(Request $request): JsonResponse
+    {
+        $v = $request->validate(['force' => ['nullable', 'boolean']]);
+        [$yn, $yr, $ye] = $this->key3($request);
+
+        return response()->json($this->zatu->open($yn, $yr, $ye, (bool) ($v['force'] ?? false)));
+    }
+
+    /** 閉じる（備品使用中をはずす） */
+    public function zatuClose(Request $request): JsonResponse
+    {
+        [$yn, $yr, $ye] = $this->key3($request);
+        $this->zatu->close($yn, $yr, $ye);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** 登録（行のキー → 越前〜越後の数） */
+    public function zatuTouroku(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'q' => ['present', 'array'],
+            'q.*' => ['array', 'size:5'],
+            'q.*.*' => ['nullable', 'string', 'max:10'],
+            'uketuk' => ['nullable', 'string', 'max:5'],
+            'saisyu' => ['nullable', 'string', 'max:5'],
+            'answers' => ['nullable', 'array'],
+        ]);
+        [$yn, $yr, $ye] = $this->key3($request);
+        $opecd = No023SeikyuJohoController::valInt((string) $request->session()->get('login_id', '0'));
+        $answers = array_map(static fn ($x) => (bool) $x, (array) ($v['answers'] ?? []));
+        $q = array_map(static fn ($r) => array_map(static fn ($x) => (string) ($x ?? ''), array_values((array) $r)), (array) $v['q']);
+
+        return response()->json($this->zatu->touroku($opecd, $yn, $yr, $ye, $q, (string) ($v['uketuk'] ?? ''), (string) ($v['saisyu'] ?? ''), $answers));
     }
 }

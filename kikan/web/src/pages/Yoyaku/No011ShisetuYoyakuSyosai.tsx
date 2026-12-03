@@ -23,6 +23,7 @@ import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../com
 import MessageDialog from '../../components/MessageDialog'
 import layout from '../../layouts/no011.json'
 import No011SyoshituDialog from './No011SyoshituDialog'
+import No011ZatuDialog from './No011ZatuDialog'
 
 const TITLE = '予約詳細'
 const API = '/yoyaku/no011'
@@ -79,7 +80,7 @@ interface Confirm {
   proceedOnCancel: boolean
 }
 /** 送る種類（登録・取消・子画面を開く前の登録） */
-type Kind = 'touroku' | 'torikesi' | 'syoshitu'
+type Kind = 'touroku' | 'torikesi' | 'syoshitu' | 'zatu'
 type PostResult =
   | { ok: true; message: string; warnings: Message[]; form: Form }
   | { ok: false; messages: Message[]; confirm: Confirm | null; form: Form | null; warnings: Message[] }
@@ -129,7 +130,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [busy, setBusy] = useState(false)
   // 開いている子画面（2026-12-03 区切り5）
-  const [sub, setSub] = useState<'syoshitu' | null>(null)
+  const [sub, setSub] = useState<'syoshitu' | 'zatu' | null>(null)
   // 確認の答えを待っている登録・取消（押したときの画面の値と、それまでの答え）
   const pending = useRef<{ kind: Kind; form: Form; answers: Record<string, boolean>; back: Form | null } | null>(null)
 
@@ -162,7 +163,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     if (!d) return
     setBusy(true)
     // 子画面のボタンは、先に登録してから開く（現行 btnSyosituEdit_Click：CheckAndEdit → TourokuShori(False)。完了のメッセージは出さない）
-    const isSub = kind === 'syoshitu'
+    const isSub = kind === 'syoshitu' || kind === 'zatu'
     apiSend<PostResult>('POST', `${API}/${isSub ? 'touroku' : kind}`, { yoyano, eda, kakutei, disp, token: d.token, ...form, memo: d.memo, answers, sub: isSub })
       .then((r) => {
         if (r.ok) {
@@ -304,6 +305,12 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   const onButton = (n: string) => {
     if (n === 'btnClose') return onClose()
     if (n === 'btnSyosituEdit' && d) return post('syoshitu', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
+    if (n === 'btnZatuEdit' && d) {
+      // 本番時間が無ければ止める（現行 btnZatuEdit_Click）
+      if ((d.tx.txtHsta1 ?? '') === '' && (d.tx.txtHsta2 ?? '') === '' && (d.tx.txtHsta3 ?? '') === '')
+        return setMessages([{ title: TITLE, message: '雑収入は本番時間を登録してから入力してください' }])
+      return post('zatu', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
+    }
     if ((n === 'btnTouroku' || n === 'btnTorikesi') && d) {
       return post(n === 'btnTouroku' ? 'touroku' : 'torikesi', { tx: d.tx, sel: d.sel, chk: d.chk }, {})
     }
@@ -381,6 +388,18 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
           eda={eda}
           onClose={() => {
             // 閉じたら予約を読み直す（現行 ReadSyosituData・ReadShoriMain）
+            setSub(null)
+            void read()
+          }}
+        />
+      )}
+      {sub === 'zatu' && (
+        <No011ZatuDialog
+          yoyano={yoyano}
+          eda={eda}
+          tanto={combos?.tanto ?? []}
+          onClose={() => {
+            // 閉じたら予約を読み直す（現行 ReadZatuData・ReadShoriMain）
             setSub(null)
             void read()
           }}

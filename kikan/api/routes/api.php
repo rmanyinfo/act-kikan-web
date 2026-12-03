@@ -77,6 +77,10 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no011/syoshitu', [$ys, 'syoshitu']);
     Route::post('/no011/syoshitu/cell', [$ys, 'syoshituCell']);
     Route::post('/no011/syoshitu/touroku', [$ys, 'syoshituTouroku']);
+    // No.11 区切り5 子画面「雑収入一覧」（現行 FormSubZatu）。2026-12-03 古屋さん依頼
+    Route::post('/no011/zatu/open', [$ys, 'zatuOpen']);
+    Route::post('/no011/zatu/close', [$ys, 'zatuClose']);
+    Route::post('/no011/zatu/touroku', [$ys, 'zatuTouroku']);
 });
 
 // SK 請求（ログインが必要）

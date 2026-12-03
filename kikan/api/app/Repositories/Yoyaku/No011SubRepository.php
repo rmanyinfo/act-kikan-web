@@ -50,6 +50,34 @@ class No011SubRepository extends BaseRepository
         return $this->select($this->sql(self::D . 'jyokyo_ListBySise'), ['taiymd' => $taiymd, 'sisecd' => $sisecd]);
     }
 
+    // ---------------------------------------------------------------- 雑収入（FormSubZatu）
+
+    /**
+     * 雑収入の一覧（単価は使用日の適用日で選ぶ）
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function zatuList(int $tekiymd): array
+    {
+        return $this->select($this->sql(self::D . 'zatu_List'), ['tekiymd' => $tekiymd]);
+    }
+
+    /**
+     * 登録済みの雑収入（現行 ReadBihinYoyakuList の 2）
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function zatuYoyakuList(int $ynendo, int $yrenbn, int $yoyeda): array
+    {
+        return $this->select($this->sql(self::D . 'bihin_ReadListZatu'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'yoyeda' => $yoyeda]);
+    }
+
+    /** 予約詳細の備品使用中（bihuse）を付ける・はずす */
+    public function setBihuse(int $ynendo, int $yrenbn, int $yoyeda, int $bihuse): void
+    {
+        $this->execute(DbException::UPDATE, $this->sql(self::D . 'syosai_SetBihuse'), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'yoyeda' => $yoyeda, 'bihuse' => $bihuse]);
+    }
+
     /** @param array<string, mixed> $r */
     public function syoshituInsert(array $r): void
     {

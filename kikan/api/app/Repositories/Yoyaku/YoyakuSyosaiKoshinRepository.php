@@ -183,6 +183,57 @@ class YoyakuSyosaiKoshinRepository extends BaseRepository
         $this->execute(DbException::UPDATE, $sql, self::pick($sql, $r));
     }
 
+    // ---------------------------------------------------------------- 備品予約の登録（現行 UpdateBihinYoyakuTrn）
+    // 2026-12-03 古屋さん依頼「No.8・No.11 区切り5（子画面）雑収入・設備備品」
+
+    /**
+     * 登録済みの備品予約1件（現行 f_bihinyoyakuDAO.ReadBihinYoyakuTrn。無ければ null）
+     *
+     * @param array<string, mixed> $k ynendo・yrenbn・yoyeda・syosyb・daibun・chubun・syobun・kikacd・hsiscd・hheycd
+     * @return array<string, mixed>|null
+     */
+    public function bihinRead(array $k): ?array
+    {
+        $sql = $this->sql(self::D . 'bihin_Read');
+
+        return $this->selectOne($sql, self::pick($sql, $k));
+    }
+
+    /**
+     * 備品共通マスタ1件（現行 m_bihinkyotuDAO.ReadBihinkyotuTrn。無ければ null）
+     *
+     * @param array<string, mixed> $k syosyb・daibun・chubun・syobun・kikacd・hsiscd・hheycd
+     * @return array<string, mixed>|null
+     */
+    public function bihinkyotu(array $k): ?array
+    {
+        $sql = $this->sql(self::D . 'bihinkyotu_Read');
+
+        return $this->selectOne($sql, self::pick($sql, $k));
+    }
+
+    /** 備品種別の名前（m_code BIHSYB。無ければ null） */
+    public function bihsybName(string $cd): ?string
+    {
+        $r = $this->selectOne($this->sql(self::D . 'code_Bihsyb'), ['cd' => $cd]);
+
+        return $r === null ? null : (string) $r['nihong'];
+    }
+
+    /** 備品予約を消す（現行 DeleteBihinYoyakuTrn。1：備品 2：雑収入 それ以外：全部） */
+    public function bihinDeleteBySel(int $ynendo, int $yrenbn, int $yoyeda, int $selType): void
+    {
+        $name = $selType === 1 ? 'bihin_DeleteBihin' : ($selType === 2 ? 'bihin_DeleteZatu' : 'bihin_DeleteAll');
+        $this->execute(DbException::DELETE, $this->sql(self::D . $name), self::key3($ynendo, $yrenbn, $yoyeda));
+    }
+
+    /** @param array<string, mixed> $r */
+    public function bihinInsert(array $r): void
+    {
+        $sql = $this->sql(self::D . 'bihin_Insert');
+        $this->execute(DbException::INSERT, $sql, self::pick($sql, $r));
+    }
+
     /**
      * セットの内訳（現行 m_bihinsetuchiwakeDAO.ReadBihinsetuchiwakeTrn）
      *
