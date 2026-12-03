@@ -144,6 +144,8 @@ if (in_array('--layout', $args, true)) {
     $norm = [
         'ButtonNoFocus' => 'Button', 'CustomTextBox' => 'TextBox', 'MaskedTextBox' => 'TextBox', 'CustomComboBox' => 'ComboBox',
         'CheckBoxNoFocus' => 'CheckBox', 'RadioButtonNoFocus' => 'RadioButton', 'DataGridViewAutoNum' => 'DataGridView',
+        // 2026-12-03 No.11 予約詳細の一覧（現行 Act.Yoyaku.ShisetuYoyakuSyosai.DataGridViewEx）も表として出す
+        'DataGridViewEx' => 'DataGridView',
     ];
     $keep = ['Label', 'Button', 'TextBox', 'ComboBox', 'DateTimePicker', 'CheckBox', 'RadioButton', 'GroupBox', 'Panel', 'DataGridView',
         'TabControl', 'TabPage', 'PictureBox', 'ProgressBar', 'NumericUpDown', 'StatusStrip', 'ListBox'];

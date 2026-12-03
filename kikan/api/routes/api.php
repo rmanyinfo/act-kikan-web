@@ -56,6 +56,10 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no008/yoyaku', [$sy, 'yoyaku']);
     Route::get('/no008/kokyaku', [$sy, 'kokyaku']);
     Route::get('/no008/biko', [$sy, 'biko']);
+    // No.11 予約詳細（区切り2：表示。2026-12-03）
+    $ys = \App\Http\Controllers\Yoyaku\No011ShisetuYoyakuSyosaiController::class;
+    Route::get('/no011/combos', [$ys, 'combos']);
+    Route::get('/no011/syosai', [$ys, 'syosai']);
 });
 
 // SK 請求（ログインが必要）

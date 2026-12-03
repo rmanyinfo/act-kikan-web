@@ -246,7 +246,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
       case 'CheckBox':
       case 'RadioButton':
         return (
-          <Pos key={c.n} {...box} noFill style={{ ...font, display: 'flex', alignItems: 'center', background: winColor(c.bc) }}>
+          <Pos key={c.n} {...box} noFill style={{ ...font, display: 'flex', alignItems: 'center', background: winColor(c.bc), ...f?.style }}>
             <label className="win-radio" style={{ fontSize: 'inherit' }}>
               <input
                 type={c.t === 'CheckBox' ? 'checkbox' : 'radio'}

@@ -169,6 +169,35 @@ class No008ShisetuYoyakuRepository extends BaseRepository
     }
 
     /**
+     * 予約詳細の1行の「日・時間帯・施設・部屋（分割した部屋・その部屋を含む部屋も）」にキャンセル待ちがあるか
+     * （現行 No.8・No.11 の CheckCancelMati。2026-12-03 No.11 でも使うため、コントローラから移した）
+     */
+    public function hasCancelmati(int $siyoub, string $sisecd, string $heyacd, string $h1, string $h2): bool
+    {
+        $heyas = [$heyacd];
+        // キャンセル待ちが分割した部屋で、予約がもとの部屋
+        $b = $this->bunkatu($sisecd, $heyacd);
+        if ($b !== null) {
+            for ($j = 1; $j <= 30; $j++) {
+                $cd = trim((string) ($b[sprintf('buncd%02d', $j)] ?? ''));
+                if ($cd !== '') {
+                    $heyas[] = $cd;
+                }
+            }
+        }
+        // キャンセル待ちがもとの部屋で、予約が分割した部屋
+        foreach ($this->bunkatuList($sisecd) as $row) {
+            for ($j = 1; $j <= 30; $j++) {
+                if (trim((string) ($row[sprintf('buncd%02d', $j)] ?? '')) === $heyacd) {
+                    $heyas[] = trim((string) $row['heyacd']);
+                }
+            }
+        }
+
+        return $this->cancelmatiExists($siyoub, $sisecd, $heyas, $h1, $h2);
+    }
+
+    /**
      * キャンセル待ちがあるか（現行 CheckCancelMati の1行分）
      *
      * @param  list<string>  $heyas  部屋コード（その部屋・分割した部屋・その部屋を含む部屋）

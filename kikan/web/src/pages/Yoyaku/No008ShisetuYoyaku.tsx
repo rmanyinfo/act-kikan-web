@@ -8,13 +8,15 @@
 //   ・顧客コードを入れて「読込」（ReadKokyaku）：顧客・連絡者・アラート・預り金
 //   ・応対履歴の区分の切り替え・昇順/降順（biko1Set）、「取消除く」（取消の行を隠す）
 //   ・編集中の印（f_dispchk。No.23 と同じ。ほかの人が開いていれば「編集中：名前」で、登録などは押せない）
-// まだのもの（押すと「準備中」）：登録・取消・新規作成など書き込み（区切り3・4）、予約詳細（No.11。区切り2）、帳票（区切り6）、子画面（区切り5）
+// 区切り2：予約詳細の一覧の「詳細」で予約詳細（No.11）を開く（表示だけ。閉じたら予約を読み直す。現行も閉じたあと一覧を作り直していた）
+// まだのもの（押すと「準備中」）：登録・取消・新規作成など書き込み（区切り3・4）、帳票（区切り6）、子画面（区切り5）
 // 2026-12-03 古屋さん依頼「施設予約（No.8）区切り1（表示）」
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import layout from '../../layouts/no008.json'
+import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
 
 const TITLE = '施設予約'
 const API = '/yoyaku/no008'
@@ -83,6 +85,7 @@ interface Yoyaku {
   azukin: boolean
   biko1: string
   kakutei: boolean
+  kakflg2: boolean
   btn: Record<string, boolean>
   messages: Message[]
 }
@@ -130,6 +133,8 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
   const [editName, setEditName] = useState('')
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
+  /** 開いている予約詳細（No.11）の枝番 */
+  const [detail, setDetail] = useState<number | null>(null)
   const locked = useRef(false)
 
   const fail = (e: unknown) => setMessages(e instanceof ApiError ? e.messages : [{ title: TITLE, message: String(e) }])
@@ -456,6 +461,26 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
     ['備品', 30, 'center'], ['雑収', 30, 'center'], ['使用料', 100, 'right'], ['メモ', 30, 'center'], ['キャン中', 30, 'center'],
   ]
 
+  // 予約詳細（No.11）：現行は施設予約の上に開く画面（ShowDialog）。Web版は同じ場所に出し、閉じたら予約を読み直す
+  if (y && detail !== null) {
+    const tantoText = (v: unknown) => opt(tantoList).find((o) => o.value === pick(tantoList, v))?.label ?? ''
+    return (
+      <No011ShisetuYoyakuSyosai
+        yoyano={y.yoyano}
+        eda={detail}
+        kakutei={y.kakflg2}
+        disp={lockedByOther}
+        tanto1={tantoText(k.tantcd1)}
+        tanto2={tantoText(k.tantcd2)}
+        onClose={() => {
+          setDetail(null)
+          document.title = TITLE
+          void readYoyaku(y.yoyano)
+        }}
+      />
+    )
+  }
+
   return (
     <div className="p-2">
       <DesignerForm
@@ -493,7 +518,7 @@ export default function No008ShisetuYoyaku({ yoyano: initYoyano = '', kokcd: ini
                     return (
                       <tr key={r.yoyeda} style={{ background: bg, height: 30 }}>
                         <td style={{ padding: 1, textAlign: 'center' }}>
-                          <button type="button" className="win-btn" style={{ fontSize: 12, padding: '0 6px' }} onClick={() => notYet('予約詳細（No.11）')}>
+                          <button type="button" className="win-btn" style={{ fontSize: 12, padding: '0 6px' }} onClick={() => setDetail(r.yoyeda)}>
                             詳細
                           </button>
                         </td>

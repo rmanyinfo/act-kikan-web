@@ -203,6 +203,8 @@ class No008ShisetuYoyakuController extends Controller
             // 現行：応対履歴のコンボの先頭（コード順）で読む
             'biko1' => $this->biko1($yoyano, (int) ($this->repo->codes('OUTAI', false)[0]['cd'] ?? 0), false),
             'kakutei' => $kakutei,
+            // 予約詳細（No.11）に渡す「収入確定済」（現行 kakflg = 2 だけ。2026-12-03 区切り2）
+            'kakflg2' => $i('kakflg') === 2,
             'btn' => $this->buttons($k, $label, $syosai !== [], $kakutei, $sup),
             'messages' => $messages,
         ]);
@@ -283,24 +285,7 @@ class No008ShisetuYoyakuController extends Controller
     private function cancelmati(array $syosai): bool
     {
         foreach ($syosai as $r) {
-            $heyas = [$r['heyacd']];
-            $b = $this->repo->bunkatu($r['sisecd'], $r['heyacd']);
-            if ($b !== null) {
-                for ($j = 1; $j <= 30; $j++) {
-                    $cd = trim((string) ($b[sprintf('buncd%02d', $j)] ?? ''));
-                    if ($cd !== '') {
-                        $heyas[] = $cd;
-                    }
-                }
-            }
-            foreach ($this->repo->bunkatuList($r['sisecd']) as $row) {
-                for ($j = 1; $j <= 30; $j++) {
-                    if (trim((string) ($row[sprintf('buncd%02d', $j)] ?? '')) === $r['heyacd']) {
-                        $heyas[] = trim((string) $row['heyacd']);
-                    }
-                }
-            }
-            if ($this->repo->cancelmatiExists((int) $r['siyoub'], $r['sisecd'], $heyas, $r['h1'], $r['h2'])) {
+            if ($this->repo->hasCancelmati((int) $r['siyoub'], $r['sisecd'], $r['heyacd'], $r['h1'], $r['h2'])) {
                 return true;
             }
         }

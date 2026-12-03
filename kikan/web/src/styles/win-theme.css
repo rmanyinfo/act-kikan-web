@@ -385,3 +385,5 @@ fieldset.border {
 .btn.win-bc-info { background: #ffffe1 !important; }                 /* SystemColors.Info */
 .btn.win-bc-inactive { background: #d7e4f2 !important; }             /* SystemColors.GradientInactiveCaption */
 .btn.win-fc-hot, .btn.win-fc-hot:disabled { color: #0066cc !important; } /* SystemColors.HotTrack */
+.btn.win-bc-light { background: #e3e3e3 !important; }                /* SystemColors.ControlLight（No.11 他部屋規制。2026-12-03） */
+.btn.win-bc-lightlight { background: #ffffff !important; }           /* SystemColors.ControlLightLight（No.11 他部屋規制。2026-12-03） */
