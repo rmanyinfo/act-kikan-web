@@ -181,6 +181,65 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * 音注意を押したとき（現行 chkOto_CheckedChanged → OTOKiseiAUTO）。確認は無く、押すとすぐ書く
+     *   POST /api/yoyaku/no011/oto {yoyano, eda, on, siyoub, sisecd, heyacd, siyouh1, siyouh2}
+     *   ・規制マスタにその施設・部屋が無い（m_kisei_chk）：印を付けられない →「「音注意」規制元部屋ではありません」
+     *   ・規制マスタにあって、はずすとき、顧客が音注意（m_kokyaku.otoflg = 1）→「音注意顧客のため解除できません。」
+     *   ・規制マスタにあれば：分割部屋なら分けた部屋ごとに音規制（マスタ自動）を付け・消し → 予約詳細の otoflg を書く
+     *     → 他部屋規制ボタンの色（手動の規制あり／隣接・音規制だけ／無し）を返す
+     *   規制マスタに無くて、はずすときは何もしない（現行どおり）
+     * 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」
+     */
+    public function otoPost(Request $request, \App\Services\Yoyaku\YoyakuJyokyoSyosaiService $jyokyo, \App\Repositories\Yoyaku\No008ShisetuTourokuRepository $trepo): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['required', 'string', 'max:10'], 'eda' => ['required', 'integer', 'min:0', 'max:999'], 'on' => ['required', 'boolean'],
+            'siyoub' => ['required', 'string', 'max:10'], 'sisecd' => ['required', 'string', 'max:5'], 'heyacd' => ['required', 'string', 'max:10'],
+            'siyouh1' => ['nullable', 'string', 'max:2'], 'siyouh2' => ['nullable', 'string', 'max:2'],
+        ]);
+        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException(SyosaiTourokuService::TITLE, '該当の予約番号は未登録です。', 404);
+        }
+        [$yn, $yr] = [(int) substr($no, 0, 2), (int) substr($no, 2, 5)];
+        $ye = (int) $v['eda'];
+        $on = (bool) $v['on'];
+        $sise = sprintf('%02d', (int) $v['sisecd']);
+        $hey = substr(sprintf('%04d', (int) $v['heyacd']), 0, 4);
+        if (! $trepo->kiseiExists($sise, $hey)) {
+            return response()->json(['ok' => false, 'checked' => false, 'message' => $on ? '「音注意」規制元部屋ではありません' : null]);
+        }
+        if (! $on) {
+            $k = $this->yoyaku->kyotu($yn, $yr);
+            if ($k !== null && (int) ($this->repo->kokyakuOto((string) ($k['kokcd'] ?? '')) ?? 0) === 1) {
+                return response()->json(['ok' => false, 'checked' => true, 'message' => '音注意顧客のため解除できません。']);
+            }
+        }
+        $ymd = (int) str_replace(['-', '/'], '', $v['siyoub']);
+        $yoyano = (int) $no;
+        $h1 = (string) ($v['siyouh1'] ?? '');
+        $h2 = (string) ($v['siyouh2'] ?? '');
+        $this->koshinRepo->tx(function () use ($jyokyo, $on, $ymd, $sise, $hey, $yoyano, $ye, $h1, $h2, $yn, $yr): void {
+            $bun = $this->koshinRepo->bunkatuheya($sise, $hey);
+            if ($bun !== null) {
+                for ($x = 1; $x <= 30; $x++) {
+                    $b = \App\Services\Yoyaku\YoyakuJyokyoSyosaiService::buncd($bun, $x);
+                    if ($b !== '') {
+                        $jyokyo->otoAuto($on, $ymd, $sise, $b, $yoyano, $ye, $h1, $h2, true, $hey);
+                    }
+                }
+            } else {
+                $jyokyo->otoAuto($on, $ymd, $sise, $hey, $yoyano, $ye, $h1, $h2, false, $hey);
+            }
+            $this->repo->otoSet($yn, $yr, $ye, $on);
+        });
+        // 他部屋規制ボタンの色（現行 OTOKiseiAUTO の終わり）
+        $kc = $this->repo->kiseiCount($yoyano, $ye);
+        $back = $kc['n1'] > 0 ? ($kc['n2'] > 0 ? 'GradientInactiveCaption' : 'ControlLightLight') : 'ControlLight';
+
+        return response()->json(['ok' => true, 'checked' => $on, 'message' => null, 'tkiseiBack' => $back]);
+    }
     /** 予約詳細の読込（現行 Load） */
     public function syosai(Request $request): JsonResponse
     {

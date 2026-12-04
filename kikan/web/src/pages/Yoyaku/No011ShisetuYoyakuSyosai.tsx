@@ -440,6 +440,31 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     }
   }
 
+  /**
+   * 音注意を押したとき（現行 chkOto_CheckedChanged）。規制マスタに無い部屋は付けられない・音注意の顧客ははずせない（メッセージ）。
+   * 規制マスタにある部屋なら、音規制（マスタ自動）を付け・消しして予約詳細の音注意を書き、他部屋規制ボタンの色を直す
+   */
+  const otoClick = (v: boolean) => {
+    if (!d) return
+    setBusy(true)
+    apiSend<{ ok: boolean; checked: boolean; message: string | null; tkiseiBack?: string }>('POST', `${API11}/oto`, {
+      yoyano,
+      eda,
+      on: v,
+      siyoub: d.sel.dtpSiyoub ?? '',
+      sisecd: d.sel.cmbSisecd ?? '',
+      heyacd: d.sel.cmbHeyacd ?? '',
+      siyouh1: d.sel.cmbSiyouh1 ?? '',
+      siyouh2: d.sel.cmbSiyouh2 ?? '',
+    })
+      .then((r) => {
+        setD((x) => (x ? { ...x, chk: { ...x.chk, chkOto: r.checked }, ...(r.tkiseiBack ? { tkiseiBack: r.tkiseiBack } : {}) } : x))
+        if (r.message) setMessages([{ title: '施設予約詳細', message: r.message }])
+      })
+      .catch(fail)
+      .finally(() => setBusy(false))
+  }
+
   const onConfirm = (ok: boolean) => {
     const c = confirm
     if (c?.id === 'can') {
@@ -565,6 +590,8 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
           const slots = (['A', 'P', 'N'] as Slot[]).filter((s) => enabled(SLOT[s][0]) && (any ? !!d.chk[SLOT[s][0]] : !d.chk[SLOT[s][0]])).map((s) => ({ slot: s, on: !any }))
           return { checked: false, disabled: mitu || dis, onCheck: () => canClick(slots), style: any ? { color: 'red' } : undefined }
         }
+        // 2026-12-04：音注意は押すとすぐ音規制（マスタ自動）を書く（現行 chkOto_CheckedChanged・OTOKiseiAUTO。確認は無い）
+        if (c.n === 'chkOto' && !mitu) return { checked, disabled: dis, onCheck: (v) => otoClick(v), style: dis ? { opacity: 0.6 } : undefined }
         return { checked, disabled: dis, onCheck: (v) => setChk(c.n, v), style: dis ? { opacity: 0.6 } : undefined }
       }
     }

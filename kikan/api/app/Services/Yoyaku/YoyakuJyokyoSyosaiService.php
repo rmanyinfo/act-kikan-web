@@ -1641,6 +1641,57 @@ class YoyakuJyokyoSyosaiService
         }
     }
 
+    /**
+     * 予約詳細（No.11）の「音注意」を押したときの音規制（マスタ自動）の付け・消し（現行 OTOKiseiAUTO_UPDATE・OTOKiseiAUTO_UPDATE_DELETE）
+     *   付ける：分割でない部屋か、分割部屋で元の部屋が 0002・0004・1005・1006 のときだけ。使う時間帯ごとに、規制マスタの相手の部屋の
+     *           o_*（その時間帯が空なら）に自分の予約と「音規制（マスタ自動）」を入れる（1005・1006 は元の部屋で規制マスタを引く）
+     *   消す：使う時間帯ごとに、規制マスタの相手の部屋の o_* のうち、自分の予約で「音規制（マスタ自動）」のものを空にする
+     *   現行どおり、時間帯は画面の使用時間帯（登録していなくても画面の値）で決める
+     * 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」（No.11 の音注意で音規制をすぐ書いていなかった）
+     */
+    public function otoAuto(bool $on, int $taiymd, string $sisecd, string $heyacd, int $yoyano, int $yoyeda, string $siyouh1, string $siyouh2, bool $bunkatu, string $mHeyacd): void
+    {
+        $uses = static fn (string $h): bool => $siyouh1 === $h || $siyouh2 === $h || $siyouh1 === 'Z';
+        $auto = '音規制（マスタ自動）';
+        $J = [];
+        if ($on) {
+            if ($bunkatu && ! in_array($mHeyacd, ['0002', '0004', '1005', '1006'], true)) {
+                return;
+            }
+            $this->readWithInsert($taiymd, $sisecd, $heyacd, $J);
+            $heyacd2 = in_array($mHeyacd, ['1005', '1006'], true) ? $mHeyacd : $heyacd;
+        } else {
+            $this->readWithInsert($taiymd, $sisecd, $heyacd, $J);
+            $heyacd2 = $heyacd;
+        }
+        foreach (['A', 'P', 'N'] as $h) {
+            if (! $uses($h)) {
+                continue;
+            }
+            foreach ($this->repo->kiseiList($sisecd, $heyacd2, $h) as $k) {
+                $ONG = self::emptyJyokyo();
+                $this->readWithInsert($taiymd, (string) $k['ksisecd'], (string) $k['kheyacd'], $ONG);
+                foreach ([1 => 'A', 2 => 'P', 3 => 'N'] as $n => $kh) {
+                    if ($on) {
+                        if ((string) $k['ksiyouh'] === $kh && $ONG["o_c_yoyano{$n}"] == 0) {
+                            $ONG["o_c_yoyano{$n}"] = $yoyano;
+                            $ONG["o_c_yoyeda{$n}"] = $yoyeda;
+                            $ONG["o_kisei{$n}"] = '2';
+                            $ONG["o_kbiko{$n}"] = $auto;
+                            $ONG["o_jkisei{$n}"] = 1;
+                        }
+                    } elseif ($ONG["o_c_yoyano{$n}"] == $yoyano && $ONG["o_c_yoyeda{$n}"] == $yoyeda && $ONG["o_kbiko{$n}"] == $auto) {
+                        $ONG["o_c_yoyano{$n}"] = 0;
+                        $ONG["o_c_yoyeda{$n}"] = 0;
+                        $ONG["o_kisei{$n}"] = '';
+                        $ONG["o_kbiko{$n}"] = '';
+                        $ONG["o_jkisei{$n}"] = 0;
+                    }
+                }
+                $this->updateJyokyo($ONG);
+            }
+        }
+    }
     /** 予約状況を読む（無ければ追加する）。現行 ReadYoyakuJyokyoWithInsertTrn（0 で成功） @param array<string, mixed> $out */
     private function readWithInsert(int $taiymd, string $sisecd, string $heyacd, array &$out): bool
     {

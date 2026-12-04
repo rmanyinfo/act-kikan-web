@@ -148,6 +148,12 @@ class No011ShisetuYoyakuSyosaiRepository extends BaseRepository
         $this->execute(DbException::UPDATE, $sql, ['v' => $on ? 1 : 0, 'ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'yoyeda' => $yoyeda]);
     }
 
+    /** 予約詳細の音注意を書く（現行 OTOKiseiAUTO の終わり：UPDATE f_yoyakusyosai SET otoflg = 1／0） */
+    public function otoSet(int $ynendo, int $yrenbn, int $yoyeda, bool $on): void
+    {
+        $this->execute(DbException::UPDATE, 'UPDATE f_yoyakusyosai SET otoflg = :v WHERE ynendo = :ynendo AND yrenbn = :yrenbn AND yoyeda = :yoyeda',
+            ['v' => $on ? 1 : 0, 'ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'yoyeda' => $yoyeda]);
+    }
     /** 予約詳細の音注意をはずす（現行 OTO_UPDATE） */
     public function otoOff(int $ynendo, int $yrenbn, int $yoyeda): void
     {
