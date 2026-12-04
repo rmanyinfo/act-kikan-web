@@ -11,7 +11,6 @@ use App\Repositories\Seikyu\No023SeikyuJohoRepository;
 use App\Services\Seikyu\SeikyuPrint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use PhpOffice\PhpSpreadsheet\Writer\Html;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -95,7 +94,7 @@ class No023PrintController extends Controller
         $book = $this->print->build($v['seino'], (bool) ($v['meisai'] ?? true), $html, (int) ($v['mikanpu'] ?? 0), $tmp);
         if ($html) {
             return response()->stream(function () use ($book) {
-                $w = new Html($book);
+                $w = new \App\Services\Common\JpHtml($book);
                 $w->writeAllSheets();
                 $w->setEmbedImages(true); // バーコードの画像を HTML に入れる
                 $w->save('php://output');
@@ -117,7 +116,7 @@ class No023PrintController extends Controller
         );
 
         return response()->stream(function () use ($book) {
-            $w = new Html($book);
+            $w = new \App\Services\Common\JpHtml($book);
             $w->writeAllSheets();
             $w->setEmbedImages(true);
             $w->save('php://output');

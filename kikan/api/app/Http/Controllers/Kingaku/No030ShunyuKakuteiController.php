@@ -14,7 +14,6 @@ use App\Services\Kingaku\No030Print;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Html;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -318,7 +317,7 @@ class No030ShunyuKakuteiController extends Controller
     {
         if ($format === 'html') {
             return response()->stream(function () use ($book) {
-                $w = new Html($book);
+                $w = new \App\Services\Common\JpHtml($book);
                 $w->writeAllSheets();
                 $w->setEmbedImages(true);
                 $w->save('php://output');

@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Kingaku;
 use App\Http\Controllers\Controller;
 use App\Services\Kingaku\No050ZandakaCheck;
 use Illuminate\Http\Request;
-use PhpOffice\PhpSpreadsheet\Writer\Html;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -41,7 +40,7 @@ class No050ZandakaCheckController extends Controller
         $book = $this->svc->run($kind, $v['csv'], $v['sta'], (string) $request->session()->get('login_name', ''));
         if ($v['format'] === 'html') {
             return response()->stream(function () use ($book) {
-                $w = new Html($book);
+                $w = new \App\Services\Common\JpHtml($book);
                 $w->writeAllSheets();
                 $w->save('php://output');
             }, 200, ['Content-Type' => 'text/html; charset=UTF-8']);

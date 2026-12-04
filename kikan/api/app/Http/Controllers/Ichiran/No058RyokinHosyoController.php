@@ -172,6 +172,8 @@ class No058RyokinHosyoController extends Controller
             return $this->csv($rows, $from, $to);
         }
         try {
+            // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：印刷・PDF はページごとに HTML にする（ページが多いとメモリが足りなくなるため）
+            CellReport::streamHtmlFor($v['format'] === 'html');
             $book = $this->print($rows, $from, $to, $v['riyo'], $v['hama']);
         } catch (\RuntimeException $e) {
             throw new KikanMessageException('エラー', $e->getMessage());

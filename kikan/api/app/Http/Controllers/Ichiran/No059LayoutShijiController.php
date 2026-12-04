@@ -108,6 +108,8 @@ class No059LayoutShijiController extends Controller
         }
 
         try {
+            // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：印刷・PDF はページごとに HTML にする（ページが多いとメモリが足りなくなるため）
+            CellReport::streamHtmlFor($v['format'] === 'html');
             $book = $this->print($path, $sheet, $rows, $t[2], $v['ymd'], (string) ($v['tanto'] ?? ''));
         } catch (\RuntimeException $e) {
             throw new KikanMessageException('エラー', $e->getMessage());

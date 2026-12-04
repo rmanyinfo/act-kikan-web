@@ -10,7 +10,6 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Writer\Html;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -150,7 +149,7 @@ class ReportService
     public function htmlResponse(Spreadsheet $book, bool $excelLike = false): StreamedResponse
     {
         return response()->stream(function () use ($book, $excelLike) {
-            $w = new Html($book);
+            $w = new JpHtml($book);
             $w->writeAllSheets();
             if ($excelLike) {
                 $css = self::excelLikeCss($book);
@@ -304,6 +303,42 @@ class ReportService
         }
 
         return $found;
+    }
+
+    /**
+     * 値・結合のある所から大きく離れた、空のセル（書式だけのセル）を外す
+     *
+     * 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：利用料金補償金請求明細.xlsx（No.58）は、値は A1:K35 だけなのに、
+     * WVS 列・983064 行あたりまで書式だけのセルが 2 万 8 千ほどあり、印刷用の HTML を作るとき（その範囲を全部回る）に 512M を超えて
+     * 「帳票を作成しています…」のまま止まっていた。値・結合の一番下・一番右から $margin より先の空のセルは、印刷に出ないので外す。
+     */
+    public static function dropFarCells(Worksheet $ws, int $margin = 200): void
+    {
+        $maxR = 0;
+        $maxC = 0;
+        $cells = [];
+        foreach ($ws->getCoordinates(false) as $coord) {
+            [$col, $row] = Coordinate::coordinateFromString($coord);
+            $ci = Coordinate::columnIndexFromString($col);
+            $v = $ws->getCell($coord)->getValue();
+            if ($v !== null && $v !== '') {
+                $maxR = max($maxR, (int) $row);
+                $maxC = max($maxC, $ci);
+            } else {
+                $cells[] = [$coord, $ci, (int) $row];
+            }
+        }
+        foreach (array_keys($ws->getMergeCells()) as $range) {
+            [, $end] = Coordinate::rangeBoundaries($range);
+            $maxC = max($maxC, $end[0]);
+            $maxR = max($maxR, $end[1]);
+        }
+        $col = $ws->getCellCollection();
+        foreach ($cells as [$coord, $ci, $row]) {
+            if ($row > $maxR + $margin || $ci > $maxC + $margin) {
+                $col->delete($coord);
+            }
+        }
     }
 
     /**

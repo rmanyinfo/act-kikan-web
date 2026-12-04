@@ -6,7 +6,6 @@ namespace App\Services\Common;
 
 use App\Exceptions\KikanMessageException;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Html;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -72,8 +71,16 @@ class KanriService
     public function output(Spreadsheet $book, string $format, string $name): Response
     {
         if ($format === 'html') {
+            // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：CellReport::streamHtmlFor で作ったもの（ページごとに HTML にしたもの）はそのまま返す
+            $html = CellReport::streamedHtml($book);
+            if ($html !== null) {
+                return response()->stream(function () use ($html) {
+                    echo $html;
+                }, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+            }
+
             return response()->stream(function () use ($book) {
-                $w = new Html($book);
+                $w = new \App\Services\Common\JpHtml($book);
                 $w->writeAllSheets();
                 $w->setEmbedImages(true);
                 $w->save('php://output');

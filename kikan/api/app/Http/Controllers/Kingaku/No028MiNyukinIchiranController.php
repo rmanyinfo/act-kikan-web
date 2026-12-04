@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Kingaku;
 
+use App\Services\Common\CellReport;
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
 use App\Repositories\Common\KanriRepository;
@@ -80,6 +81,8 @@ class No028MiNyukinIchiranController extends Controller
         $kijun = KanriService::date($v['kijun'] ?? null);
 
         try {
+            // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：印刷・PDF はページごとに HTML にする（ページが多いとメモリが足りなくなるため）
+            CellReport::streamHtmlFor($v['format'] === 'html');
             $book = $this->print($path, $sheet, $rows, $kijun);
         } catch (\RuntimeException $e) {
             // 現行：「20200907まで未入金一覧表」はシート名が「未入金一覧表」のため、印刷・Excel・PDF は VBReport のエラーになる（CSV は出る）

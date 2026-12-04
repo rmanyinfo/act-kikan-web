@@ -92,6 +92,8 @@ class No027NyukinIchiranController extends Controller
             return $this->report->csvResponse($rows, $sheet, true);
         }
 
+        // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：印刷・PDF はページごとに HTML にする（ページが多いとメモリが足りなくなるため）
+        CellReport::streamHtmlFor($v['format'] === 'html');
         return $this->kanri->output($this->print($path, $sheet, $rows, (string) ($v['midasi'] ?? '')), $v['format'], $sheet . '.xlsx');
     }
 

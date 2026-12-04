@@ -177,6 +177,8 @@ class No044SsNendoController extends Controller
             return $this->csv($rows, $year, $sele, $now, $name . '.csv');
         }
         try {
+            // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：印刷・PDF はページごとに HTML にする（ページが多いとメモリが足りなくなるため）
+            CellReport::streamHtmlFor($v['format'] === 'html');
             $book = $this->print($rows, $year, $sele, $now, (bool) $v['page2']);
         } catch (\RuntimeException $e) {
             throw new KikanMessageException('エラー', $e->getMessage());

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Kingaku;
 
+use App\Services\Common\CellReport;
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
 use App\Repositories\Common\KanriRepository;
@@ -84,6 +85,8 @@ class No047MiKanpuIchiranController extends Controller
         }
         [$label, $sums] = self::TOTAL[$v['tpl']] ?? self::TOTAL['未還付一覧表.xlsx'];
         // 現行：基準日は表示したときの日（どちらのテンプレートにも **[基準日] は無いので、帳票には出ない）
+        // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：印刷・PDF はページごとに HTML にする（ページが多いとメモリが足りなくなるため）
+        CellReport::streamHtmlFor($v['format'] === 'html');
         $book = KanriService::printTotal($path, $sheet, $rows, KanriService::date($v['kijun'] ?? null), $label, $sums, '**[作成日]');
 
         return $this->kanri->output($book, $v['format'], $sheet . '.xlsx');

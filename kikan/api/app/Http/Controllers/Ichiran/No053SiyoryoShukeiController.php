@@ -164,6 +164,8 @@ class No053SiyoryoShukeiController extends Controller
             'kamoku' => self::GYOSYU[(int) $v['gyosyu']],
         ];
         try {
+            // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：印刷・PDF はページごとに HTML にする（ページが多いとメモリが足りなくなるため）
+            CellReport::streamHtmlFor($v['format'] === 'html');
             $book = $this->print($path, $month ? $sheet : $sheet . '(日計)', $rows, $k, $head, $v['tpl'] === '施設利用料金集計表.xlsx', $month);
         } catch (\RuntimeException $e) {
             throw new KikanMessageException('エラー', $e->getMessage());

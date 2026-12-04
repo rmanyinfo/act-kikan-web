@@ -89,6 +89,8 @@ class No045NyukinzumigakuMisyoriController extends Controller
             }
             KanriService::putHeader($x, $row);
         };
+        // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：印刷・PDF はページごとに HTML にする（ページが多いとメモリが足りなくなるため）
+        CellReport::streamHtmlFor($v['format'] === 'html');
         $book = KanriService::printList($path, $sheet, $rows, $h('**[作成日]', true), $h('**[発行日]', false),
             function (CellReport $x, int $p): void {
                 $x->cell('**[作成日]', new \DateTimeImmutable());

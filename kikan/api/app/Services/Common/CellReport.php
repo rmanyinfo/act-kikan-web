@@ -53,6 +53,26 @@ class CellReport
     /** @var array<string, int> 見本ごとに作ったページ数（シート名の重なりを避ける） */
     private array $count = [];
 
+    /**
+     * 印刷用の HTML をページごとに作るとき（streamHtml）の、できたページの HTML。null は今までどおり（全部のページをブックに残す）
+     *
+     * 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：No.31 イベント一覧表の 1 か月分（76 ページ）で、ページの写し（1 ページ 約 5MB）が
+     * 全部メモリに残り、そのあと HTML を作るところで 512M を超えていた。印刷用はページを閉じたらすぐ HTML にして写しを捨てる
+     *
+     * @var list<string>|null
+     */
+    private ?array $htmlPages = null;
+
+    private string $htmlHead = '';
+
+    /** @var array<string, true> 頭（または前のページ）に書いた CSS の名前 */
+    private array $htmlCss = [];
+
+    private static bool $streamNext = false;
+
+    /** @var \WeakMap<Spreadsheet, string>|null */
+    private static ?\WeakMap $streamed = null;
+
     public function __construct(string $templatePath)
     {
         if (! is_file($templatePath)) {
@@ -61,6 +81,8 @@ class CellReport
         }
         $this->book = IOFactory::load($templatePath);
         foreach ($this->book->getWorksheetIterator() as $ws) {
+            // 2026-12-04 値から大きく離れた書式だけのセルを外す（No.58 のテンプレートで印刷用の HTML が作れなかった）
+            ReportService::dropFarCells($ws);
             // 使っていない列の書式（XFD まで）を外す。ページを作るたびに複製されて重くなるため（ReportService と同じ）
             ReportService::trimColumns($ws, true);
             $title = $ws->getTitle();
@@ -82,6 +104,10 @@ class CellReport
             }
             $this->markers[$title] = $found;
             $this->markersAll[$title] = $all;
+        }
+        if (self::$streamNext) {
+            self::$streamNext = false;
+            $this->htmlPages = [];
         }
     }
 
@@ -255,13 +281,91 @@ class CellReport
                 }
             }
         }
+        if ($this->htmlPages !== null) {
+            $this->flushHtml($this->sheet);
+        }
         $this->sheet = null;
+    }
+
+    /**
+     * 次に作る CellReport を、印刷用の HTML をページごとに作るようにする（帳票の output で、印刷・PDF のとき print の前に呼ぶ）。
+     * そのときの finish() は、ページを外したブックを返し、HTML は KanriService::output がそのまま返す（streamedHtml）。
+     * 1 回作ったら元に戻る
+     */
+    public static function streamHtmlFor(bool $on): void
+    {
+        self::$streamNext = $on;
+    }
+
+    /** streamHtmlFor で作ったブックの印刷用の HTML（無ければ null） */
+    public static function streamedHtml(Spreadsheet $book): ?string
+    {
+        return self::$streamed[$book] ?? null;
+    }
+
+    /** 閉じたページを HTML にして、ブックから外す（見本のシートは残す。どのページも同じ位置に入るので、列の幅などの CSS は最初のページのものを使える） */
+    private function flushHtml(Worksheet $ws): void
+    {
+        $idx = $this->book->getIndex($ws);
+        $this->book->setActiveSheetIndex($idx);
+        $w = new JpHtml($this->book, $ws);
+        $w->setSheetIndex($idx);
+        $w->setEmbedImages(true);
+        if ($this->htmlPages === []) {
+            // タイトルはページの名前の「_p…」を外したもの（finish で付ける名前と同じ）
+            $this->htmlHead = (string) preg_replace('~(<title>[^<]*?)_p\d+(</title>)~u', '$1$2', $w->generateHTMLHeader(true));
+        }
+        $k = count((array) $this->htmlPages);
+        // ページごとの列の幅・行の高さ（table.sheetN …）は、そのページの番号に付け替えてページの前に書く（行を消した・写したページでも合うように）
+        // ほかの CSS（セルの書式 td.styleN など）は、頭に書いたもの以外（あとのページで増えた書式）だけを書く
+        $css = '';
+        $first = $k === 0;
+        foreach ($w->buildCSS(false) as $sel => $props) {
+            $sel = (string) $sel;
+            $rule = ' { ' . implode('; ', array_map(static fn ($p, $v) => "{$p}:{$v}", array_keys($props), $props)) . " }\n";
+            if (str_starts_with($sel, "table.sheet{$idx} ") || $sel === "table.sheet{$idx}") {
+                $css .= 'table.sheetp' . $k . substr($sel, strlen("table.sheet{$idx}")) . $rule;
+            } elseif (! isset($this->htmlCss[$sel])) {
+                $this->htmlCss[$sel] = true;
+                if (! $first) {
+                    $css .= $sel . $rule;
+                }
+            }
+        }
+        // id はページの番号に、用紙の設定（@page）は最初のページのもの（page0）に
+        $body = str_replace(["id='sheet{$idx}'", "class='sheet{$idx}", "page: page{$idx}"], ["id='sheet{$k}'", "class='sheetp{$k}", 'page: page0'], $w->generateSheetData());
+        // <style> は div の中に入れる（ページ送りは「div + div」で決まるので、div の間に置かない）
+        if ($css !== '') {
+            $body = (string) preg_replace("~^(<div style='page: page0'>\\R)~", '$1<style type="text/css">' . "\n" . str_replace('$', '\$', $css) . "</style>\n", $body, 1);
+        }
+        $this->htmlPages[] = $body;
+        unset($w);
+        $this->book->removeSheetByIndex($idx);
+        $ws->disconnectCells();
+        gc_collect_cycles();
+    }
+
+    /** streamHtmlFor のとき：全部のページの印刷用の HTML */
+    private function html(): string
+    {
+        $this->pageEnd();
+        if ($this->htmlPages === null || $this->htmlPages === []) {
+            throw new RuntimeException('出力するページがありません');
+        }
+
+        return $this->htmlHead . implode('', $this->htmlPages) . "  </body>\n</html>\n";
     }
 
     /** 仕上げ：見本・設定シートを外し、ページのシート名を「見本の名前」「見本の名前(2)」… にする */
     public function finish(): Spreadsheet
     {
         $this->pageEnd();
+        if ($this->htmlPages !== null) {
+            self::$streamed ??= new \WeakMap();
+            self::$streamed[$this->book] = $this->html();
+
+            return $this->book;
+        }
         foreach ($this->protos as $ws) {
             $this->book->removeSheetByIndex($this->book->getIndex($ws));
         }

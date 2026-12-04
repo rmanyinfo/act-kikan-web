@@ -103,6 +103,8 @@ class No046KanpuIchiranController extends Controller
             }
         };
         $col = self::SUM[$v['tpl']] ?? '入金金額';
+        // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：印刷・PDF はページごとに HTML にする（ページが多いとメモリが足りなくなるため）
+        CellReport::streamHtmlFor($v['format'] === 'html');
         $book = KanriService::printList($path, $sheet, $rows,
             function (CellReport $x, int $p, array $row) use ($head): void {
                 $head($x, $p);

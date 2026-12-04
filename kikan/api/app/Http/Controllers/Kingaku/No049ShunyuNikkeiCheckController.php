@@ -10,7 +10,6 @@ use App\Repositories\Kingaku\No049ShunyuNikkeiCheckRepository;
 use App\Services\Kingaku\No049Print;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use PhpOffice\PhpSpreadsheet\Writer\Html;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -86,7 +85,7 @@ class No049ShunyuNikkeiCheckController extends Controller
         $book = $this->print->nikkei49($rows, $bessi1, (string) $request->session()->get('login_name', ''), (bool) $v['left']);
         if ($v['format'] === 'html') {
             return response()->stream(function () use ($book) {
-                $w = new Html($book);
+                $w = new \App\Services\Common\JpHtml($book);
                 $w->writeAllSheets();
                 $w->setEmbedImages(true);
                 $w->save('php://output');

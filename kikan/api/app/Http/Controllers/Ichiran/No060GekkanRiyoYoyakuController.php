@@ -75,7 +75,11 @@ class No060GekkanRiyoYoyakuController extends Controller
             throw new KikanMessageException('月間利用予定表', '該当データがありません');
         }
         // 現行：催事名・主催者名が空（NULL）の行があれば出さない（CSV も）
-        foreach ($rows as $r) {
+        // 2026-12-04 古屋さん依頼「AI 確認の要確認の調べ」：Laravel は送られた「''」を null にする（ConvertEmptyStringsToNull）ので、
+        // 催事名が ''（NULL ではない）の予約でも止まっていた。現行は NULL のときだけ止まるので、送られたままの値（JSON）で見る
+        $raw = json_decode($request->getContent(), true);
+        $rawRows = is_array($raw) && is_array($raw['rows'] ?? null) ? $raw['rows'] : $rows;
+        foreach ($rawRows as $r) {
             if (($r['催事名'] ?? null) === null || ($r['主催者名'] ?? null) === null) {
                 throw new KikanMessageException('月間利用予定表', '顧客名（略称）が登録されていない予約があるため出力できません');
             }
@@ -87,6 +91,8 @@ class No060GekkanRiyoYoyakuController extends Controller
         }
 
         try {
+            // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：印刷・PDF はページごとに HTML にする（ページが多いとメモリが足りなくなるため）
+            CellReport::streamHtmlFor($v['format'] === 'html');
             $book = $this->print($path, $sheet, $rows, $v['ym']);
         } catch (\RuntimeException $e) {
             throw new KikanMessageException('エラー', $e->getMessage());
