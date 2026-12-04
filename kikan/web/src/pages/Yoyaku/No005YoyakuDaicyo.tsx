@@ -7,7 +7,7 @@
 //   ・部屋・施設グループ・曜日・午前/午後/夜間・段階のクリックで選ぶ（空色）。選んだ所は日を動かしても残る。0.25 秒以内の続けてのクリックは無視
 //   ・新規予約・メモ・全クリアの押せる／押せない（FuncYoyakuAndMemoButtonSet）、全クリア・閉じるの確認、前月〜翌月・今日・表示更新・ダイレクト表示・記号切替
 // 区切り2：メモ（No.6 台帳メモを選んだ所の一覧で開く。「登録/更新」したら読み直して選びを消す）
-// まだのもの：新規予約（区切り3。押すと「準備中」）
+// 区切り3：新規予約（No005YoyakuAddNew：選んだ所の一覧で登録・結合/分割。登録したあとは読み直して選びを消す）
 // 2026-12-04 古屋さん依頼「台帳も作って」（現行どおりそのまま。見た目の改善は入れない）
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
@@ -16,7 +16,9 @@ import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../com
 import MessageDialog from '../../components/MessageDialog'
 import WinDialog from '../../components/WinDialog'
 import layout from '../../layouts/no005.json'
+import addLayout from '../../layouts/no005add.json'
 import no006Layout from '../../layouts/no006.json'
+import No005YoyakuAddNew, { type AddNewItem, type AddNewResult } from './No005YoyakuAddNew'
 import No006DaicyoMemo, { type MemoOpen } from './No006DaicyoMemo'
 
 const TITLE = 'システム台帳'
@@ -190,6 +192,7 @@ export default function No005YoyakuDaicyo({ user, kbn, date, onClose }: Props) {
   const [confirm, setConfirm] = useState<{ message: string; defaultCancel: boolean; ok: () => void } | null>(null)
   const [memoOpen, setMemoOpen] = useState<MemoOpen | null>(null)
   const memoUpdated = useRef(false)
+  const [addOpen, setAddOpen] = useState<AddNewItem[] | null>(null)
   const clickTime = useRef(0)
   const seq = useRef(0)
 
@@ -362,8 +365,14 @@ export default function No005YoyakuDaicyo({ user, kbn, date, onClose }: Props) {
         })
       }
       case 'btnYoyaku':
-        return say('「新規予約」は準備中です。（No.5 予約台帳の区切り3で作ります）')
+        // 現行 btnYoyaku_Click：選んだ所の一覧で新規予約（frmYoyakuAddNew）を開く
+        return setAddOpen(list.map((u) => ({ ymd: u.ymd, time: u.time, row: u.row, sisecd: u.sisecd, sisenm: u.sisenm, heyacd: u.heyacd, heyanm: u.heyanm })))
     }
+  }
+  // 現行：新規予約の結果が OK・PART_OK・NG のときだけ読み直して選びを消す（キャンセル・何もせず閉じたときはそのまま）
+  const closeAdd = (r: AddNewResult) => {
+    setAddOpen(null)
+    if (r === 'OK' || r === 'PART_OK' || r === 'NG') reloadClear()
   }
   const closeMemo = () => {
     setMemoOpen(null)
@@ -597,6 +606,11 @@ export default function No005YoyakuDaicyo({ user, kbn, date, onClose }: Props) {
       {memoOpen !== null && (
         <WinDialog show layout={no006Layout as DLayout} onHide={closeMemo}>
           <No006DaicyoMemo open={memoOpen} onClose={closeMemo} onUpdated={() => (memoUpdated.current = true)} />
+        </WinDialog>
+      )}
+      {addOpen !== null && (
+        <WinDialog show layout={addLayout as DLayout}>
+          <No005YoyakuAddNew user={user} items={addOpen} onClose={closeAdd} />
         </WinDialog>
       )}
       <ConfirmDialog

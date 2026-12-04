@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Yoyaku;
 
 use App\Http\Controllers\Controller;
 use App\Repositories\Yoyaku\No005YoyakuDaicyoRepository;
+use App\Services\Yoyaku\No005\YoyakuAddNewService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -13,6 +14,9 @@ use Illuminate\Http\Request;
  * No.5 予約台帳（現行 Act.Yoyaku.YoyakuDaicyo の frmMain「システム台帳」）
  *
  *   GET /api/yoyaku/no005/daicyo?date=yyyy-mm-dd&tab=0〜  タブ（台帳分類）・7 日の見出し・そのタブの部屋 × 7 日の中身
+ *   POST /api/yoyaku/no005/touroku   新規予約の登録（現行 frmYoyakuAddNew の btnRegist_Click）
+ *   POST /api/yoyaku/no005/bunkatu   新規予約の分割（YoyakuSplit の分割部屋）
+ *   POST /api/yoyaku/no005/ketugo    新規予約の他部屋結合（YoyakuJoin の結合部屋）
  *
  * 現行の FuncM_DAICYOBUNRUI_Read・FuncOneWeekLabelControlDisp・FuncContentsDisp（FuncYoyanoPatternCheck・FuncDankaiCheck・
  * FuncSaijiToLabelSet・FuncRyuuiKubunLabelSet・FuncYoyakuLabelSet）を、画面に出す値まで作って返す。色は画面でそのまま使う CSS の色。
@@ -62,8 +66,10 @@ class No005YoyakuDaicyoController extends Controller
         ['black', 'transparent'],
     ];
 
-    public function __construct(private readonly No005YoyakuDaicyoRepository $repo)
-    {
+    public function __construct(
+        private readonly No005YoyakuDaicyoRepository $repo,
+        private readonly YoyakuAddNewService $addNew,
+    ) {
     }
 
     public function daicyo(Request $r): JsonResponse
@@ -376,6 +382,61 @@ class No005YoyakuDaicyoController extends Controller
         }
 
         return $o;
+    }
+
+    /**
+     * 新規予約の登録（現行 frmYoyakuAddNew の btnRegist_Click）。担当者・変更履歴の担当者はログイン ID（現行 tancd・loginid）
+     * 2026-12-04 古屋さん依頼「台帳も作って」（区切り3：新規予約）
+     */
+    public function touroku(Request $r): JsonResponse
+    {
+        $v = $r->validate([
+            'kind' => ['required', 'in:1,9,H'],
+            'rows' => ['required', 'array', 'min:1'],
+            'rows.*.sisecd' => ['required', 'string', 'max:2'],
+            'rows.*.heyacd' => ['required', 'string', 'max:4'],
+            'rows.*.ymd' => ['required', 'date_format:Y-m-d'],
+            'rows.*.time1' => ['present', 'nullable', 'in:A,P,N,Z'],
+            'rows.*.time2' => ['present', 'nullable', 'in:A,P,N,Z'],
+        ]);
+        $login = (int) $r->session()->get('login_id', '0');
+        $rows = array_map(fn ($x) => [
+            'sisecd' => (string) $x['sisecd'], 'heyacd' => (string) $x['heyacd'], 'ymd' => (int) str_replace('-', '', (string) $x['ymd']),
+            'time1' => (string) ($x['time1'] ?? ''), 'time2' => (string) ($x['time2'] ?? ''),
+        ], array_values($v['rows']));
+        $res = $this->addNew->touroku((string) $v['kind'], $rows, $login, $login, (int) date('Ymd'));
+        $n = count($rows);
+        // 現行のメッセージ（タイトルは画面の名前「新規予約」）
+        if ($res['ok'] === $n) {
+            $msg = '登録しました。';
+        } elseif ($res['ok'] === 0) {
+            $msg = '登録できませんでした。';
+        } else {
+            $msg = "登録できない部屋がありました。\n結果を確認して下さい。";
+        }
+
+        return response()->json([
+            'yoyano' => $res['ok'] > 0 ? $res['yoyano'] : '',
+            'results' => $res['results'],
+            'result' => $res['ok'] === $n ? 'OK' : ($res['ok'] === 0 ? 'NG' : 'PART_OK'),
+            'messages' => [['title' => YoyakuAddNewService::TITLE, 'message' => $msg]],
+        ]);
+    }
+
+    /** 新規予約の分割：分割した部屋（現行 YoyakuSplit） */
+    public function bunkatu(Request $r): JsonResponse
+    {
+        $v = $r->validate(['sisecd' => ['required', 'string'], 'heyacd' => ['required', 'string']]);
+
+        return response()->json(['rooms' => $this->addNew->bunkatu((string) $v['sisecd'], (string) $v['heyacd'])]);
+    }
+
+    /** 新規予約の他部屋結合：結合した部屋（現行 YoyakuJoin） */
+    public function ketugo(Request $r): JsonResponse
+    {
+        $v = $r->validate(['sisecd' => ['required', 'string'], 'heyacds' => ['required', 'array', 'max:30'], 'heyacds.*' => ['string']]);
+
+        return response()->json(['room' => $this->addNew->ketugo((string) $v['sisecd'], array_values(array_map('strval', $v['heyacds'])))]);
     }
 
     private function date(string $s): \DateTimeImmutable
