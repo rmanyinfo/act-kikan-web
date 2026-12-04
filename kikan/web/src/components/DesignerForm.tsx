@@ -7,7 +7,7 @@
 //
 // GroupBox・Panel・TabPage の中の部品の座標は、現行と同じく親の左上からの相対。
 // 2026-12-02 古屋さん依頼「他の画面も Designer.vb の座標どおりに合わせる」
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CompositionEvent, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CompositionEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react'
 import { Button } from 'react-bootstrap'
 import type { Message } from '../api'
 import { focusableElements, moveFocus } from '../pages/Common/useEnterNext'
@@ -85,6 +85,8 @@ export interface FieldBind {
   inputMode?: 'numeric' | 'decimal' | 'text'
   align?: 'left' | 'right' | 'center'
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
+  /** コンボを押したとき（現行 MouseDown。preventDefault で一覧を開かない）2026-12-04 No.12 の cmbHeya_MouseDown */
+  onMouseDown?: (e: MouseEvent<HTMLSelectElement>) => void
   onBlur?: () => void
   inputRef?: Ref<HTMLInputElement>
   placeholder?: string
@@ -407,7 +409,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
       case 'ComboBox':
         return (
           <Pos key={c.n} {...box} style={font}>
-            <select className={c.dd ? 'win-input win-ddl' : 'win-input'} value={f?.value ?? ''} disabled={d || (f?.disabled ?? !f?.onChange)} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style}>
+            <select className={c.dd ? 'win-input win-ddl' : 'win-input'} value={f?.value ?? ''} disabled={d || (f?.disabled ?? !f?.onChange)} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} onMouseDown={f?.onMouseDown} aria-label={c.n} style={f?.style}>
               {!f?.noBlank && <option value="" />}
               {(f?.items ?? []).map((it) => (
                 <option key={it.value} value={it.value}>

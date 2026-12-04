@@ -381,7 +381,18 @@ export default function No012YoyakuSyokai({ kokcd: initKokcd = '', onClose, from
       case 'cmbShisetsu':
         return { value: shisetu, onChange: setShisetu, items: codeItems(combos?.shisetu, '施設コード', '施設名漢字') }
       case 'cmbHeya':
-        return { value: heya, onChange: setHeya, disabled: shisetu === '', items: codeItems(heyaList, '部屋コード', '部屋名') }
+        // 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」：
+        // 現行は部屋のコンボを止めず、施設が空のまま押すと「先に施設コードを選択してください。」を出して一覧を開かない（cmbHeya_MouseDown・cmbHeya_DropDown）
+        return {
+          value: heya,
+          onChange: setHeya,
+          items: codeItems(heyaList, '部屋コード', '部屋名'),
+          onMouseDown: (e) => {
+            if (shisetu !== '') return
+            e.preventDefault()
+            setMessages([{ title: '警告', message: '先に施設コードを選択してください。' }])
+          },
+        }
       case 'cmbMokuteki':
         return { value: mokuteki, onChange: setMokuteki, items: codeItems(combos?.mokuteki, '目的コード', '目的名漢字') }
       case 'cmbNaiyo':

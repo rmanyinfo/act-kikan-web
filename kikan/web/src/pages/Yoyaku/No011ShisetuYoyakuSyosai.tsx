@@ -352,7 +352,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   }
 
   /**
-   * 欄を離れたときの確かめ（現行の各欄の Validating。No.11 だけ。No.17 は現行に無い）
+   * 欄を離れたときの確かめ（現行の各欄の Validating。No.17 見積詳細にも同じものがある）
    *   ・時刻の欄：CheckTimeTextBox（ModuleCheckTime）→「入力が正しくありません」。使用時間は time_chk（空・分が 00／30 以外）も。
    *     使用時間の開始・終了を直したら、入室・退室が空なら同じ時刻を入れる（現行 txtStatim_Validating・txtEndtim_Validating）
    *   ・数の欄：CheckNum（数でない・マイナス）→ メッセージ。よければ #,##0 に書き直す。予定人数は本番人数へ写す
@@ -522,7 +522,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
           align,
           maxLength: c.max,
           onChange: (x) => setTx(c.n, x),
-          onBlur: mitu || c.ro || dis ? undefined : () => leave(c.n),
+          onBlur: c.ro || dis ? undefined : () => leave(c.n),
           style: red ? { color: 'red' } : undefined,
         }
       }
@@ -544,7 +544,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
           onChange: (x) => setSel(c.n, x === '' && BLANK0.includes(c.n) ? '0' : x),
         }
       case 'DateTimePicker':
-        return { value: d.sel[c.n] ?? '', type: 'date', disabled: dis, onChange: (x) => (c.n === 'dtpSiyoub' && !mitu ? siyoubChange(x) : setSel(c.n, x)) }
+        return { value: d.sel[c.n] ?? '', type: 'date', disabled: dis, onChange: (x) => (c.n === 'dtpSiyoub' ? siyoubChange(x) : setSel(c.n, x)) }
       case 'CheckBox':
       case 'RadioButton': {
         const checked = d.chk[c.n] ?? false
