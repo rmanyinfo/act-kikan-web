@@ -729,6 +729,7 @@ button.win-grid-btn:disabled {
    見た目の設定（EnableVisualStyles）で描かれる。この PC（Windows 11）で現行と同じ設定の一覧を描いて測った値：
    13×13 の角が少し丸い四角、枠 #626262・中 #F3F3F3（灰色）。印あり：中も枠も #005FB8 に白い印。
    使えないとき：枠 #C3C3C3・中 #F9F9F9（印ありは #C3C3C3 に白っぽい印） */
+input[type='checkbox'],
 .win-radio:not(.win-flat) input[type='checkbox'],
 input[type='checkbox'].win-grid-chk {
   appearance: none;
@@ -741,18 +742,55 @@ input[type='checkbox'].win-grid-chk {
   border-radius: 3px;
   background: #f3f3f3 no-repeat center / 11px 11px;
 }
+input[type='checkbox']:checked,
 .win-radio:not(.win-flat) input[type='checkbox']:checked,
 input[type='checkbox'].win-grid-chk:checked {
   border-color: #005fb8;
   background-color: #005fb8;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E%3Cpath d='M2.5 5.5l2 2L8.5 3.5' fill='none' stroke='%23fff' stroke-width='1.3'/%3E%3C/svg%3E");
 }
+input[type='checkbox']:disabled,
 .win-radio:not(.win-flat) input[type='checkbox']:disabled,
 input[type='checkbox'].win-grid-chk:disabled {
   border-color: #c3c3c3;
   background-color: #f9f9f9;
 }
+input[type='checkbox']:checked:disabled,
 .win-radio:not(.win-flat) input[type='checkbox']:checked:disabled,
 input[type='checkbox'].win-grid-chk:checked:disabled {
   background-color: #c3c3c3;
+}
+
+/* 2026-12-04 古屋さん依頼「現行のは11　11に合わせて」（4 回目の見直し）：
+   ラジオボタン（Flat でないもの）。現行と同じ設定のフォームを画面の外に出し、Windows が実際に描いたもの（PrintWindow）を測った値：
+   13×13 の丸、枠 #626262・中 #F3F3F3。印あり：#005FB8 の丸に白い点（直径 5px ほど）。
+   使えないときはチェックボックスと同じ薄い色（枠 #C3C3C3・中 #F9F9F9） */
+input[type='radio'] {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  flex: none;
+  vertical-align: middle;
+  border: 1px solid #626262;
+  border-radius: 50%;
+  background: #f3f3f3;
+}
+input[type='radio']:checked {
+  border-color: #005fb8;
+  background: radial-gradient(circle, #fff 0 2.5px, #005fb8 3px);
+}
+input[type='radio']:disabled {
+  border-color: #c3c3c3;
+  background: #f9f9f9;
+}
+input[type='radio']:checked:disabled {
+  background: radial-gradient(circle, #fff 0 2.5px, #c3c3c3 3px);
+}
+
+/* 2026-12-04 古屋さん依頼「現行のは11　11に合わせて」：使えない TextBox（Enabled=False）は、下の線も薄い（#EDEDED。PrintWindow で測った）。
+   ReadOnly の欄は下の線 #838383 のまま */
+input.win-input:not([type='date']):not([type='checkbox']):not([type='radio']):not([list]):not(.win-combo):disabled,
+textarea.win-input:disabled {
+  border-bottom-color: #ededed;
 }

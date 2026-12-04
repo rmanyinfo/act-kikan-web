@@ -144,11 +144,13 @@ body {
   top: 0;
 }
 
+/* 2026-12-04 古屋さん依頼「現行のは11　11に合わせて」：TabControl は Windows 11 が実際に描いた色（PrintWindow で測った）。
+   枠 #E5E5E5、選んでいない見出し #F3F3F3、選んだ見出しとページ（UseVisualStyleBackColor）#F9F9F9 */
 .win-tab-header {
   height: 20px;
-  border: 1px solid #adadad;
+  border: 1px solid #e5e5e5;
   border-bottom: none;
-  background: #f0f0f0;
+  background: #f3f3f3;
   padding: 0 8px;
   font-size: 12px;
   margin-right: -1px;
@@ -157,13 +159,14 @@ body {
 
 .win-tab-header.active {
   height: 22px;
-  background: #fff;
+  background: #f9f9f9;
   position: relative;
   z-index: 1;
 }
 
 .win-tab-page {
-  border: 1px solid #adadad;
+  border: 1px solid #e5e5e5;
+  background: #f9f9f9;
 }
 
 /* ステータスバー（現行 FormHanyo の StatusStrip。2026-12-01 古屋さん依頼「ログイン名は欲しいね」） */

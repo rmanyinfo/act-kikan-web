@@ -432,6 +432,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
         )
       case 'TabControl': {
         // layouts の並びは Controls.Add の逆（先に足した部品ほど後ろ）なので、タブの順（Controls.Add の順）に戻す。2026-12-03 No.24 で直した
+        // 2026-12-04 古屋さん依頼「現行のは11　11に合わせて」：BackColor の無いページ（UseVisualStyleBackColor）は Windows 11 が描く #F9F9F9
         const pages = kids(c.n).filter((k) => k.t === 'TabPage').reverse()
         const active = tabs[c.n] ?? 0
         return (
@@ -447,7 +448,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
               ))}
             </div>
             {pages[active] && (
-              <div className="win-tab-page abs" style={{ left: 0, top: 20, right: 0, bottom: 0, background: winColor(pages[active].bc) ?? '#fff' }}>
+              <div className="win-tab-page abs" style={{ left: 0, top: 20, right: 0, bottom: 0, background: winColor(pages[active].bc) ?? '#f9f9f9' }}>
                 {kids(pages[active].n).map(sub)}
               </div>
             )}
