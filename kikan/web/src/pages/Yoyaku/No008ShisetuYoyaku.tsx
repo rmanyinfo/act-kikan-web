@@ -1394,13 +1394,15 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
               </table>
             </div>
           ),
+          // 2026-12-04 古屋さん依頼「表示の崩れがある　全体見直して」：現行 dgvSeikyu の見出しは 9.75pt・中央・高さ 25（ColumnHeadersDefaultCellStyle）、
+          // 中身も 9.75pt（DefaultCellStyle）
           dgvSeikyu: (
             <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
-              <table style={{ tableLayout: 'fixed' }}>
+              <table style={{ tableLayout: 'fixed', fontSize: 13 }}>
                 <thead>
                   <tr>
                     {([['枝番', 40], ['種類', 40], ['金額', 95], ['請求日', 80], ['納期日', 80], ['入金日', 80], ['状態', 40]] as const).map(([h, w]) => (
-                      <th key={h} style={{ width: w, cursor: 'default' }}>
+                      <th key={h} style={{ width: w, cursor: 'default', textAlign: 'center', height: 25, fontSize: 13 }}>
                         {h}
                       </th>
                     ))}

@@ -155,6 +155,29 @@ export function dtpText(value: string, df?: string): string {
   return df.replace(/yyyy|MM|M|dd|d/g, (t) => (t === 'yyyy' ? y : t === 'MM' ? String(mo).padStart(2, '0') : t === 'M' ? String(mo) : t === 'dd' ? String(d).padStart(2, '0') : String(d)))
 }
 
+/**
+ * 2026-12-04 古屋さん依頼「表示の崩れがある　全体見直して」：ボタンの文字が 100% の表示で 1 行に収まるなら、折り返さない。
+ * ブラウザの表示倍率を 90% などにすると、文字の幅が少し広くなり「預り金 あり」が 2 行になっていた（現行は 1 行）。
+ * 文字の幅は表示倍率に左右されない canvas で測る。収まらない文字（現行も折り返すもの）と、改行のある文字はそのまま
+ */
+let measureCtx: CanvasRenderingContext2D | null = null
+function keepOneLine(el: HTMLButtonElement | null, caption: string) {
+  if (!el) return
+  if (caption.includes('\n') || caption === '') {
+    el.style.whiteSpace = 'pre-line'
+    return
+  }
+  requestAnimationFrame(() => {
+    if (!el.isConnected) return
+    measureCtx ??= document.createElement('canvas').getContext('2d')
+    if (!measureCtx) return
+    const s = getComputedStyle(el)
+    measureCtx.font = s.font
+    const avail = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
+    el.style.whiteSpace = measureCtx.measureText(caption).width <= avail ? 'pre' : 'pre-line'
+  })
+}
+
 /** 使えない部品の文字の色（SystemColors.GrayText） */
 const GRAY_TEXT = '#6D6D6D'
 
@@ -282,6 +305,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
               style={{ ...style, color: winColor(c.fc), whiteSpace: 'pre-line', ...(c.fs === 'f' ? ({ '--win-flat-border': winColor(c.fbc ?? c.fc) ?? '#000' } as CSSProperties) : {}) }}
               disabled={d || (disabled?.(c.n) ?? !onButton)}
               data-name={c.n}
+              ref={(el: HTMLButtonElement | null) => keepOneLine(el, caption)}
               onClick={() => onButton?.(c.n)}
             >
               {caption}
@@ -322,7 +346,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
             }
           : {}
         const common = {
-          className: 'win-input',
+          className: c.t === 'NumericUpDown' ? 'win-input win-num' : 'win-input',
           // 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：画面がつないでいない欄は Designer の Text を出す（No.8 の「キャン中」）
           value: f ? (f.value ?? '') : (c.text ?? ''),
           readOnly: f?.readOnly ?? (c.ro || !f?.onChange),
@@ -358,6 +382,24 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
                 onBlur={f?.onBlur}
                 autoComplete={f?.type === 'password' ? 'new-password' : 'off'}
               />
+            )}
+            {c.t === 'NumericUpDown' && (
+              // 2026-12-04 古屋さん依頼「表示の崩れがある　全体見直して」：NumericUpDown は枠（#ABADB3）と右の上下の矢印（スピン）を出す。
+              // 使えないときは灰色。矢印は現行の既定（Minimum 0・Maximum 100・Increment 1）で 1 ずつ変える
+              <span className={`win-spin${common.disabled || common.readOnly ? ' off' : ''}`} aria-hidden>
+                {([1, -1] as const).map((s) => (
+                  <span
+                    key={s}
+                    className={s > 0 ? 'up' : 'down'}
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      if (common.disabled || common.readOnly) return
+                      const v = Math.min(100, Math.max(0, (Number(f?.value ?? 0) || 0) + s))
+                      f?.onChange?.(String(v))
+                    }}
+                  />
+                ))}
+              </span>
             )}
           </Pos>
         )

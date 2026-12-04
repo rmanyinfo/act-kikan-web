@@ -794,3 +794,65 @@ input.win-input:not([type='date']):not([type='checkbox']):not([type='radio']):no
 textarea.win-input:disabled {
   border-bottom-color: #ededed;
 }
+
+/* 2026-12-04 古屋さん依頼「表示の崩れがある　全体見直して」：NumericUpDown（PrintWindow で測った Windows 11 の値）。
+   枠は 4 辺とも #ABADB3（TextBox の下線の形ではない）。右に 14px の上下の矢印。矢印のボタンは中 #FAFAFA・枠 #D2D2D2（下 #BCBCBC）・黒い三角。
+   使えないとき：中 #F0F0F0・文字 #6D6D6D、矢印のボタンは #E5E5E5 の枠で三角は灰色 */
+input.win-input.win-num {
+  border: 1px solid #abadb3 !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  padding-right: 18px;
+}
+.win-spin {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: 2px;
+  width: 14px;
+  display: flex;
+  flex-direction: column;
+}
+.win-spin > span {
+  flex: 1;
+  border: 1px solid #d2d2d2;
+  border-bottom-color: #bcbcbc;
+  background: #fafafa no-repeat center / 7px 4px;
+  cursor: default;
+}
+.win-spin > span.up {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4'%3E%3Cpath d='M3.5 0L7 4H0z' fill='%231a1a1a'/%3E%3C/svg%3E");
+}
+.win-spin > span.down {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4'%3E%3Cpath d='M0 0h7L3.5 4z' fill='%231a1a1a'/%3E%3C/svg%3E");
+}
+.win-spin.off > span {
+  border-color: #e5e5e5;
+  background-color: #f0f0f0;
+  opacity: 0.55;
+}
+
+/* 2026-12-04 古屋さん依頼「表示の崩れがある　全体見直して」：ComboBox の ▼ は Windows 11 の細い山形（PrintWindow で測った：右から 8px ほど・幅 9px・#6F6F6F 前後）。
+   ブラウザの黒い三角は出さない。使えないときは薄い山形 */
+select.win-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 20px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 5'%3E%3Cpath d='M0.5 0.5L4.5 4.5L8.5 0.5' fill='none' stroke='%23606060' stroke-width='1'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 9px 5px;
+}
+select.win-input:disabled {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 5'%3E%3Cpath d='M0.5 0.5L4.5 4.5L8.5 0.5' fill='none' stroke='%23c0c0c0' stroke-width='1'/%3E%3C/svg%3E");
+}
+
+/* 2026-12-04 古屋さん依頼「表示の崩れがある　全体見直して」：右寄せの欄（金額など）で、ブラウザの表示倍率を 90% などにすると、
+   右端の数字の右側が 1px 欠けて「0」が「C」に見えた（MS UI Gothic の文字が画面の点に寄せて描かれ、欄の内側の端で切られる）。
+   右の内側を 1px 広げ、字の間を 0.5px あけて、最後の字の右に少しゆとりを作る（100% の見た目はほとんど変わらない） */
+input.win-input {
+  padding-right: 3px;
+}
+input.win-input[style*='text-align: right'] {
+  letter-spacing: 0.5px;
+}
