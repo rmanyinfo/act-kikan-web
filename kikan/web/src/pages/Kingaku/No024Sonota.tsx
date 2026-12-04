@@ -928,6 +928,8 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
         onButton={onButton}
         disabled={disabled}
         onTab={(name, i) => name === 'TabControl1' && setTab(i)}
+        // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行 setInvisible で登録通番の欄も隠す（ほかの隠れた欄と同じ）
+        show={{ txtEntNo: false }}
         render={{
           // 内訳（現行 dgvInput：数量だけ入力できる）
           dgvInput: (

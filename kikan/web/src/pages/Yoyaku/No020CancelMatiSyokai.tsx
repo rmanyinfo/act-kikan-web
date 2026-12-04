@@ -245,8 +245,9 @@ export default function No020CancelMatiSyokai({ yoyano: initYoyano = '', onClose
         return { checked: yakan, onCheck: setYakan }
       case 'cmbSisecd':
         return { value: sisecd, onChange: setSisecd, items: items(shisetuList) }
+      // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行は部屋のコンボを使えなくしない（施設を選ぶ前は候補が空なだけ）
       case 'cmbHeyacd':
-        return { value: heyacd, onChange: setHeyacd, items: items(heyaList), disabled: sisecd === '' }
+        return { value: heyacd, onChange: setHeyacd, items: items(heyaList) }
       // 現行 ShiborikomiShori
       case 'rbtAll':
         return { checked: show === 'all', onCheck: () => setShow('all') }

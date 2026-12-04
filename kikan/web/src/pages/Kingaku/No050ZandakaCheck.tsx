@@ -136,8 +136,9 @@ export default function No050ZandakaCheck({ onClose }: { onClose: () => void }) 
     const k = Number(m[2]) as Kind
     const s = sides[k]
     switch (m[1]) {
+      // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行はファイル名の欄が白い（打てる）。Web版は「参照」で選ぶので打てないが、色は現行と同じ白
       case 'txtCSV':
-        return { value: s.file, readOnly: true }
+        return { value: s.file, readOnly: true, style: { background: '#fff' } }
       // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行はデータ期間の欄が Enabled=False（灰色で打てない。「入力」で入る）
       case 'txtStaymd':
         return { value: s.sta, align: 'center', disabled: true }

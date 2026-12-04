@@ -236,8 +236,9 @@ export default function No007MemoSyokai({ onClose }: Props) {
         return { checked: yakan, onCheck: setYakan }
       case 'cmbSisecd':
         return { value: sisecd, onChange: setSisecd, items: items(shisetuList) }
+      // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行は部屋のコンボを使えなくしない（施設を選ぶ前は候補が空なだけ）
       case 'cmbHeyacd':
-        return { value: heyacd, onChange: setHeyacd, items: items(heyaList), disabled: sisecd === '' }
+        return { value: heyacd, onChange: setHeyacd, items: items(heyaList) }
       // 現行 cmbEntTanto_Click など：登録者・担当者・最新更新者を選ぶと＊担当者を消す。＊担当者を選ぶとその 3 つを消す
       case 'cmbEntTanto':
         return { value: entTanto, onChange: (v) => (setEntTanto(v), setAstTanto('')), items: items(tantoList) }
