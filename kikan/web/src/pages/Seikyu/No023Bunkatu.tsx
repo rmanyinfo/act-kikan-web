@@ -666,6 +666,8 @@ export default function No023Bunkatu({ head, onClose }: Props) {
         layout={bunLayout as DLayout}
         field={field}
         disabled={disabled}
+        // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行 grpBunSrcInfo・grpBuntype の Enabled（btnBMsitei_Click・FuncYoyaInfoDisp）。枠の中の文字も灰色
+        off={(n) => (n === 'grpBunSrcInfo' ? srcLock : n === 'grpBuntype' ? typeLock : false)}
         onButton={onButton}
         render={{
           DataGridView5: null,

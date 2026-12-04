@@ -438,6 +438,8 @@ export default function No012YoyakuSyokai({ kokcd: initKokcd = '', onClose, from
         layout={layout as DLayout}
         field={field}
         onButton={onButton}
+        // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行 KKGgrp は Enabled=False で、ネット利用に印を付けると使える（ChkNet_CheckedChanged）
+        off={(n) => n === 'KKGgrp' && !net}
         // 現行 Load：No.8 から開いたときは見積照会・予約変更履歴は押せない
         disabled={(n) => (['btnSearch', 'btnYoyaku', 'btnTCut'].includes(n) ? busy : fromNo8 ? n === 'btnMitsumoriSyokai' || n === 'btnYoyakuRireki' : false)}
         render={{

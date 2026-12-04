@@ -479,6 +479,8 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
         field={field}
         onButton={onButton}
         disabled={disabled}
+        // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：使えない枠（d.en が false）の中の文字・ボタンも灰色に（現行の Enabled と同じ）
+        off={(n) => !!d && d.en[n] === false}
         buttonClass={buttonClass}
         text={text}
         show={{

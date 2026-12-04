@@ -1202,6 +1202,9 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
         field={field}
         onButton={onButton}
         disabled={disabled}
+        // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行 btnSaiban_Click・btnTouroku_Color_CHG の disp1・disp2.Enabled = False
+        // （採番したあと・直して登録していないとき、帳票の枠ごと使えない。枠の題名も灰色）
+        off={(n) => (n === 'disp1' || n === 'disp2') && !!y && (y.isNew || (dirty && tourokuBtn === 'btnTouroku'))}
         buttonClass={buttonClass}
         text={text}
         show={{

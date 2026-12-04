@@ -592,6 +592,8 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
         field={fieldOf}
         onButton={onButton}
         disabled={disabled}
+        // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行 pnlDetail.Enabled = False（ResetForm）。枠の中の文字も灰色
+        off={(n) => n === 'pnlDetail' && locked}
         buttonClass={(n) => (n === 'btnComplete' && dirty ? 'win-magenta' : undefined)}
         text={(c) =>
           c.n === 'lblAlert' ? alert : c.n === 'lblAzkin' ? azukin : c.n === 'chkTDisp' ? (hideDel ? '全表示' : '非表示除く') : undefined

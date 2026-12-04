@@ -227,6 +227,8 @@ export default function No082Siyoryo({ onClose }: Props) {
         field={field}
         onButton={onButton}
         disabled={(n) => (n === 'btnUpdate' ? !loaded : n === 'btnDelete' ? !loaded || !exists : false)}
+        // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行 groupInfoSet。部屋を選ぶまで料金の枠ごと使えない（文字も灰色）
+        off={(n) => !loaded && /^grpSiryo[1-4]$/.test(n)}
         render={{ dgvList: grid }}
       >
         {/* Web 版だけ：選んだ部屋と、新規か更新か */}

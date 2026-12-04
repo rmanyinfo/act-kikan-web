@@ -609,7 +609,15 @@ export default function No083Bihin({ onClose }: Props) {
 
   return (
     <div className="p-2">
-      <DesignerForm layout={layout as DLayout} field={field} onButton={onButton} disabled={disabled} render={{ dgvBlist: bunruiGrid, dgvKlist: kanriGrid }} />
+      {/* off は 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行 grpKanri・grpUnyo の Enabled（kanriInfoClear・unyoInfoClear・kanriInfoSet）。枠ごと使えない（文字も灰色） */}
+      <DesignerForm
+        layout={layout as DLayout}
+        field={field}
+        onButton={onButton}
+        disabled={disabled}
+        off={(n) => (n === 'grpKanri' ? !kanri.grpEn : n === 'grpUnyo' ? !unyoEnabled : false)}
+        render={{ dgvBlist: bunruiGrid, dgvKlist: kanriGrid }}
+      />
       <No083BunruiDialog
         show={bunruiDlg}
         daibun={codes.daibun}
