@@ -807,7 +807,14 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
             setMessages([...r.messages, { title: '入金入力', message: '引き続き、預り金預り金区分を指定して預り金を新規登録して下さい。' }])
           } else if (r.ryosyu) {
             // 現行：現金の入金のあと、領収書を自動で印刷。Web 版は確認してから印刷の画面を開く（ポップアップを止められないよう、押したときに開く）
-            setConfirm({ title: '領収書', message: `入金番号 ${r.nno} の領収書を印刷します。`, then: () => void printRyosyu(r.nno, false) })
+            // 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」：
+            // 印刷しなかったとき・できなかったときは、現行どおり「領収書を発行しておりません。」を出す（btnNyukinInfoRegist_Click）
+            setConfirm({
+              title: '領収書',
+              message: `入金番号 ${r.nno} の領収書を印刷します。`,
+              then: () => void printRyosyu(r.nno, false, true),
+              cancel: () => setMessages([{ title: '領収書', message: '領収書を発行しておりません。' }]),
+            })
           } else if (r.messages.length) setMessages(r.messages)
         } catch (e) {
           fail(e)
@@ -1167,13 +1174,15 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
 
   // 区切り5b：領収書（現行 btnNryohak_Click → FuncPrintRyosyu）。現行は印刷だけ（出力様式選択は出さない）
   const [ryoNoDate, setRyoNoDate] = useState(false)
-  const printRyosyu = async (nno: string, noDate: boolean) => {
+  const printRyosyu = async (nno: string, noDate: boolean, afterNyukin = false) => {
     try {
       await openPrintPreview(`${API}/ryosyu`, { nno, noDate }, true)
       setMessages([{ title: '領収書', message: '領収書を発行しました。' }])
       if (detail?.seikyu) await reload(detail.seikyu.seino)
     } catch (e) {
       fail(e)
+      // 入金のあとの自動の領収書（現行 btnNyukinInfoRegist_Click）は、できなかったら「領収書を発行しておりません。」
+      if (afterNyukin) setMessages((x) => [...x, { title: '領収書', message: '領収書を発行しておりません。' }])
     }
   }
 
