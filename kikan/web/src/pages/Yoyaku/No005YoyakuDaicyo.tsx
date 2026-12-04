@@ -33,6 +33,7 @@ const TIME_NAME = ['午前', '午後', '夜間']
 const CREAM = 'rgb(255,255,153)' // 部屋行選択ON
 const SKYBLUE = 'rgb(102,204,255)' // 部屋選択ON
 const RED = 'rgb(255,40,0)'
+const WHITE = '#ffffff' // 段階の文字（現行 Color.Transparent は Windows の描画で白）
 const BLUE = 'rgb(0,65,255)'
 const LIGHT_GRAY = 'rgb(200,200,203)'
 const FONT = '"ＭＳ ゴシック", "MS Gothic", monospace'
@@ -460,7 +461,9 @@ export default function No005YoyakuDaicyo({ user, kbn, date, onClose }: Props) {
           const info = data?.dankaiInfo[d?.info ?? 0]
           const on = data ? sel.has(keyOf({ tab: page, ymd: addDays(data.date, week), time: t, sisecd: rp.room.sisecd, heyacd: rp.room.heyacd })) : false
           const back = on ? SKYBLUE : info?.back ?? 'transparent'
-          const fore = d?.canc ? RED : info?.fore === 'transparent' ? (rowOn(ri) ? CREAM : 'transparent') : info?.fore ?? '#000'
+          // 2026-12-04 古屋さん依頼「予約台帳の本とかが見えない」：現行の文字色 Color.Transparent は、Windows の描画では透明にならず白になる。
+          // ブラウザの transparent は本当に透明で「本」などが見えなかったので、白にする
+          const fore = d?.canc ? RED : info?.fore === 'transparent' ? (rowOn(ri) ? CREAM : WHITE) : info?.fore ?? '#000'
           return (
             <div key={t} style={lbl(W * t - 1, H * 2 - 1, W, H, { background: back, color: fore, cursor: 'default' })} onClick={() => clickDankai(ri, week, t)}>
               {d ? (d.canc ? CANCEL_TEXT : info?.value ?? '') : ''}
