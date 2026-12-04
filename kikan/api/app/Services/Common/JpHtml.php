@@ -153,10 +153,11 @@ class JpHtml extends Html
             $m = $ws->getPageMargins();
             $size = (self::PAPER[$p->getPaperSize()] ?? self::PAPER[PageSetup::PAPERSIZE_A4])[2];
             $size .= $p->getOrientation() === PageSetup::ORIENTATION_LANDSCAPE ? ' landscape' : ' portrait';
-            $page .= "      @page page{$k} { size: {$size}; margin: {$m->getTop()}in {$m->getRight()}in {$m->getBottom()}in {$m->getLeft()}in; }" . PHP_EOL;
+            $hf = self::headerFooterCss($ws);
+            $page .= "      @page page{$k} { size: {$size}; margin: {$m->getTop()}in {$m->getRight()}in {$m->getBottom()}in {$m->getLeft()}in; {$hf}}" . PHP_EOL;
             if ($k === 0) {
                 // 名前の無いページ（CellReport のページ・ブラウザの既定）も最初のシートと同じ用紙に
-                $page .= "      @page { size: {$size}; margin: {$m->getTop()}in {$m->getRight()}in {$m->getBottom()}in {$m->getLeft()}in; }" . PHP_EOL;
+                $page .= "      @page { size: {$size}; margin: {$m->getTop()}in {$m->getRight()}in {$m->getBottom()}in {$m->getLeft()}in; {$hf}}" . PHP_EOL;
             }
         }
         $page .= '      @media print { .gridlines td, .gridlines th { border: none; } body { margin: 0; } }' . PHP_EOL;
@@ -168,6 +169,74 @@ class JpHtml extends Html
         }
 
         return $html . '    <script>' . self::SCRIPT . '</script>' . PHP_EOL;
+    }
+
+    /**
+     * Excel のヘッダー・フッター（&L・&C・&R、&P ページ、&N 総ページ、&D 日付、&T 時刻、&A シート名）を @page の余白の箱にする。
+     * 2026-12-04 古屋さん依頼「横にらみ」：今まで出していなかった（残高チェック表の題名・期間・出力日時・ページなど 8 本）
+     */
+    private static function headerFooterCss(Worksheet $ws): string
+    {
+        $hfo = $ws->getHeaderFooter();
+        $css = '';
+        foreach (['top' => $hfo->getOddHeader(), 'bottom' => $hfo->getOddFooter()] as $pos => $code) {
+            if ($code === '') {
+                continue;
+            }
+            $sec = ['C' => ''];
+            $cur = 'C';
+            $parts = preg_split('/(&[LCR])/', $code, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [];
+            foreach ($parts as $pt) {
+                if (preg_match('/^&([LCR])$/', $pt, $mm)) {
+                    $cur = $mm[1];
+                    $sec[$cur] = $sec[$cur] ?? '';
+                } else {
+                    $sec[$cur] = ($sec[$cur] ?? '') . $pt;
+                }
+            }
+            foreach (['L' => 'left', 'C' => 'center', 'R' => 'right'] as $k => $name) {
+                $t = $sec[$k] ?? '';
+                if (trim($t) === '') {
+                    continue;
+                }
+                $size = preg_match('/&(\d+)/', $t, $sm) ? (int) $sm[1] : 9;
+                $bold = str_contains($t, '太字') || str_contains($t, '&B');
+                $t = (string) preg_replace('/&"[^"]*"|&\d+|&[BIUSXYEO]/', '', $t);
+                $out = [];
+                $buf = '';
+                $flush = static function () use (&$buf, &$out): void {
+                    if ($buf !== '') {
+                        $out[] = '"' . addcslashes($buf, '"\\') . '"';
+                        $buf = '';
+                    }
+                };
+                for ($i = 0, $n = mb_strlen($t); $i < $n; $i++) {
+                    $ch = mb_substr($t, $i, 1);
+                    $nx = $i + 1 < $n ? mb_substr($t, $i + 1, 1) : '';
+                    if ($ch === '&' && $nx !== '') {
+                        $i++;
+                        match ($nx) {
+                            'P' => [$flush(), $out[] = 'counter(page)'],
+                            'N' => [$flush(), $out[] = 'counter(pages)'],
+                            'D' => $buf .= date('Y/m/d'),
+                            'T' => $buf .= date('H:i'),
+                            'A' => $buf .= $ws->getTitle(),
+                            '&' => $buf .= '&',
+                            default => null,
+                        };
+                    } else {
+                        $buf .= $ch;
+                    }
+                }
+                $flush();
+                if ($out === []) {
+                    continue;
+                }
+                $css .= "@{$pos}-{$name} { content: " . implode(' ', $out) . "; font-family: 'ＭＳ Ｐゴシック'; font-size: {$size}pt;" . ($bold ? ' font-weight: bold;' : '') . ' } ';
+            }
+        }
+
+        return $css;
     }
 
     /**
