@@ -135,6 +135,10 @@ class No061MoyoshiYoteiController extends Controller
         $month = (int) substr($ym, 4, 2);
         $now = new \DateTimeImmutable();
         $x->pageStart($sheet);
+        // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：屋外・展示で区分 1 の行が無い月は **対象年月 が空のままで、
+        // 日・曜の列（=DATEVALUE(TEXT(対象年月,"yyyy/mm") & "/01") から作る式）が #VALUE! になっていた。
+        // 現行の画面では日・曜が出ている（ふるやさん確認）ので、先に対象年月の 1 日を書いておく（区分 1 の行があれば下で同じ月の日付に書き直す）
+        $x->cell('**対象年月', new \DateTimeImmutable(sprintf('%04d-%02d-01', $year, $month)));
         $join = self::JOIN[$tpl] ?? null;
         $slot = self::SLOT[$tpl] ?? null;
         // 大ホール・中ホール：つないでいる途中の文字。展示・屋外：区分ごとの値
