@@ -434,8 +434,9 @@ export default function No029NyukinKakutei({ onClose, nyuymd, nyukak }: { onClos
                   {rows.map((r) => {
                     const on = sel.has(r.入金番号)
                     // 現行：選んだ行は青地に白い文字。選んでいなければ状態の欄だけ 確定済＝黄緑・確定取消＝黄色
-                    const blue = on ? { background: 'dodgerblue', color: 'white' } : {}
-                    const stBack = r.状態 === '確定済' ? 'greenyellow' : r.状態 === '確定取消' ? 'yellow' : undefined
+                    const blue = on && cur !== r.入金番号 ? { background: 'dodgerblue', color: 'white' } : {}
+                    // 現行：今の行（選んだ行）は Style.BackColor より選んだ色（青）が勝つ
+                    const stBack = cur === r.入金番号 ? undefined : r.状態 === '確定済' ? 'greenyellow' : r.状態 === '確定取消' ? 'yellow' : undefined
                     return (
                       <tr key={r.入金番号} className={cur === r.入金番号 ? 'selected' : undefined} onClick={() => setCur(r.入金番号)}>
                         <td style={td('center')}>

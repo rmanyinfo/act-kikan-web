@@ -650,25 +650,30 @@ button.win-grid-btn {
   font: inherit;
   line-height: 1;
   color: var(--win-text);
-  background: var(--win-btn);
-  border: 1px solid var(--win-btn-border);
-  border-bottom-color: var(--win-btn-border-bottom);
-  border-radius: 3px;
+  /* 2026-12-04 古屋さんの現行の画像（No.24 その他使用料確定の dgvKakutei）：灰色・角ばり・濃いめの細い枠・まわりに行の色。
+     Windows 11 で同じ設定を描くと白・角丸（#FDFDFD）だったが、画像は Windows 10 の見た目（中 #E1E1E1・枠 #ADADAD・角なし）と同じ。画像に合わせる */
+  background: #e1e1e1;
+  border: 1px solid #adadad;
+  border-radius: 0;
   white-space: nowrap;
   overflow: hidden;
   text-align: center;
 }
 button.win-grid-btn:hover:not(:disabled) {
-  background: var(--win-btn-hover);
-  border-color: var(--win-btn-hover-border);
+  background: #e5f1fb;
+  border-color: #0078d7;
+}
+button.win-grid-btn:active:not(:disabled) {
+  background: #cce4f7;
+  border-color: #005499;
 }
 button.win-grid-btn:focus {
   outline: none;
 }
 button.win-grid-btn:disabled {
-  background: var(--win-disabled-bg);
-  border-color: var(--win-disabled-border);
-  color: var(--win-disabled-text);
+  background: #cccccc;
+  border-color: #bfbfbf;
+  color: #838383;
 }
 
 /* 押したセルだけ青い（KanriList の cellSelect。現行 SelectionMode = RowHeaderSelect・CellSelect）。行の色（rowStyle）より優先 */

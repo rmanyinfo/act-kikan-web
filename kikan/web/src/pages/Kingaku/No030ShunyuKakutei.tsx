@@ -362,7 +362,8 @@ export default function No030ShunyuKakutei({ onClose, shori: shoriArg }: { onClo
                   {rows.map((r, i) => {
                     // 現行：警告の行は薄い赤。状態の欄は 確定済＝黄緑・確定取消＝黄色
                     const back = pink.has(i) ? { background: 'lightpink' } : {}
-                    const stBack = r.状態 === '確定済' ? 'greenyellow' : r.状態 === '確定取消' ? 'yellow' : undefined
+                    // 現行：今の行（選んだ行）は Style.BackColor より選んだ色（青）が勝つ
+                    const stBack = cur === i ? undefined : r.状態 === '確定済' ? 'greenyellow' : r.状態 === '確定取消' ? 'yellow' : undefined
                     return (
                       <tr key={i} className={cur === i ? 'selected' : undefined} onClick={() => setCur(i)}>
                         {COLS.map((c) => (

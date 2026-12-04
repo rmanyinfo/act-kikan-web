@@ -911,6 +911,7 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
       {h}
     </th>
   )
+  // 2026-12-04 古屋さん依頼「全体見直して　グリッドや色など」：行の高さは現行 SettingDataGrid の RowTemplate.Height（dgvInput・dgvSelect 22、dgvKakutei・dgvCyusya 25）
   const selBtn = (on: () => void) => (
     <td style={{ padding: 1, textAlign: 'center' }}>
       <GridButton onClick={on}>
@@ -948,7 +949,7 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
                 </thead>
                 <tbody>
                   {rows.map((r, i) => (
-                    <tr key={r.cd}>
+                    <tr key={r.cd} style={{ height: 22 }}>
                       <td style={cell('center', { background: PALE })}>{r.cd}</td>
                       <td style={cell('left', { background: PALE })}>{r.name}</td>
                       <td style={{ padding: 0 }}>
@@ -989,7 +990,7 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
                 </thead>
                 <tbody>
                   {list.map((r) => (
-                    <tr key={r.entno} className={pickedEntno === r.entno ? 'selected' : undefined}>
+                    <tr key={r.entno} style={{ height: 22 }} className={pickedEntno === r.entno ? 'selected' : undefined}>
                       {selBtn(() => void pick(r))}
                       <td style={cell('center')}>{r.basyo}</td>
                       <td style={cell('center')}>{r.kokcd}</td>
@@ -1026,6 +1027,7 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
                   {cyusya.map((r, i) => (
                     <tr
                       key={r.seino}
+                      style={{ height: 25 }}
                       className={cyuSel === i ? 'selected' : undefined}
                       onClick={() => {
                         setCyuSel(i)
@@ -1071,9 +1073,10 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
                 </thead>
                 <tbody>
                   {krows.map((r, i) => (
-                    <tr key={r.id} className={ksel === i ? 'selected' : undefined} onClick={() => setKsel(i)}>
+                    <tr key={r.id} style={{ height: 25 }} className={ksel === i ? 'selected' : undefined} onClick={() => setKsel(i)}>
                       {selBtn(() => setKsel(i))}
-                      <td style={cell('center', { background: r.jyotai === '確定済' ? 'greenyellow' : r.jyotai === '確定取消' ? 'yellow' : undefined })}>{r.jyotai}</td>
+                      {/* 現行：選んだ行は Style.BackColor より選んだ色（青）が勝つ */}
+                      <td style={cell('center', { background: ksel === i ? undefined : r.jyotai === '確定済' ? 'greenyellow' : r.jyotai === '確定取消' ? 'yellow' : undefined })}>{r.jyotai}</td>
                       <td style={cell('center')}>{r.basyo}</td>
                       <td style={cell('center')}>{r.kokcd}</td>
                       <td style={cell('left')}>{r.kokkj}</td>
