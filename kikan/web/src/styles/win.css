@@ -307,6 +307,9 @@ body {
   padding: 0 6px;
   font-size: 12px;
   line-height: 16px;
-  border: 1px solid #adadad;
-  background: #e1e1e1;
+  /* 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：Windows 11 の標準のボタンの色 */
+  border: 1px solid var(--win-btn-border);
+  border-bottom-color: var(--win-btn-border-bottom);
+  border-radius: 3px;
+  background: var(--win-btn);
 }

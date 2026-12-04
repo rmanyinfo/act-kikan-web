@@ -19,16 +19,26 @@
   --win-control: #f0f0f0;
   --win-window: #fff;
   --win-text: #000;
-  --win-input-border: #7a7a7a;
-  --win-btn: #e1e1e1;
-  --win-btn-border: #adadad;
-  --win-btn-hover: #e5f1fb;
-  --win-btn-hover-border: #0078d7;
+  /* 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：現行を動かしている Windows 11 の見た目の色にした。
+     この PC（Windows 11）で WinForms の部品を描いて色を測った値（docs/見た目の差分_20261204.md「3 回目」）。前は Windows 10 の色だった */
+  --win-input-border: #abadb3; /* TextBox（Fixed3D）の枠。ReadOnly・使えないときも同じ */
+  --win-input-border-dd: #8d8d8d; /* ComboBox（DropDown）・DateTimePicker の枠 */
+  --win-btn: #fdfdfd; /* ボタン（UseVisualStyleBackColor）：ほぼ白 */
+  --win-btn-border: #d0d0d0;
+  --win-btn-border-bottom: #bababa;
+  --win-btn-focus-border: #0078d4; /* フォーカスのあるボタンの枠（青） */
+  --win-btn-hover: #e0eef9;
+  --win-btn-hover-border: #0078d4;
   --win-btn-down: #cce4f7;
   --win-btn-down-border: #005499;
-  --win-disabled-bg: #cccccc;
-  --win-disabled-border: #bfbfbf;
-  --win-disabled-text: #838383;
+  --win-disabled-bg: #f9f9f9; /* 使えないボタン：薄い灰色・枠はほとんど見えない・文字 #A0A0A0 */
+  --win-disabled-border: #e9e9e9;
+  --win-disabled-text: #a0a0a0;
+  --win-ddl: #fdfdfd; /* ComboBox（DropDownList） */
+  --win-ddl-border: #d2d2d2;
+  --win-ddl-border-bottom: #bcbcbc;
+  --win-ddl-disabled: #fafafa;
+  --win-ddl-disabled-border: #eaeaea;
   --win-highlight: #0078d7;
   --win-highlight-text: #fff;
   --win-grid-line: #a0a0a0;
@@ -72,7 +82,14 @@ body {
 .btn-light.border {
   background: var(--win-btn);
   border: 1px solid var(--win-btn-border) !important;
+  border-bottom-color: var(--win-btn-border-bottom) !important;
+  border-radius: 3px;
   color: var(--win-text);
+}
+
+/* 現行（Windows 11）は、フォーカスのあるボタンの枠が青い（キーボードで動かしたときだけでなく、いつも） */
+.btn-light:focus:not(:disabled) {
+  border-color: var(--win-btn-focus-border) !important;
 }
 
 .btn-light:hover {
@@ -184,8 +201,15 @@ textarea.win-input {
 }
 
 select.win-input.win-ddl {
-  background-color: var(--win-btn);
-  border-color: var(--win-btn-border);
+  background-color: var(--win-ddl);
+  border-color: var(--win-ddl-border);
+  border-bottom-color: var(--win-ddl-border-bottom);
+}
+
+/* 文字も打てるコンボ・日付（DateTimePicker）の枠は、TextBox より少し濃い */
+select.win-input:not(.win-ddl),
+input.win-input[type="date"] {
+  border-color: var(--win-input-border-dd);
 }
 
 select.win-input.win-ddl:hover:not(:disabled) {
@@ -194,9 +218,9 @@ select.win-input.win-ddl:hover:not(:disabled) {
 }
 
 select.win-input.win-ddl:disabled {
-  background-color: var(--win-disabled-bg);
-  border-color: var(--win-disabled-border);
-  color: var(--win-disabled-text);
+  background-color: var(--win-ddl-disabled);
+  border-color: var(--win-ddl-disabled-border);
+  color: #6d6d6d;
 }
 
 /* 使えないチェックボックス・ラジオボタンの文字も GrayText（現行どおり） */
@@ -503,4 +527,74 @@ fieldset.border {
 .win-radio.win-flat input:disabled {
   background-color: #f0f0f0;
   border-color: #6d6d6d;
+}
+
+/* 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：Windows 11 の標準のボタン（Flat・Popup でないもの）は、
+   置き場所より 1px 内側に描かれる（この PC で測った）。Flat・Popup は置き場所いっぱい */
+.pos.fill > .btn.btn-light:not(.win-flat):not(.win-popup) {
+  margin: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+}
+
+/* 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：DateTimePicker。見える文字は DesignerForm の dtpText（現行の書式）を上に重ねる。
+   ブラウザの日付の文字（2026/12/04）は透明にする。使えないときも中は白に近く、枠は薄い（この PC の Windows 11 で測った） */
+input.win-input.win-dtp {
+  color: transparent;
+}
+input.win-input.win-dtp::-webkit-datetime-edit {
+  color: transparent;
+}
+input.win-input.win-dtp:disabled {
+  background-color: #fefefe;
+  border-color: #c8c8c8;
+}
+.win-dtp-text {
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：文字も打てるコンボ（現行 ComboBox の DropDown）を Web版で文字の欄＋候補（list）で作ったところも、
+   現行と同じく右に ▼ を出す（No.8 の部屋・連絡者名など）。win-combo は候補の無い欄に付ける */
+input.win-input[list],
+input.win-input.win-combo {
+  padding-right: 18px;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 4px center;
+  background-size: 10px 8px;
+  border-color: var(--win-input-border-dd);
+}
+input.win-input[list]::-webkit-calendar-picker-indicator {
+  opacity: 0;
+}
+
+/* 一覧の中のボタン（現行 DataGridViewButtonColumn：Windows の標準のボタンと同じ見た目） */
+button.win-btn {
+  font-family: var(--win-font);
+  background: var(--win-btn);
+  border: 1px solid var(--win-btn-border);
+  border-bottom-color: var(--win-btn-border-bottom);
+  border-radius: 3px;
+  color: var(--win-text);
+  line-height: 1.15;
+}
+button.win-btn:hover:not(:disabled) {
+  background: var(--win-btn-hover);
+  border-color: var(--win-btn-hover-border);
+}
+button.win-btn:focus:not(:disabled) {
+  border-color: var(--win-btn-focus-border);
+  outline: none;
+}
+button.win-btn:disabled {
+  background: var(--win-disabled-bg);
+  border-color: var(--win-disabled-border);
+  color: var(--win-disabled-text);
 }

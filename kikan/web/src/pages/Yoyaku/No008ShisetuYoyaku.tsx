@@ -797,7 +797,8 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
     'btnPrtHenkou', 'btnChkEvent', 'btnKokyakuSyokai', 'btnNew', 'btnCanCyu', 'btnSSinp', 'btnHenkoRireki']
   const disabled = (n: string) => {
     if (n === 'btnClose' || n === 'btnClearAll') return false
-    if (n === 'btnYoyRead') return !!y || busy
+    // 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：現行は読み込んだあとも「読込」は押せる（使えなくするのは採番したとき：btnSaiban_Click）
+    if (n === 'btnYoyRead') return !!y?.isNew || busy
     if (n === 'btnSaiban') return !!y || busy
     if (n === 'btnNew') return busy || !editable || (!!y && !b.btnNew)
     if (n === 'btnKokRead') return y ? !b.btnKokRead : false
@@ -825,6 +826,8 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
     if (n === 'btnAzukin' && (kok ? kok.azukin : y.azukin)) return 'win-fc-red'
     if (n === 'btnCMSyokai' && y.cancelmati) return 'win-bc-info'
     if (n === 'btnCanCyu' && y.can !== 'なし') return 'win-fc-red win-bc-inactive'
+    // 現行 ReadYoyaku：キャン中が無ければ ControlLight・黒（2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」）
+    if (n === 'btnCanCyu') return 'win-fc-black win-bc-light'
     if (n === 'btnSShac' || n === 'btnSSinp') return `${y.supports.n > 0 ? 'win-bc-inactive ' : ''}${n === 'btnSShac' && y.supports.mihac > 0 ? 'win-fc-fuchsia' : 'win-fc-hot'}`
     if (n === 'btnBIKO' && b.btnBIKO) return bikoDirty ? 'win-fc-fuchsia' : 'win-fc-hot'
     return undefined
@@ -1141,7 +1144,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
     discardCheck(() => (r.work ? undefined : setDetail(r.yoyeda)))
   }
   const SY_COLS: [string, number, 'left' | 'center' | 'right'][] = [
-    [' ', 45, 'center'], ['枝番', 40, 'left'], ['使用施設', 150, 'left'], ['使用部屋', 210, 'left'], ['使用日', 90, 'center'], ['曜日', 30, 'center'],
+    ['選択', 45, 'center'], ['枝番', 40, 'left'], ['使用施設', 150, 'left'], ['使用部屋', 210, 'left'], ['使用日', 90, 'center'], ['曜日', 30, 'center'],
     ['時間帯1', 30, 'center'], ['時間帯2', 30, 'center'], ['開始時刻', 45, 'right'], ['終了時刻', 45, 'right'], ['打合', 30, 'center'], ['諸室', 30, 'center'],
     ['備品', 30, 'center'], ['雑収', 30, 'center'], ['使用料', 100, 'right'], ['メモ', 30, 'center'], ['キャン中', 30, 'center'],
   ]
@@ -1240,7 +1243,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
           ),
           cmbRenkj: kok ? undefined : (
             <input
-              className="win-input"
+              className="win-input win-combo"
               style={{ width: '100%', height: '100%' }}
               aria-label="cmbRenkj"
               value={tx('cmbRenkj')}
@@ -1249,13 +1252,15 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
               onChange={(e) => setTx('cmbRenkj', e.target.value)}
             />
           ),
+          // 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：現行 dgvSyosai は見出しの高さ 70・折り返し・中央、文字は 11.25pt（見出しも行も）、
+          // 行の高さ 30（RowTemplate.Height）。左の列の見出しは「選択」
           dgvSyosai: (
             <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
-              <table style={{ tableLayout: 'fixed' }}>
+              <table style={{ tableLayout: 'fixed', fontSize: 15 }}>
                 <thead>
-                  <tr>
+                  <tr style={{ height: 70 }}>
                     {SY_COLS.map(([h, w]) => (
-                      <th key={h} style={{ width: w, cursor: 'default' }}>
+                      <th key={h} style={{ width: w, cursor: 'default', whiteSpace: 'normal', wordBreak: 'break-all', textAlign: 'center', verticalAlign: 'middle', fontSize: 15, lineHeight: 1.15 }}>
                         {h}
                       </th>
                     ))}

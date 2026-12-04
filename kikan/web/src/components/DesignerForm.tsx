@@ -53,6 +53,12 @@ export interface DCtl {
   ti?: number
   /** TabStop が False（Tab・Enter で止まらない） */
   ts?: boolean
+  /** ボタン・チェックボックスの UseVisualStyleBackColor が False（BackColor で塗る）。2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」 */
+  nv?: boolean
+  /** DateTimePicker の CustomFormat（Format = Custom のとき。無ければ Long） */
+  df?: string
+  /** 複数行の TextBox の ScrollBars（Vertical・Horizontal・Both） */
+  sb?: string
 }
 
 export interface DLayout {
@@ -130,6 +136,21 @@ export function winColor(c?: string | null): string | undefined {
   const m = /FromArgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)/.exec(plain)
   if (m) return m[4] !== undefined ? `rgb(${m[2]}, ${m[3]}, ${m[4]})` : `rgb(${m[1]}, ${m[2]}, ${m[3]})`
   return SYS[c] ?? c
+}
+
+/**
+ * DateTimePicker の見える文字（2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」）
+ *   ・Format が Long（Designer に書いていない）：日本の長い日付「yyyy年M月d日」。月・日が 1 桁なら前に空白（現行の画面と同じ「2026年 1月 5日」）
+ *   ・Custom：CustomFormat の yyyy・MM・M・dd・d を置き換える
+ *   ・CustomFormat が " "（空に見せる）のものは、現行は値を入れるときに Long に戻す（No.9 dtpMoshikomi など）ので、値があれば Long
+ */
+export function dtpText(value: string, df?: string): string {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(value)
+  if (!m) return ''
+  const [y, mo, d] = [m[1], Number(m[2]), Number(m[3] ?? 1)]
+  const sp = (n: number) => (n < 10 ? ` ${n}` : String(n))
+  if (df === undefined || df.trim() === '') return `${y}年${sp(mo)}月${sp(d)}日`
+  return df.replace(/yyyy|MM|M|dd|d/g, (t) => (t === 'yyyy' ? y : t === 'MM' ? String(mo).padStart(2, '0') : t === 'M' ? String(mo) : t === 'dd' ? String(d).padStart(2, '0') : String(d)))
 }
 
 /** 使えない部品の文字の色（SystemColors.GrayText） */
@@ -238,14 +259,18 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
     const f = field?.(c)
     switch (c.t) {
       case 'Label':
+        // 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：Label は親の色で塗る（現行の Label は透明でない）。重なった部品を隠す（No.8「アラート ：」の「：」は lblAlert に隠れる）
         return (
-          <Pos key={c.n} {...box} noFill className="label" style={{ ...font, background: winColor(c.bc), display: 'flex', ...(c.ta ? ALIGN[c.ta] : {}), whiteSpace: c.auto ? 'nowrap' : 'normal', border: c.bs ? (c.bs === '3d' ? '2px inset #a0a0a0' : '1px solid #000') : undefined }}>
+          <Pos key={c.n} {...box} noFill className="label" style={{ ...font, background: winColor(c.bc) ?? 'inherit', display: 'flex', ...(c.ta ? ALIGN[c.ta] : {}), whiteSpace: c.auto ? 'nowrap' : 'normal', border: c.bs ? (c.bs === '3d' ? '2px inset #a0a0a0' : '1px solid #000') : undefined }}>
             <span>{lines(caption)}</span>
           </Pos>
         )
       case 'Button': {
-        const bc = (c.bc === 'WindowFrame' ? 'win-dark' : '') + (c.fs === 'f' ? ' win-flat' : c.fs === 'p' ? ' win-popup' : '')
-        const style: CSSProperties = c.bc && c.bc !== 'WindowFrame' && c.bc !== 'Control' ? { background: winColor(c.bc) } : {}
+        // 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：UseVisualStyleBackColor が True の標準のボタンは、
+        // BackColor（Menu など）を書いてあっても Windows の標準の色（ほぼ白）で描かれる。BackColor で塗るのは nv（False）か Flat・Popup のときだけ
+        const paint = !!c.bc && (!!c.nv || c.fs === 'f' || c.fs === 'p')
+        const bc = (paint && c.bc === 'WindowFrame' ? 'win-dark' : '') + (c.fs === 'f' ? ' win-flat' : c.fs === 'p' ? ' win-popup' : '')
+        const style: CSSProperties = paint && c.bc !== 'WindowFrame' && c.bc !== 'Control' ? { background: winColor(c.bc) } : {}
         return (
           <Pos key={c.n} {...box} style={font}>
             <Button
@@ -295,13 +320,23 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
           : {}
         const common = {
           className: 'win-input',
-          value: f?.value ?? '',
+          // 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：画面がつないでいない欄は Designer の Text を出す（No.8 の「キャン中」）
+          value: f ? (f.value ?? '') : (c.text ?? ''),
           readOnly: f?.readOnly ?? (c.ro || !f?.onChange),
           disabled: d || f?.disabled,
           maxLength: f?.maxLength ?? c.max,
           'aria-label': c.n,
           // 2026-12-04 古屋さん依頼「見た目合わせの続き」：画面で寄せを決めていない欄は、Designer の TextAlign（右寄せ・中央）どおりにする
-          style: { textAlign: f?.align ?? (c.ta?.endsWith('R') ? 'right' : c.ta?.endsWith('C') ? 'center' : undefined), background: winColor(c.bc), ...f?.style },
+          // ForeColor（No.8 の予約段階はピンク）：前は入力欄の CSS の黒で消えていた。使えないときは灰色（CSS）のまま
+          // ScrollBars が無い複数行の欄は、スクロールバーを出さない（現行どおり）
+          style: {
+            textAlign: f?.align ?? (c.ta?.endsWith('R') ? 'right' : c.ta?.endsWith('C') ? 'center' : undefined),
+            background: winColor(c.bc),
+            color: d || f?.disabled ? undefined : winColor(c.fc),
+            fontWeight: c.b ? ('bold' as const) : undefined,
+            ...(c.ml ? { overflowY: c.sb === 'Vertical' || c.sb === 'Both' ? ('scroll' as const) : ('hidden' as const), overflowX: c.sb === 'Horizontal' || c.sb === 'Both' ? ('scroll' as const) : ('hidden' as const), resize: 'none' as const } : {}),
+            ...f?.style,
+          },
         }
         return (
           <Pos key={c.n} {...box} style={font}>
@@ -341,7 +376,12 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
         return (
           <Pos key={c.n} {...box} style={font}>
             {/* onBlur は 2026-12-04 No.39 で追加（現行 dtp…_Leave の範囲チェック） */}
-            <input type="date" className="win-input" value={f?.value ?? ''} disabled={d || (f?.disabled ?? !f?.onChange)} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style} />
+            {/* 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：見える文字は現行の DateTimePicker の書式（Long は「2026年12月 4日」、
+                Custom は CustomFormat）。入力・カレンダーはブラウザの日付の欄のまま（文字だけ透明にして上に重ねる） */}
+            <input type="date" className="win-input win-dtp" value={f?.value ?? ''} disabled={d || (f?.disabled ?? !f?.onChange)} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style} />
+            <span className="win-dtp-text" aria-hidden="true" style={{ color: d || (f?.disabled ?? !f?.onChange) ? GRAY_TEXT : undefined }}>
+              {dtpText(f?.value ?? '', c.df)}
+            </span>
           </Pos>
         )
       case 'CheckBox':
@@ -351,7 +391,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
           const on = f?.checked ?? false
           const no = d || (f?.disabled ?? !f?.onCheck)
           const flat = c.fs === 'f'
-          const bg = on ? (c.cbc ? winColor(c.cbc) : flat ? '#E3E3E3' : 'var(--win-btn-down)') : c.bc ? winColor(c.bc) : flat ? 'var(--win-control)' : 'var(--win-btn)'
+          const bg = on ? (c.cbc ? winColor(c.cbc) : flat ? '#E3E3E3' : 'var(--win-btn-down)') : c.bc && (c.nv || flat) ? winColor(c.bc) : flat ? 'var(--win-control)' : 'var(--win-btn)'
           return (
             <Pos key={c.n} {...box} noFill style={{ ...font, ...f?.style }}>
               <label className={`win-chkbtn${flat ? ' win-flat' : ''}${on ? ' win-checked' : ''}${no ? ' win-off' : ''}`} style={{ background: bg, ...ALIGN[c.ta ?? 'ML'] }}>

@@ -80,7 +80,7 @@ foreach ($lines as $ln) {
         continue;
     }
     // Me.X.Prop = value   /  Me.Prop = value（フォーム）
-    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|DropDownStyle|ReadOnly|Dock|Multiline|MaxLength|MaxByteLength|NumericOnly|NumericHyphenOnly|TabIndex|TabStop)\s*=\s*(.+)$/u', $ln, $m)) {
+    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|DropDownStyle|ReadOnly|Dock|Multiline|MaxLength|MaxByteLength|NumericOnly|NumericHyphenOnly|TabIndex|TabStop|UseVisualStyleBackColor|Format|CustomFormat|ScrollBars)\s*=\s*(.+)$/u', $ln, $m)) {
         $name = $m[1] !== '' ? $m[1] : '(form)';
         $c = $get($name);
         $prop = $m[2];
@@ -246,6 +246,22 @@ if (in_array('--layout', $args, true)) {
         }
         if (($c['tabStop'] ?? '') === 'False') {
             $o['ts'] = false;
+        }
+        // 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：nv＝ボタンの UseVisualStyleBackColor が False（BackColor で塗る）。
+        // True（または書いていなくて BackColor も無い）なら Windows の標準のボタンの色（BackColor は使わない）
+        // sb＝複数行の TextBox の ScrollBars（Vertical・Horizontal・Both）。無ければスクロールバーは出ない
+        if (isset($c['scrollBars']) && $c['scrollBars'] !== 'None') {
+            $o['sb'] = $c['scrollBars'];
+        }
+        // df＝DateTimePicker の CustomFormat（Format = Custom のとき）。書いていなければ Long（2026年12月 4日）
+        if ($t === 'DateTimePicker' && ($c['format'] ?? '') === 'Custom' && isset($c['customFormat']) && preg_match('/^"(.*)"$/s', (string) $c['customFormat'], $fm)) {
+            $o['df'] = $fm[1];
+        }
+        if (in_array($t, ['Button', 'CheckBox', 'RadioButton'], true)) {
+            $uv = $c['useVisualStyleBackColor'] ?? null;
+            if ($uv === 'False' || ($uv === null && isset($c['backColor']))) {
+                $o['nv'] = true;
+            }
         }
         $out['ctls'][] = $o;
     }
