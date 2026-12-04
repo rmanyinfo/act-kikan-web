@@ -1283,6 +1283,22 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   const seikyu = detail?.seikyu ?? null
   const editing = editName.trim() !== ''
   const inputting = editMode || createMode || nyuMode !== null || azuMode !== null
+  // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行の枠ごとの使える・使えない（SubXXXDispSet の used／no_used）。
+  // 使えない枠の中は、入力欄・ボタン・文字が全部灰色になる
+  //   grpSeikyu（曖昧検索）：予約番号を入れたとき（txtKyoyano_TextChanged）と、修正・作成・入金・預り金の処理中（SubSearchInfoDispSet）
+  //   grpRresult（料金情報検索結果）：検索するまでと、処理中（SubRyoukinResultDispSet）
+  //   grpSinfo（請求情報）：検索するまでと、入金・預り金の処理中（SubSeikyuInfoDispSet）
+  //   grpSKinfo（請求金額情報）：請求を選ぶまで。作成中は使える（SubSeikyuKinInfoDispSet）
+  //   grpNinfo（入金情報）：請求を選ぶまでと、預り金の処理中（SubNyukinInfoDispSet・FuncNyukinInfoDisp）
+  //   grpAinfo（預り金情報）：入金の処理中（btnNyukinInfoProcess_Click）
+  const grpOff: Record<string, boolean> = {
+    grpSeikyu: inputting || kyoyano.trim() !== '',
+    grpRresult: !res || inputting,
+    grpSinfo: !res || nyuMode !== null || azuMode !== null,
+    grpSKinfo: !seikyu && !createMode,
+    grpNinfo: !seikyu || azuMode !== null,
+    grpAinfo: nyuMode !== null,
+  }
   /** 作成中は計算した金額、それ以外は選んだ請求の金額 */
   const dv = (c: string, s: number | undefined) => (createMode ? n0(cDisp?.[c]) : n0(s))
   // ── 区切り5c：請求分割（現行 btnSKbunkatu_Click → FormSeikyuBunkatu）。2026-12-02 古屋さん依頼「No.23 請求情報 区切り5c」
@@ -1771,6 +1787,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         field={field}
         onButton={onButton}
         disabled={disabled}
+        off={(n) => grpOff[n] ?? false}
         buttonClass={(n) => ((n === 'btnScreate' && createMode) || (n === 'btnSedit' && editMode) || (n === 'btnNnyusyo' && nyuMode === 'add') || (n === 'btnNcancel' && nyuMode === 'cancel') || (n === 'btnAazusyo' && azuMode !== null) ? 'win-on' : undefined)}
         text={(c) => (c.n === 'lblTanto' ? `編集中：${editName}` : c.n === 'grpRresult' ? `料金情報検索結果${rireki ? '（削除情報）' : ''}` : undefined)}
         show={{ lblTanto: editing, lblRmino: !!res?.mino, lblRsearch: busy, btnNfukunyu: (detail?.nyukin?.count ?? 0) > 1 && !nyuMode, DataGridView2: false }}

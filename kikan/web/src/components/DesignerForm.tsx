@@ -117,6 +117,9 @@ export function winColor(c?: string | null): string | undefined {
   return SYS[c] ?? c
 }
 
+/** 使えない部品の文字の色（SystemColors.GrayText） */
+const GRAY_TEXT = '#6D6D6D'
+
 const ALIGN: Record<string, CSSProperties> = {
   TL: { alignItems: 'flex-start', justifyContent: 'flex-start' },
   TC: { alignItems: 'flex-start', justifyContent: 'center', textAlign: 'center' },
@@ -159,9 +162,14 @@ interface Props {
   children?: ReactNode
   /** タブを切り替えたとき（TabControl の名前と何枚目か。0 から）。2026-12-03 No.24 で追加：タブで動きが変わる画面用 */
   onTab?: (name: string, index: number) => void
+  /**
+   * 使えなくする部品の名前（現行の Enabled = False）。GroupBox・Panel・TabPage なら中の部品も全部使えない（文字も灰色）。
+   * 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行は枠（grpXXX.Enabled）ごと使えなくする画面が多い
+   */
+  off?: (name: string) => boolean
 }
 
-export default function DesignerForm({ layout, field, onButton, disabled, render, text, buttonClass, show, back, children, onTab }: Props) {
+export default function DesignerForm({ layout, field, onButton, disabled, render, text, buttonClass, show, back, children, onTab, off }: Props) {
   const [tabs, setTabs] = useState<Record<string, number>>({})
   // 入力制限（現行 CustomTextBox。2026-12-04 古屋さん依頼「共通の残り」）
   const [limitMsg, setLimitMsg] = useState<Message[]>([])
@@ -169,13 +177,16 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
   const composing = useRef<{ n: string; prev: string } | undefined>(undefined)
   const kids = (parent?: string) => layout.ctls.filter((c) => (c.p ?? undefined) === parent)
 
-  const draw = (c: DCtl): ReactNode => {
+  // dim＝親の枠が使えない（現行は子の部品も使えない・文字は灰色）
+  const draw = (c: DCtl, dim = false): ReactNode => {
     const visible = show?.[c.n] ?? !c.hide
     if (!visible) return null
+    const d = dim || !!off?.(c.n)
+    const sub = (k: DCtl) => draw(k, d)
     const r = render?.[c.n]
     if (r === null) return null
     const box = { x: c.x ?? 0, y: c.y ?? 0, w: c.w, h: c.h }
-    const font: CSSProperties = { fontSize: c.pt ? ptPx(c.pt) : undefined, fontWeight: c.b ? 'bold' : undefined, color: winColor(c.fc) }
+    const font: CSSProperties = { fontSize: c.pt ? ptPx(c.pt) : undefined, fontWeight: c.b ? 'bold' : undefined, color: d ? GRAY_TEXT : winColor(c.fc) }
     if (r !== undefined) {
       return (
         <Pos key={c.n} {...box} style={font}>
@@ -201,7 +212,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
               variant="light"
               className={`${bc} ${buttonClass?.(c.n) ?? ''}`}
               style={{ ...style, color: winColor(c.fc), whiteSpace: 'pre-line' }}
-              disabled={disabled?.(c.n) ?? !onButton}
+              disabled={d || (disabled?.(c.n) ?? !onButton)}
               data-name={c.n}
               onClick={() => onButton?.(c.n)}
             >
@@ -246,7 +257,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
           className: 'win-input',
           value: f?.value ?? '',
           readOnly: f?.readOnly ?? (c.ro || !f?.onChange),
-          disabled: f?.disabled,
+          disabled: d || f?.disabled,
           maxLength: f?.maxLength ?? c.max,
           'aria-label': c.n,
           style: { textAlign: f?.align, background: winColor(c.bc), ...f?.style },
@@ -275,7 +286,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
       case 'ComboBox':
         return (
           <Pos key={c.n} {...box} style={font}>
-            <select className={c.dd ? 'win-input win-ddl' : 'win-input'} value={f?.value ?? ''} disabled={f?.disabled ?? !f?.onChange} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style}>
+            <select className={c.dd ? 'win-input win-ddl' : 'win-input'} value={f?.value ?? ''} disabled={d || (f?.disabled ?? !f?.onChange)} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style}>
               {!f?.noBlank && <option value="" />}
               {(f?.items ?? []).map((it) => (
                 <option key={it.value} value={it.value}>
@@ -289,7 +300,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
         return (
           <Pos key={c.n} {...box} style={font}>
             {/* onBlur は 2026-12-04 No.39 で追加（現行 dtp…_Leave の範囲チェック） */}
-            <input type="date" className="win-input" value={f?.value ?? ''} disabled={f?.disabled ?? !f?.onChange} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style} />
+            <input type="date" className="win-input" value={f?.value ?? ''} disabled={d || (f?.disabled ?? !f?.onChange)} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style} />
           </Pos>
         )
       case 'CheckBox':
@@ -300,7 +311,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
               <input
                 type={c.t === 'CheckBox' ? 'checkbox' : 'radio'}
                 checked={f?.checked ?? false}
-                disabled={f?.disabled ?? !f?.onCheck}
+                disabled={d || (f?.disabled ?? !f?.onCheck)}
                 onChange={(e) => f?.onCheck?.(e.target.checked)}
               />
               {lines(caption)}
@@ -310,13 +321,13 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
       case 'GroupBox':
         return (
           <PosGroup key={c.n} {...box} text={caption} style={{ ...font, ...(c.bc ? { background: winColor(c.bc) } : {}) }}>
-            {kids(c.n).map(draw)}
+            {kids(c.n).map(sub)}
           </PosGroup>
         )
       case 'Panel':
         return (
           <Pos key={c.n} {...box} noFill style={{ background: winColor(c.bc), border: c.bs ? (c.bs === '3d' ? '2px inset #a0a0a0' : '1px solid #000') : undefined }}>
-            {kids(c.n).map(draw)}
+            {kids(c.n).map(sub)}
           </Pos>
         )
       case 'TabControl': {
@@ -337,7 +348,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
             </div>
             {pages[active] && (
               <div className="win-tab-page abs" style={{ left: 0, top: 20, right: 0, bottom: 0, background: winColor(pages[active].bc) ?? '#fff' }}>
-                {kids(pages[active].n).map(draw)}
+                {kids(pages[active].n).map(sub)}
               </div>
             )}
           </Pos>
@@ -359,7 +370,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
 
   return (
     <div className="win-canvas" style={{ width: layout.form.w, height: layout.form.h, background: back ?? winColor(layout.form.back) ?? '#F0F0F0', fontSize: ptPx(layout.form.pt) }}>
-      {kids(undefined).map(draw)}
+      {kids(undefined).map((k) => draw(k))}
       {children}
       <MessageDialog messages={limitMsg} onClose={setLimitMsg} />
     </div>
