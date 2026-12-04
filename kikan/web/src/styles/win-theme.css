@@ -109,6 +109,21 @@ body {
   color: var(--win-text) !important;
 }
 
+/* FlatStyle.Flat のボタン（現行の予約登録・詳細・請求入力など）：平らで、枠は 1px の文字の色。Popup は灰色の枠
+   2026-12-04 古屋さん依頼「デザインが違うところを合わせる」 */
+.btn.win-flat {
+  border: 1px solid #000 !important;
+}
+
+.btn.win-popup {
+  border: 1px solid var(--win-grid-line) !important;
+}
+
+.btn.win-flat:not(.win-on):not(:disabled):not(.win-dark),
+.btn.win-popup:not(.win-on):not(:disabled):not(.win-dark) {
+  background-color: var(--win-control);
+}
+
 /* 背景色を WindowFrame にしたボタン（現行のクリア・閉じる・削除など。文字は白） */
 .btn.win-dark {
   background: var(--win-windowframe);
@@ -155,6 +170,38 @@ textarea.win-input {
 .win-input[readonly],
 .win-input:disabled {
   background-color: var(--win-control);
+}
+
+/*
+ * 2026-12-04 古屋さん依頼「入力のボックスが色がグレーになってなかったり、デザインが違うところを合わせる」
+ *   ・使えない欄（Enabled=False）の文字は GrayText（#6D6D6D）。ReadOnly の欄の文字は黒のまま（現行どおり）
+ *   ・ComboBox の DropDownList（選ぶだけのコンボ）は、Windows の見た目ではボタンと同じ灰色（#E1E1E1・枠 #ADADAD）。
+ *     使えないときはボタンの使えないときと同じ色。DropDown（文字も打てるコンボ）は白のまま
+ */
+.form-select:disabled,
+.win-input:disabled {
+  color: #6d6d6d;
+}
+
+select.win-input.win-ddl {
+  background-color: var(--win-btn);
+  border-color: var(--win-btn-border);
+}
+
+select.win-input.win-ddl:hover:not(:disabled) {
+  background-color: var(--win-btn-hover);
+  border-color: var(--win-btn-hover-border);
+}
+
+select.win-input.win-ddl:disabled {
+  background-color: var(--win-disabled-bg);
+  border-color: var(--win-disabled-border);
+  color: var(--win-disabled-text);
+}
+
+/* 使えないチェックボックス・ラジオボタンの文字も GrayText（現行どおり） */
+.win-radio:has(input:disabled) {
+  color: #6d6d6d;
 }
 
 .form-check-input {

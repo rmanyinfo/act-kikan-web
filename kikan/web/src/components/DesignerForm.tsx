@@ -40,6 +40,10 @@ export interface DCtl {
   auto?: boolean
   /** BorderStyle（'1'＝FixedSingle、'3d'＝Fixed3D） */
   bs?: string
+  /** ComboBox の DropDownList（Windows では灰色のボタンのような見た目）。2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」 */
+  dd?: boolean
+  /** FlatStyle（'f'＝Flat、'p'＝Popup） */
+  fs?: string
 }
 
 export interface DLayout {
@@ -189,7 +193,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
           </Pos>
         )
       case 'Button': {
-        const bc = c.bc === 'WindowFrame' ? 'win-dark' : ''
+        const bc = (c.bc === 'WindowFrame' ? 'win-dark' : '') + (c.fs === 'f' ? ' win-flat' : c.fs === 'p' ? ' win-popup' : '')
         const style: CSSProperties = c.bc && c.bc !== 'WindowFrame' && c.bc !== 'Control' ? { background: winColor(c.bc) } : {}
         return (
           <Pos key={c.n} {...box} style={font}>
@@ -271,7 +275,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
       case 'ComboBox':
         return (
           <Pos key={c.n} {...box} style={font}>
-            <select className="win-input" value={f?.value ?? ''} disabled={f?.disabled ?? !f?.onChange} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style}>
+            <select className={c.dd ? 'win-input win-ddl' : 'win-input'} value={f?.value ?? ''} disabled={f?.disabled ?? !f?.onChange} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style}>
               {!f?.noBlank && <option value="" />}
               {(f?.items ?? []).map((it) => (
                 <option key={it.value} value={it.value}>

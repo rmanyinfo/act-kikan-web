@@ -69,7 +69,7 @@ foreach ($lines as $ln) {
         continue;
     }
     // Me.X.Prop = value   /  Me.Prop = value（フォーム）
-    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|ReadOnly|Dock|Multiline|MaxLength|MaxByteLength|NumericOnly|NumericHyphenOnly)\s*=\s*(.+)$/u', $ln, $m)) {
+    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|DropDownStyle|ReadOnly|Dock|Multiline|MaxLength|MaxByteLength|NumericOnly|NumericHyphenOnly)\s*=\s*(.+)$/u', $ln, $m)) {
         $name = $m[1] !== '' ? $m[1] : '(form)';
         $c = $get($name);
         $prop = $m[2];
@@ -207,6 +207,14 @@ if (in_array('--layout', $args, true)) {
         }
         if (($c['borderStyle'] ?? '') === 'FixedSingle' || ($c['borderStyle'] ?? '') === 'Fixed3D') {
             $o['bs'] = $c['borderStyle'] === 'Fixed3D' ? '3d' : '1';
+        }
+        // 2026-12-04 古屋さん依頼「入力のボックスの色・デザインを現行に合わせる」
+        // dd＝ComboBox の DropDownList（Windows では灰色のボタンのような見た目）、fs＝FlatStyle（'f'＝Flat・'p'＝Popup）
+        if ($t === 'ComboBox' && ($c['dropDownStyle'] ?? '') === 'DropDownList') {
+            $o['dd'] = true;
+        }
+        if (($c['flatStyle'] ?? '') === 'Flat' || ($c['flatStyle'] ?? '') === 'Popup') {
+            $o['fs'] = $c['flatStyle'] === 'Flat' ? 'f' : 'p';
         }
         if (isset($c['dock'])) {
             $o['dock'] = $c['dock'];

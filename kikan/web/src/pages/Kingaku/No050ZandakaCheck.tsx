@@ -138,10 +138,11 @@ export default function No050ZandakaCheck({ onClose }: { onClose: () => void }) 
     switch (m[1]) {
       case 'txtCSV':
         return { value: s.file, readOnly: true }
+      // 2026-12-04 古屋さん依頼「入力のボックスの色を現行に合わせる」：現行はデータ期間の欄が Enabled=False（灰色で打てない。「入力」で入る）
       case 'txtStaymd':
-        return { value: s.sta, align: 'center', onChange: (v) => put(k, { sta: v }) }
+        return { value: s.sta, align: 'center', disabled: true }
       case 'txtEndymd':
-        return { value: s.end, align: 'center', onChange: (v) => put(k, { end: v }) }
+        return { value: s.end, align: 'center', disabled: true }
       case 'radPri':
         return { checked: s.pri, disabled: !s.ready || busy !== null, onCheck: (v) => v && put(k, { pri: true }) }
       case 'radExe':
