@@ -86,10 +86,28 @@ function Stop-Serve {
     $task = Get-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue
     if ($task) { Stop-ScheduledTask -TaskName $TASK_NAME -ErrorAction SilentlyContinue }
     $paths = @($PHP, $PHP_CGI) | Where-Object { Test-Path $_ } | ForEach-Object { (Resolve-Path $_).Path }
-    Get-Process php, php-cgi -ErrorAction SilentlyContinue | Where-Object { $paths -contains $_.Path } | ForEach-Object {
-        Write-Host "  止めます：$($_.ProcessName)（プロセス $($_.Id)）"
-        Stop-Process -Id $_.Id -Force
+    # 2026-12-04 NASB で「止めます：php-cgi（プロセス 932）」のあと Stop-Process が「見つからない」で止まった。
+    #   タスクを止めると、その子の php-cgi も少し遅れて終わるので、一覧を取ってから止めるまでの間に消えていることがある。
+    #   止める前にまだあるかを確かめ、もう無ければ「すでに止まっています」と出して続ける。止めたあと本当に止まったかも確かめる
+    Start-Sleep -Seconds 1
+    $list = @(Get-Process php, php-cgi -ErrorAction SilentlyContinue | Where-Object { $paths -contains $_.Path })
+    foreach ($p in $list) {
+        $id = $p.Id; $nm = $p.ProcessName
+        if (-not (Get-Process -Id $id -ErrorAction SilentlyContinue)) { Write-Host "  $nm（プロセス $id）はすでに止まっています"; continue }
+        Write-Host "  止めます：$nm（プロセス $id）"
+        try { Stop-Process -Id $id -Force -ErrorAction Stop }
+        catch {
+            if (-not (Get-Process -Id $id -ErrorAction SilentlyContinue)) { Write-Host "  $nm（プロセス $id）はすでに止まっています"; continue }
+            throw
+        }
     }
+    $left = $null
+    for ($i = 0; $i -lt 10; $i++) {
+        $left = @(Get-Process php, php-cgi -ErrorAction SilentlyContinue | Where-Object { $paths -contains $_.Path })
+        if ($left.Count -eq 0) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    if ($left.Count -gt 0) { Fail "Web 版の PHP が止まりません（プロセス $($left.Id -join ', ')）。タスクマネージャーで確かめてください（C:\php のものは止めません）" }
 }
 
 # 配信の再起動：PHP 8.5 の FastCGI（タスク）だけを起動し直す。Apache は再起動しない（既存のサイトを止めないため）
@@ -104,8 +122,14 @@ function Restart-Serve {
     Start-ScheduledTask -TaskName $TASK_NAME
     Start-Sleep -Seconds 3
     $p = if ($SERVE_MODE -eq 'apache') { $FCGI_PORT } else { $PORT }
-    if (Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue) { Write-Host "タスク $TASK_NAME を起動し直しました（ポート $p で待ち受け中。Apache は再起動していません）" }
-    else { Write-Host "タスク $TASK_NAME を起動しましたが、ポート $p がまだ開いていません。タスクスケジューラの履歴を確かめてください。" -ForegroundColor Yellow }
+    # 2026-12-04 起動し直したあと、待ち受けが始まるまで最大 15 秒待って確かめる（すぐには開かないことがある）
+    $ok = $false
+    for ($i = 0; $i -lt 15; $i++) {
+        if (Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue) { $ok = $true; break }
+        Start-Sleep -Seconds 1
+    }
+    if ($ok) { Write-Host "タスク $TASK_NAME を起動し直しました（ポート $p で待ち受け中。Apache は再起動していません）" }
+    else { Write-Host "タスク $TASK_NAME を起動しましたが、ポート $p がまだ開いていません。タスクスケジューラの「ActKikanWeb」の履歴を確かめてください（右クリック →「実行」でも起動できます）。" -ForegroundColor Yellow }
 }
 
 # 既存のサイトの応答（Apache の再起動の前後で比べる）。名前のサイトは 127.0.0.1 に Host を付けて聞く。証明書は見ない（応答だけ確かめる）
