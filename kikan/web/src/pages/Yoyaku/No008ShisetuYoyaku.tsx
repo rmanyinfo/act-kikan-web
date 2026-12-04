@@ -34,6 +34,7 @@ import { ApiError, apiGet, apiSend, apiSendOnUnload, type LoginUser, type Messag
 import ConfirmDialog from '../../components/ConfirmDialog'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
+import { hasZenkaku, isValidMail } from './No014TantoDialog'
 import No008AzukinDialog from './No008AzukinDialog'
 import No008OutaiDialog from './No008OutaiDialog'
 import No008TokkiDialog from './No008TokkiDialog'
@@ -253,6 +254,8 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
   // サポートサービス発注（No.37）を開いているときの予約番号（2026-12-04 古屋さん依頼「No.8 施設予約の残り（発注）」）
   const [ssHac, setSsHac] = useState<string | null>(null)
   const locked = useRef(false)
+  // メッセージを閉じたあと戻る欄（現行 e.Cancel = True で欄から出さない）2026-12-04
+  const refocus = useRef<string | null>(null)
   /** 直した値（読み込んだ値との違いだけ持つ。空なら直していない） */
   const [ed, setEd] = useState<Form>(EMPTY)
   /** 顧客を読み直した（現行は顧客の欄が変わるので登録ボタンが赤紫になる） */
@@ -311,7 +314,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
   }
 
   /** 予約読込（現行 btnYoyRead_Click → ReadYoyaku）。keep：採番のあと（入れた値・読んだ顧客はそのまま） */
-  const readYoyaku = async (no: string, before: Message[] = [], keep = false) => {
+  const readYoyaku = async (no: string, before: Message[] = [], keep = false, iv = false) => {
     const v = no.trim()
     if (v === '') return setMessages([{ title: TITLE, message: '予約番号を入力してください。' }])
     if (v.length < 7) return setMessages([{ title: TITLE, message: '予約番号を正しく入力してください。' }])
@@ -320,7 +323,10 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
       const r = await apiGet<Yoyaku>(`${API}/yoyaku?yoyano=${encodeURIComponent(v)}&sdhms=${sdhms.current}`)
       setY(r)
       setHtmOut(null)
-      if (before.length > 0 || r.messages.length > 0) setMessages([...before, ...r.messages])
+      // 2026-12-04 古屋さん依頼「注意とかのポップアップとかも調査して完全に移植」：現行 strIV。収入確定（kakflg=2）の予約でイベント済みを押したあとの読み直しは
+      // 「収入確定が終わっているため…」のかわりに「予約段階が更新されました。」を出す
+      const ms = iv ? r.messages.map((m) => (m.message === '収入確定が終わっているため、データの変更はできません。' ? { ...m, message: '予約段階が更新されました。' } : m)) : r.messages
+      if (before.length > 0 || ms.length > 0) setMessages([...before, ...ms])
       setYoyano(r.yoyano)
       if (!keep) {
         setEd(EMPTY)
@@ -449,7 +455,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
     if (Number(ninzu) === 0) return setMessages([{ title: TITLE, message: '使用人数が0のためイベント済みとする事はできません。' }])
     setBusy(true)
     apiSend('POST', `${API}/event`, { yoyano: y.yoyano, kokcd, endDate: tx('txtEndDate') })
-      .then(() => readYoyaku(y.yoyano))
+      .then(() => readYoyaku(y.yoyano, [], false, Number(k.kakflg ?? 0) === 2))
       .catch(fail)
       .finally(() => setBusy(false))
   }
@@ -736,6 +742,25 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
       }
       if (c.n === 'txtSaijiName') bind.onBlur = ryaku('txtSaijiName', 'txtSaijiRya')
       if (c.n === 'txtKokkj') bind.onBlur = ryaku('txtKokkj', 'txtKokRya')
+      // 現行 txtMail1_Validating：全角 → 形 → 半角カナ → スペース の順に見て、だめならメッセージを出して欄から出さない
+      // 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」
+      if (c.n === 'txtMail1')
+        bind.onBlur = () => {
+          const v = tx('txtMail1')
+          if (v === '') return
+          const m = hasZenkaku(v)
+            ? 'メールアドレスに全角文字は使用できません。'
+            : !isValidMail(v)
+              ? 'メールアドレスが不正のため確認してください。'
+              : /[｡-ﾟ]/.test(v)
+                ? 'メールアドレスに半角カタカナや半角句読点は使用できません。'
+                : v.includes(' ')
+                  ? 'メールアドレスにスペースは使用できません。'
+                  : null
+          if (!m) return
+          setMessages([{ title: TITLE, message: m }])
+          refocus.current = 'txtMail1'
+        }
       if (c.n === 'txtEventCnt' || c.n === 'txtWebNum') bind.align = 'right'
       return bind
     }
@@ -924,8 +949,15 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
         return post('取消', form(), {})
       case 'btnYoyRead':
         return void readYoyaku(yoyano)
-      case 'btnKokRead':
-        return void readKokyaku(kokcd)
+      case 'btnKokRead': {
+        // 2026-12-04 古屋さん依頼「注意とかのポップアップとかも調査して完全に移植」：
+        // 現行 btnKokRead_Click は、顧客の欄（名前・住所・代表者・連絡者・電話・メール・留意）のどれかに文字があると
+        // 「表示中の顧客に関する情報は全て削除されますがよろしいですか？」（OK・キャンセル、キャンセルが既定）を出し、キャンセルなら読まない
+        const filled = ['txtKokkj', 'txtKokkn', 'txtKokRya', 'txtZipNum', 'txtAddr1', 'txtAddr2', 'txtAddr3', 'txtAddr4', 'txtDaikj', 'txtDaikn', 'txtDaiyak', 'cmbRenkj', 'txtRenkn', 'txtRensyo', 'txtTelNum', 'txtFaxNum', 'txtKeiNum', 'txtMail1'].some((x) => tx(x) !== '') || sv('cmbRyuui') !== ''
+        if (!filled) return void readKokyaku(kokcd)
+        pending.current = { after: () => void readKokyaku(kokcd) }
+        return setConfirm({ id: '', title: TITLE, message: '表示中の顧客に関する情報は全て削除されますがよろしいですか？', yesNo: false, defaultCancel: true, proceedOnCancel: false })
+      }
       case 'btnSort': {
         const d = !desc
         setDesc(d)
@@ -1513,7 +1545,17 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
           setHtm(null)
         }}
       />
-      <MessageDialog messages={messages} onClose={setMessages} />
+      <MessageDialog
+        messages={messages}
+        onClose={(rest) => {
+          setMessages(rest)
+          const n = refocus.current
+          if (rest.length === 0 && n) {
+            refocus.current = null
+            setTimeout(() => document.querySelector<HTMLElement>(`[aria-label="${n}"]`)?.focus(), 0)
+          }
+        }}
+      />
     </div>
   )
 }

@@ -20,10 +20,10 @@ import { s, todayNum, type Tanto } from './No014Types'
 const TITLE = '連絡者情報入力'
 
 /** 現行 Shift_JIS で2バイトになる文字（＝全角）があるか。ASCII と半角カナ以外を全角とみなす */
-const hasZenkaku = (v: string) => /[^\x00-\x7F｡-ﾟ]/.test(v)
+export const hasZenkaku = (v: string) => /[^\x00-\x7F｡-ﾟ]/.test(v)
 
 /** 現行 IsValidMailAddress（.NET の MailAddress で読めるか＋「..」の扱い＋ドメインの形）に近いチェック */
-const isValidMail = (a: string): boolean => {
+export const isValidMail = (a: string): boolean => {
   const at = a.lastIndexOf('@')
   if (at <= 0 || at === a.length - 1) return false
   const local = a.substring(0, at)
