@@ -469,17 +469,13 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
 
   /**
    * 市負担適用を押せるか（現行 chksftn_control）。軽減率が 0 の部屋・営利・入場料が 1,000 円を超える・使用日が市負担の期間の外なら押せない。
-   * 押せるときは、市負担適用に印があれば軽減率を出す。※ 現行の chkTeki.Visible はいつも True（2022-05-09 の修正で非表示にしない）
+   * 条件に合っても、chkTeki.Visible が False なら押せない。現行の chkTeki は Designer で Visible = False、表示に戻す行は
+   * 2022-05-09 にコメントにしてあるので、いつも見えない＝ここではいつも押せない（軽減率の表示も変えない）。2026-12-04 ソースで確かめて直した
    */
-  const sftnControl = (kgr: number) =>
-    setD((x) => {
-      if (!x) return x
-      const ymd = Number(String(x.sel.dtpSiyoub ?? '').replace(/\D/g, ''))
-      const nyu = (n: string) => Number((x.tx[n] ?? '0').replace(/,/g, '')) || 0
-      const ok = kgr !== 0 && !x.chk.chkEiri && nyu('txtNyujou1') <= 1000 && nyu('txtNyujou2') <= 1000 && ymd >= KG_STA && ymd < KG_END
-      const show = ok ? !!x.chk.chkTeki : x.kgrShow
-      return { ...x, en: { ...x.en, chkTeki: ok }, kgrShow: show }
-    })
+  const sftnControl = (kgr: number) => {
+    void kgr
+    setD((x) => (x ? { ...x, en: { ...x.en, chkTeki: false } } : x))
+  }
 
   /** 部屋を変えた（現行 cmbHeyacd_Validating の市負担のところ：率を読み直し、市負担適用に印があって率が 0 ならメッセージ） */
   const heyaChange = (v: string) => {
@@ -582,13 +578,62 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   const setSel = (n: string, v: string) => setD((x) => (x ? { ...x, sel: { ...x.sel, [n]: v } } : x))
   /** ラジオの組（現行の GroupBox の中で1つだけ） */
   const RADIO: Record<string, string> = { radAdd1: 'radDec1', radDec1: 'radAdd1', radAdd2: 'radDec2', radDec2: 'radAdd2' }
-  const setChk = (n: string, v: boolean) =>
+  const setChk = (n: string, v: boolean) => {
     setD((x) => {
       if (!x) return x
       const chk = { ...x.chk, [n]: v }
       if (RADIO[n] && v) chk[RADIO[n]] = false
-      return { ...x, chk }
+      const en = { ...x.en }
+      const tx = { ...x.tx }
+      const sel = { ...x.sel }
+      // 2026-12-04 古屋さん依頼（開いたあとのボタン状態）：印を付けたときに押せる・押せないを変える（現行の CheckedChanged）
+      if (n === 'chkNet' && !mitu) {
+        // chkNet_CheckedChanged：ネット利用に印があるときだけ回線工事を押せる。回線工事の印は外す
+        en.chkKkg = v
+        chk.chkKkg = false
+      }
+      if (n === 'chkPena' && !mitu) {
+        // chkPena_CheckedChanged：印があるときだけペナルティ額を入れられる。外すと 0（No.17 は色を変えるだけ）
+        en.txtPenar = v
+        if (!v) tx.txtPenar = '0'
+      }
+      if (n === 'chkWariflg') {
+        // chkWariflg_CheckedChanged：印があるときだけ割引額を入れられる（No.17 は押せる・押せないを変えない）。外すと空。付けると下で金額を読む
+        if (!mitu) en.txtWarikin = v
+        if (!v) tx.txtWarikin = ''
+      }
+      if (n === 'chkCho1' || n === 'chkCho2') {
+        // chkCho1・2_CheckedChanged：印があるときだけ調整額の枠を使える。外すと内容・金額・費用種別を空にして「加算」
+        const k = n.slice(-1)
+        en[`grpCho${k}`] = v
+        if (!v) {
+          tx[`txtUchi${k}`] = ''
+          tx[`txtChogk${k}`] = ''
+          sel[`cmbHsyu${k}`] = '0'
+          chk[`radAdd${k}`] = true
+          chk[`radDec${k}`] = false
+        }
+      }
+      return { ...x, chk, en, tx, sel }
     })
+    if (!d) return
+    if (n === 'chkWariflg' && v) {
+      const q = new URLSearchParams({
+        sisecd: d.sel.cmbSisecd ?? '', heyacd: d.sel.cmbHeyacd ?? '', siyoub: String(d.sel.dtpSiyoub ?? '').replace(/\D/g, ''),
+        siyouh1: d.sel.cmbSiyouh1 ?? '', siyouh2: d.sel.cmbSiyouh2 ?? '',
+      })
+      apiGet<{ warikin: string | null; messages: string[] }>(`${API11}/warikin?${q.toString()}`)
+        .then((r) => {
+          if (r.messages.length > 0) setMessages((m) => [...m, ...r.messages.map((message) => ({ title: TITLE, message }))])
+          if (r.warikin !== null) setTx('txtWarikin', r.warikin)
+        })
+        .catch(fail)
+    }
+    // chkEiri_CheckedChanged：施設があれば軽減率を読み直して、市負担適用を押せるか決め直す
+    if (n === 'chkEiri' && (d.sel.cmbSisecd ?? '') !== '') {
+      void keigen(d).then((k) => sftnControl(k ?? Number((d.tx.txtKGR ?? '0').replace(/,/g, ''))))
+    }
+  }
 
   // 部品の親（GroupBox・Panel）をたどる。親が押せなければ中も押せない（現行の Enabled と同じ）
   const parent = useMemo(() => new Map(layout.ctls.map((c) => [c.n, c.p])), [layout])

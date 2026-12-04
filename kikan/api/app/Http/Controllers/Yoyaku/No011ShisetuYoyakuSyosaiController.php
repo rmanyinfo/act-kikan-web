@@ -373,6 +373,12 @@ class No011ShisetuYoyakuSyosaiController extends Controller
 
         // ── 押せる・押せない（現行の順のとおり。書いていない部品は押せる）
         $en = ['chkKkg' => false, 'btnCMSyokai' => false, 'chkCanA' => false, 'chkCanP' => false, 'chkCanN' => false];
+        // 2026-12-04：SetDispData で印を付けたときのイベント（現行 chkNet_CheckedChanged：ネット利用に印 → 回線工事が押せる（Designer では押せない）。
+        // chkTeki_CheckedChanged：市負担適用に印 → 営利目的は押せない）
+        $en['chkKkg'] = $i('net') !== 0;
+        if ($i('tekiflg') !== 0) {
+            $en['chkEiri'] = false;
+        }
         // 市負担適用（SetDispData：顧客が市負担の対象で公益のときだけ決める。営利の印があれば押せない。2026-12-03 区切り3）
         if ($ki('sftnflg') === 1 && $ki('rieflg') === 0) {
             $en['chkTeki'] = $kgr !== 0 && $ymd >= 20150401 && $ymd < 20990331 && $i('nyujou1') <= 1000 && $i('nyujou2') <= 1000;
@@ -778,6 +784,34 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         });
 
         return response()->json(['kgr' => $kgr, 'messages' => $messages]);
+    }
+    /**
+     * 直前割引に印を付けたときの割引額（現行 chkWariflg_CheckedChanged：部屋別使用料の wkingk を使用日の期間と時間帯で選ぶ。
+     * A・P・N・Z はその値、AP は A＋P、PN は P＋N。ほかの時間帯は金額を変えない＝null）。読むだけ
+     * 2026-12-04 古屋さん依頼（待ちのうち人を待たずに進められる分：開いたあとのボタン状態）
+     */
+    public function warikin(Request $request): JsonResponse
+    {
+        $sisecd = trim((string) $request->query('sisecd', ''));
+        $heyacd = trim((string) $request->query('heyacd', ''));
+        $ymd = (int) preg_replace('/\D/', '', (string) $request->query('siyoub', ''));
+        $jikan = trim((string) $request->query('siyouh1', '')) . trim((string) $request->query('siyouh2', ''));
+        $messages = [];
+        $hs = $heyacd === '' ? null : $this->ryokin->heyashiyoryo($sisecd, $heyacd);
+        if ($hs === null) {
+            $messages[] = '部屋使用料の読込に失敗しました';
+            $hs = [];
+        }
+        $hv = fn (string $c) => (int) ($hs[$c] ?? 0);
+        $t = $ymd >= $hv('tekib2') ? ($ymd >= $hv('tekib3') ? ($ymd >= $hv('tekib4') ? 4 : 3) : 2) : 1;
+        $w = fn (string $x) => $hv("wkingk{$t}{$x}");
+        $kin = match ($jikan) {
+            'A' => $w('a'), 'P' => $w('p'), 'N' => $w('n'), 'Z' => $w('z'),
+            'AP' => $w('a') + $w('p'), 'PN' => $w('p') + $w('n'),
+            default => null,
+        };
+
+        return response()->json(['warikin' => $kin === null ? null : number_format($kin), 'messages' => $messages]);
     }
     /** 一覧の操作（予約のチェック・開始・終了・全クリア・再計算） */
     public function syoshituCell(Request $request): JsonResponse
