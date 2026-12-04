@@ -43,6 +43,7 @@ class JpHtml extends Html
     {
         JpDateFormat::apply($spreadsheet, $only);
         self::applyTextFormat($spreadsheet, $only);
+        self::keepNumericText($spreadsheet, $only);
         parent::__construct($spreadsheet);
     }
 
@@ -275,9 +276,12 @@ function jp(){
   var trs=document.querySelectorAll('table tr'),grow=[];
   for(var q=0;q<trs.length;q++){var tr=trs[q],tbl=tr.closest('table');if(!tbl){continue;}var tc='table.'+tbl.className.split(' ')[0];
     var hv=rh[tc+' tr.'+(tr.className.split(' ')[0]||'x')]||rh[tc+' tr'];if(!hv){continue;}
-    var hp=parseFloat(hv)*(hv.indexOf('pt')>0?96/72:1);if(tr.offsetHeight>hp+1){grow.push([tr,hp]);}}
+    var ex=!!rh[tc+' tr.'+(tr.className.split(' ')[0]||'x')];
+    var hp=parseFloat(hv)*(hv.indexOf('pt')>0?96/72:1);if(tr.offsetHeight>hp+1){grow.push([tr,hp,ex]);}}
+  // 2026-12-04：高さを決めていない行（Excel の自動の高さ）は、折り返した文字に合わせて広がる（Excel と同じ）。ただし結合したセルは
+  // Excel でも行の高さを決めるときに見ないので、横につないだセルだけ 1 行の高さで切る（No.41 財団用で、2 段の文字が重なっていた）
   for(var g=0;g<grow.length;g++){var cells=grow[g][0].children;
-    for(var u=0;u<cells.length;u++){var cl=cells[u];if(cl.rowSpan>1){continue;}
+    for(var u=0;u<cells.length;u++){var cl=cells[u];if(cl.rowSpan>1){continue;}if(!grow[g][2]&&cl.colSpan<2){continue;}
       if(!cl.textContent.replace(/\s/g,'')&&!cl.querySelector('img')){cl.style.fontSize='0';cl.style.lineHeight='0';}
       else if(!cl.getAttribute('data-jph')){cl.setAttribute('data-jph','1');var hd=document.createElement('div');var va=getComputedStyle(cl).verticalAlign;hd.style.cssText='height:'+grow[g][1]+'px;overflow:hidden;display:flex;flex-direction:column;justify-content:'+(va==='middle'?'center':va==='bottom'?'flex-end':'flex-start')+';';
         while(cl.firstChild){hd.appendChild(cl.firstChild);}cl.appendChild(hd);}}}
@@ -322,13 +326,15 @@ function jp(){
     // 用紙に入らないシート：現行は VB-Report の OverFit = True（Act.Common Report.vb ReportOptionSet「ページを画面に合わせる」）で、見本のシート 1 枚を 1 ページに出す（請求書は A4 に縮めて入る）。
     // 幅は用紙に合わせて縮める。高さは 1.5 倍までなら縮める（それより長いものは何ページにも分けて出す帳票）。
     // 2026-12-04 古屋さん依頼「横にらみ全体直して」：拡大縮小が 100% 以外（入金日計表 95% など）でも同じにする（40 行目のあとの 2 行が次の紙に出ていた）
-    if(sc>0){if(ew*z>pw){z=pw/ew;}if(eh*z>ph&&eh*z<=ph*1.5){z=ph/eh;}}
+    // 2026-12-04：「次のページ数に合わせる」（横 1・縦 自動）のテンプレートも同じ（OverFit で 1 ページ）。No.42 提携企業別明細で、最後の 2 行と計が次の紙に出ていた
+    if(sc>0){if(ew*z>pw){z=pw/ew;}}if(sc>=0&&eh*z>ph&&eh*z<=ph*1.5){z=ph/eh;}
     var gk=[pw,ph,sc,fw,fh].join(',');zmin[gk]=Math.min(zmin[gk]===undefined?z:zmin[gk],z);jpl.push([tb,gk,ew,eh,pw,ph,hc,vc]);}
   for(var q=0;q<jpl.length;q++){var tb=jpl[q][0],z=zmin[jpl[q][1]],ew=jpl[q][2],eh=jpl[q][3],pw=jpl[q][4],ph=jpl[q][5],hc=jpl[q][6],vc=jpl[q][7];
     tb.setAttribute('data-jpz','1');
     if(z!==1){tb.style.zoom=z;}
     // 印刷する範囲の外（右・下の空の列・行）は出さない。中央寄せはその範囲で
-    var wr=document.createElement('div'),ww=ew*z,wh=eh*z;
+    // 2026-12-04：下の罫線（セルの外へ半分出る）が切れないよう、高さに 2px 足す（用紙の高さまで）。No.41 財団用の最後の行の下の線が出ていなかった
+    var wr=document.createElement('div'),ww=ew*z,wh=Math.min(eh*z+2,ph);
     wr.style.cssText='overflow:hidden;width:'+ww+'px;'+(eh*z<=ph?'height:'+wh+'px;':'')+(hc?'margin-left:auto;margin-right:auto;':'')+(vc&&wh<ph?'margin-top:'+((ph-wh)/2)+'px;':'');
     tb.style.marginLeft='0';tb.style.marginRight='0';tb.parentNode.insertBefore(wr,tb);wr.appendChild(tb);}
 }
@@ -401,6 +407,45 @@ JS;
                     }
                     $cell->setXfIndex($toGeneral[$xf] ??= $alt($xf, 'General'));
                 }
+            }
+        }
+    }
+
+    /**
+     * 数字だけの文字のセル（例：予約番号「2305184」を文字で書いたもの）は、Excel では書式に関係なくそのまま出る。
+     * PhpSpreadsheet の HTML は文字でも数として書式に通す（No.39 サポートサービス一覧で、書式が h:mm の予約番号の列が「0:00」になっていた）。
+     * Web 版の Excel（ダウンロード）とそろえるため、こういうセルの書式を「@」（文字）にする。2026-12-04
+     */
+    public static function keepNumericText(Spreadsheet $book, ?Worksheet $only = null): void
+    {
+        $alt = [];
+        foreach ($only !== null ? [$only] : $book->getWorksheetIterator() as $ws) {
+            foreach ($ws->getCellCollection()->getCoordinates() as $c) {
+                $cell = $ws->getCell($c);
+                if ($cell->getDataType() !== DataType::TYPE_STRING) {
+                    continue;
+                }
+                $v = $cell->getValue();
+                if (! is_string($v) || ! is_numeric($v)) {
+                    continue;
+                }
+                $xf = $cell->getXfIndex();
+                $code = $book->getCellXfByIndex($xf)->getNumberFormat()->getFormatCode();
+                if ($code === 'General' || $code === '@' || $code === '') {
+                    continue;
+                }
+                if (! isset($alt[$xf])) {
+                    $st = clone $book->getCellXfByIndex($xf);
+                    $st->getNumberFormat()->setFormatCode('@');
+                    $same = $book->getCellXfByHashCode($st->getHashCode());
+                    if ($same instanceof \PhpOffice\PhpSpreadsheet\Style\Style) {
+                        $alt[$xf] = $same->getIndex();
+                    } else {
+                        $book->addCellXf($st);
+                        $alt[$xf] = $st->getIndex();
+                    }
+                }
+                $cell->setXfIndex($alt[$xf]);
             }
         }
     }
