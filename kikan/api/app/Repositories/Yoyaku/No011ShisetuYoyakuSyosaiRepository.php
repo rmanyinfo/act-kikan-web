@@ -138,6 +138,16 @@ class No011ShisetuYoyakuSyosaiRepository extends BaseRepository
         return (int) ($this->selectOne($this->sql(self::D . 'taheya_OtoCount'), $p)['n'] ?? 0);
     }
 
+    /**
+     * 予約詳細のキャン中の印を 1 つの時間帯だけ書く（現行 chkCanA_UPDATE ほか）。$n は 1〜3（A・P・N）
+     * 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」
+     */
+    public function syosaiCanOne(int $ynendo, int $yrenbn, int $yoyeda, int $n, bool $on): void
+    {
+        $sql = str_replace('{N}', (string) max(1, min(3, $n)), $this->sql(self::D . 'syosai_CanOne'));
+        $this->execute(DbException::UPDATE, $sql, ['v' => $on ? 1 : 0, 'ynendo' => $ynendo, 'yrenbn' => $yrenbn, 'yoyeda' => $yoyeda]);
+    }
+
     /** 予約詳細の音注意をはずす（現行 OTO_UPDATE） */
     public function otoOff(int $ynendo, int $yrenbn, int $yoyeda): void
     {

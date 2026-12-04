@@ -138,6 +138,49 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         return response()->json(['memo' => $memo, 'memoD' => $memoD]);
     }
 
+    /**
+     * キャン中 A・P・N を 1 つ設定・解除する（現行 chkCanA_UPDATE・chkCanP_UPDATE・chkCanN_UPDATE。確認と完了のメッセージは画面で出す）
+     *   POST /api/yoyaku/no011/can {yoyano, eda, slot: A|P|N, on, siyoub, sisecd, heyacd}
+     *   ・予約状況（画面の使用日・施設・部屋。分割部屋ならその分割した部屋も）の canc{n} を 1／0
+     *   ・予約詳細（予約番号・枝番）の canflg{n} を 1／0
+     *   現行は登録とは別に、押したときにすぐ書く（画面の値は登録していなくてもそのまま使う）
+     * 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」（No.11 のキャン中が押せなかった）
+     */
+    public function canPost(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['required', 'string', 'max:10'], 'eda' => ['required', 'integer', 'min:0', 'max:999'],
+            'slot' => ['required', 'in:A,P,N'], 'on' => ['required', 'boolean'],
+            'siyoub' => ['required', 'string', 'max:10'], 'sisecd' => ['required', 'string', 'max:5'], 'heyacd' => ['required', 'string', 'max:10'],
+        ]);
+        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
+        if (strlen($no) < 7) {
+            throw new KikanMessageException(SyosaiTourokuService::TITLE, '該当の予約番号は未登録です。', 404);
+        }
+        [$yn, $yr] = [(int) substr($no, 0, 2), (int) substr($no, 2, 5)];
+        $n = ['A' => 1, 'P' => 2, 'N' => 3][$v['slot']];
+        $on = (bool) $v['on'];
+        $ymd = (int) str_replace(['-', '/'], '', $v['siyoub']);
+        $sise = sprintf('%02d', (int) $v['sisecd']);
+        $hey = sprintf('%04d', (int) $v['heyacd']);
+        $this->koshinRepo->tx(function () use ($yn, $yr, $v, $n, $on, $ymd, $sise, $hey): void {
+            $set = ["canc{$n}" => $on ? 1 : 0];
+            $this->koshinRepo->kiseiSetByHeya($ymd, $sise, $hey, $set);
+            $bun = $this->koshinRepo->bunkatuheya($sise, $hey);
+            if ($bun !== null) {
+                for ($i = 1; $i <= 30; $i++) {
+                    $b = \App\Services\Yoyaku\YoyakuJyokyoSyosaiService::buncd($bun, $i);
+                    if ($b !== '') {
+                        $this->koshinRepo->kiseiSetByHeya($ymd, $sise, $b, $set);
+                    }
+                }
+            }
+            $this->repo->syosaiCanOne($yn, $yr, (int) $v['eda'], $n, $on);
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
     /** 予約詳細の読込（現行 Load） */
     public function syosai(Request $request): JsonResponse
     {

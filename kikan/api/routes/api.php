@@ -137,7 +137,8 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     $ys = \App\Http\Controllers\Yoyaku\No011ShisetuYoyakuSyosaiController::class;
     Route::get('/no011/combos', [$ys, 'combos']);
     Route::get('/no011/syosai', [$ys, 'syosai']);
-    Route::post('/no011/memobtn', [$ys, 'memoBtn']);  // 2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」
+    Route::post('/no011/memobtn', [$ys, 'memoBtn']);
+    Route::post('/no011/can', [$ys, 'canPost']);  // 2026-12-04 キャン中 A・P・N（現行 chkCanA_UPDATE ほか）  // 2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」
     // No.11 予約詳細（区切り3：登録・取消。2026-12-03 古屋さん依頼「No.11 予約詳細 区切り3（登録・取消）」）
     Route::post('/no011/touroku', [$ys, 'tourokuPost']);
     Route::post('/no011/calc', [$ys, 'calcPost']);  // 2026-12-03 区切り5 使用料計算

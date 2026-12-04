@@ -271,8 +271,185 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
       .finally(() => setBusy(false))
   }
 
+  /**
+   * キャン中 A・P・N（現行 chkCanA_Click → chkCanA_UPDATE ほか。CANset はいつも False なので、押すとすぐ書く）
+   *   確認（OK／キャンセル、キャンセルが初め）→ 予約状況（画面の使用日・施設・部屋、分割部屋も）と予約詳細の印を書く → 完了のメッセージ。
+   *   「キャン中」（chkCAN_Click）は、押せる時間帯を A・P・N の順に、それぞれ同じ確認・書き込み・メッセージで 1 つずつ行う。
+   *   書いたあとは現行 Can_chk のとおり「なし・一部・全部」と、部屋・時間帯の押せる／押せないを直す（画面のほかの値はそのまま）
+   * 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」（No.11 のキャン中が押せなかった）
+   */
+  const SLOT = { A: ['chkCanA', 'Ａ'], P: ['chkCanP', 'Ｐ'], N: ['chkCanN', 'Ｎ'] } as const
+  type Slot = keyof typeof SLOT
+  const canQueue = useRef<{ slot: Slot; on: boolean }[]>([])
+  const [canAsk, setCanAsk] = useState<{ slot: Slot; on: boolean } | null>(null)
+  const canNext = () => {
+    const q = canQueue.current.shift()
+    if (!q) return
+    const z = SLOT[q.slot][1]
+    setCanAsk(q)
+    setConfirm({
+      id: 'can',
+      title: TITLE,
+      message: q.on ? `時間帯””${z}””がキャン中になりますがよろしいですか？` : `時間帯””${z}””のキャン中を解除しますがよろしいですか？`,
+      yesNo: false,
+      defaultCancel: true,
+      proceedOnCancel: false,
+    })
+  }
+  /** 現行 Can_chk：キャン中の数で「なし・一部・全部」と、部屋・時間帯の押せる／押せない */
+  const canChk = (x: Syosai, chk: Record<string, boolean>): Syosai => {
+    const h = [x.sel.cmbSiyouh1 ?? '', x.sel.cmbSiyouh2 ?? '']
+    const all = h.reduce((s, v) => s + (['A', 'P', 'N'].includes(v) ? 1 : v === 'Z' ? 3 : 0), 0)
+    const cnt = ['chkCanA', 'chkCanP', 'chkCanN'].filter((n) => chk[n]).length
+    const en = { ...x.en }
+    const tx = { ...x.tx }
+    if (cnt === 0) {
+      if (!kakutei) {
+        tx.txtCanC = 'なし'
+        en.cmbHeyacd = en.cmbSiyouh1 = en.cmbSiyouh2 = true
+      }
+    } else if (all === cnt) {
+      tx.txtCanC = '全部'
+      en.cmbHeyacd = en.cmbSiyouh1 = en.cmbSiyouh2 = false
+    } else {
+      tx.txtCanC = '一部'
+      en.cmbHeyacd = false
+      en.cmbSiyouh1 = en.cmbSiyouh2 = true
+    }
+    return { ...x, chk, en, tx }
+  }
+  const canWrite = (q: { slot: Slot; on: boolean }) => {
+    if (!d) return
+    const z = SLOT[q.slot][1]
+    setBusy(true)
+    apiSend('POST', `${API11}/can`, {
+      yoyano,
+      eda,
+      slot: q.slot,
+      on: q.on,
+      siyoub: d.sel.dtpSiyoub ?? '',
+      sisecd: d.sel.cmbSisecd ?? '',
+      heyacd: d.sel.cmbHeyacd ?? '',
+    })
+      .then(() => {
+        setD((x) => (x ? canChk(x, { ...x.chk, [SLOT[q.slot][0]]: q.on }) : x))
+        setMessages([{ title: '施設予約', message: q.on ? `時間帯””${z}””をキャン中にしました` : `時間帯””${z}””のキャン中を解除しました` }])
+      })
+      .catch((e) => {
+        canQueue.current = []
+        fail(e)
+      })
+      .finally(() => setBusy(false))
+  }
+  // 「キャン中」で続けて行うとき：完了のメッセージを閉じたら次の時間帯の確認を出す
+  useEffect(() => {
+    if (messages.length === 0 && !confirm && !busy && canQueue.current.length > 0) canNext()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, confirm, busy])
+  const canClick = (slots: { slot: Slot; on: boolean }[]) => {
+    canQueue.current = slots
+    canNext()
+  }
+
+  /**
+   * 欄を離れたときの確かめ（現行の各欄の Validating。No.11 だけ。No.17 は現行に無い）
+   *   ・時刻の欄：CheckTimeTextBox（ModuleCheckTime）→「入力が正しくありません」。使用時間は time_chk（空・分が 00／30 以外）も。
+   *     使用時間の開始・終了を直したら、入室・退室が空なら同じ時刻を入れる（現行 txtStatim_Validating・txtEndtim_Validating）
+   *   ・数の欄：CheckNum（数でない・マイナス）→ メッセージ。よければ #,##0 に書き直す。予定人数は本番人数へ写す
+   *   ・入場料：市負担適用に印があって 1,000 円を超えたら、市負担適用を押せなくしてメッセージ
+   *   現行は e.Cancel で欄から出られない。Web 版はメッセージを閉じたら、その欄に戻す
+   * 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」（No.11 に欄を離れたときの確かめが無かった）
+   */
+  const TIME_FIELDS = ['txtStatim', 'txtEndtim', 'txtINtime', 'txtOUTtime', 'txtJsta', 'txtJend', 'txtRsta1', 'txtRend1', 'txtRsta2', 'txtRend2', 'txtRsta3', 'txtRend3',
+    'txtKaijou1', 'txtKaijou2', 'txtKaijou3', 'txtHsta1', 'txtHend1', 'txtHsta2', 'txtHend2', 'txtHsta3', 'txtHend3',
+    'txtReista1', 'txtReiend1', 'txtReista2', 'txtReiend2', 'txtReista3', 'txtReiend3', 'txtTsta', 'txtTend', 'txtSsta', 'txtSend']
+  const NUM_FIELDS = ['txtNyujou1', 'txtNyujou2', 'txtNyujou3', 'txtNinzu1', 'txtNinzu2', 'txtNinzu3', 'txtPenar', 'txtWarikin', 'txtDenkis', 'txtDenkir', 'txtSuidos', 'txtSuidor',
+    'txtTelr', 'txtReir', 'txtCyusyar', 'txtZatur', 'txtReihosei', 'txtYotenin1', 'txtYotenin2']
+  const refocus = useRef<string | null>(null)
+  useEffect(() => {
+    if (messages.length === 0 && refocus.current) {
+      const n = refocus.current
+      refocus.current = null
+      ;(document.querySelector(`[aria-label="${n}"]`) as HTMLInputElement | null)?.focus()
+    }
+  }, [messages])
+  /** 現行 ModuleCheckTime.MAIN_SEC（RET 0 なら true） */
+  const timeOk = (s: string): boolean => {
+    if (s === '') return true
+    const num = s.trim().replace(/,/g, '')
+    if (num === '' || !Number.isFinite(Number(num)) || s.length < 3) return false
+    const hs = s.length === 3 ? s.slice(0, 1) : s.slice(0, 2)
+    const ms = s.length === 3 ? s.slice(1, 3) : s.slice(2, 4)
+    if (!Number.isFinite(Number(hs.trim())) || !Number.isFinite(Number(ms.trim())) || hs.trim() === '' || ms.trim() === '') return false
+    const h = Math.round(Number(hs)), m = Math.round(Number(ms))
+    return !(h < 3 || 27 < h || 59 < m || 2700 < Number(num))
+  }
+  const leave = (n: string) => {
+    if (!d) return
+    const v = d.tx[n] ?? ''
+    const ng = (message: string) => {
+      refocus.current = n
+      setMessages([{ title: TITLE, message }])
+    }
+    if (TIME_FIELDS.includes(n)) {
+      if (!timeOk(v)) return ng('入力が正しくありません')
+      if (n === 'txtStatim' || n === 'txtEndtim') {
+        // 現行 time_chk
+        if (v.length === 0) return ng('使用時間をセットしてください。')
+        const mm = Number(v.length === 3 ? v.slice(1, 3) : v.slice(2, 4))
+        if (!(mm === 0 || mm === 30)) return ng("使用時間が違います。\n使用時間の分は、'00'または'30'で入力してください。")
+        const to = n === 'txtStatim' ? 'txtINtime' : 'txtOUTtime'
+        if ((d.tx[to] ?? '') === '') setTx(to, v)
+      }
+      return
+    }
+    if (NUM_FIELDS.includes(n)) {
+      // 現行 CheckNum（空はそのまま。入場料は空なら 0）
+      let s = v.replace(/,/g, '')
+      if (s === '' && n.startsWith('txtNyujou')) s = '0'
+      let failed = false
+      if (s !== '') {
+        if (!/^[+-]?\s*\d+(\.\d+)?$/.test(s.trim())) {
+          failed = true
+          ng('数値を入力してください')
+        } else if (Number(s) < 0 || s.startsWith('-') || s.startsWith('－')) {
+          failed = true
+          ng('マイナス値は入力できません')
+        } else setTx(n, Math.round(Number(s)).toLocaleString('ja-JP'))
+      }
+      if (n === 'txtYotenin1') setTx('txtNinzu1', failed ? v : s === '' ? '' : Math.round(Number(s)).toLocaleString('ja-JP'))
+      if (n === 'txtYotenin2') setTx('txtNinzu2', failed ? v : s === '' ? '' : Math.round(Number(s)).toLocaleString('ja-JP'))
+      if (!failed && n.startsWith('txtNyujou') && d.chk.chkTeki && Number(s) > 1000) {
+        setD((x) => (x ? { ...x, en: { ...x.en, chkTeki: false } } : x))
+        ng('入場料が違います。\n市負担適用は入場料1,000円以下です。')
+      }
+    }
+  }
+  /**
+   * 使用日を変える（現行 dtpSiyoub_MouseDown・KeyDown：キャン中 P・N に印があれば変えられない。現行は A を見ていない＝そのまま。
+   * dtpSiyoub_Validating：市負担額があって市負担適用に印があり、使用日が市負担の期間の外なら、市負担適用を押せなくしてメッセージ）
+   */
+  const siyoubChange = (x: string) => {
+    if (!d) return
+    if (d.chk.chkCanP || d.chk.chkCanN) return setMessages([{ title: TITLE, message: '『キャン中』を解除してから選択してください' }])
+    setSel('dtpSiyoub', x)
+    const ymd = Number(x.replace(/-/g, ''))
+    if (Number((d.tx.txtKGR ?? '0').replace(/,/g, '')) !== 0 && d.chk.chkTeki && !(ymd >= 20150401 && ymd < 20990331)) {
+      setD((y) => (y ? { ...y, en: { ...y.en, chkTeki: false } } : y))
+      setMessages([{ title: TITLE, message: '使用日が違います。\n市負担適用は2015年4月1日からです。' }])
+    }
+  }
+
   const onConfirm = (ok: boolean) => {
     const c = confirm
+    if (c?.id === 'can') {
+      // キャン中の確認（キャンセルなら何もしない。続きもやめない＝現行は時間帯ごとに Exit Sub して次の時間帯へ進む）
+      setConfirm(null)
+      const q = canAsk
+      setCanAsk(null)
+      if (ok && q) canWrite(q)
+      return
+    }
     const p = pending.current
     setConfirm(null)
     if (!c || !p) return
@@ -338,7 +515,16 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
         // 2026-12-04 古屋さん依頼「全体見直して　グリッドや色など」：ペナルティが 0 でなければ赤い文字（現行 penrchange・txtPenarD_TextChanged。
         // 現行は txtPenarD の上に同じ値の txtPenaltyR を赤で重ねて出す）
         const red = (c.n === 'txtPenar' || c.n === 'txtPenarD') && v !== '0' && v !== ''
-        return { value: v, readOnly: !!c.ro || dis, disabled: dis, align, maxLength: c.max, onChange: (x) => setTx(c.n, x), style: red ? { color: 'red' } : undefined }
+        return {
+          value: v,
+          readOnly: !!c.ro || dis,
+          disabled: dis,
+          align,
+          maxLength: c.max,
+          onChange: (x) => setTx(c.n, x),
+          onBlur: mitu || c.ro || dis ? undefined : () => leave(c.n),
+          style: red ? { color: 'red' } : undefined,
+        }
       }
       case 'NumericUpDown':
         return {
@@ -358,14 +544,27 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
           onChange: (x) => setSel(c.n, x === '' && BLANK0.includes(c.n) ? '0' : x),
         }
       case 'DateTimePicker':
-        return { value: d.sel[c.n] ?? '', type: 'date', disabled: dis, onChange: (x) => setSel(c.n, x) }
+        return { value: d.sel[c.n] ?? '', type: 'date', disabled: dis, onChange: (x) => (c.n === 'dtpSiyoub' && !mitu ? siyoubChange(x) : setSel(c.n, x)) }
       case 'CheckBox':
       case 'RadioButton': {
         const checked = d.chk[c.n] ?? false
         // キャン中 A・P・N：印があれば薄い黄色に赤字、無ければ灰色（現行 LemonChiffon・LightGray）
-        if (c.n === 'chkCanA' || c.n === 'chkCanP' || c.n === 'chkCanN')
-          return { checked, disabled: true, style: checked ? { background: '#FFFACD', color: 'red' } : { background: '#D3D3D3', color: 'black' } }
-        if (c.n === 'chkCAN') return { checked: false, disabled: true, style: d.chk.chkCanA || d.chk.chkCanP || d.chk.chkCanN ? { color: 'red' } : undefined }
+        // 2026-12-04：押せる時間帯（サーバーの en）なら押せて、押すと確認してすぐ書く（No.17 には無い）
+        if (c.n === 'chkCanA' || c.n === 'chkCanP' || c.n === 'chkCanN') {
+          const slot = (c.n === 'chkCanA' ? 'A' : c.n === 'chkCanP' ? 'P' : 'N') as Slot
+          return {
+            checked,
+            disabled: mitu || dis,
+            onCheck: (v) => canClick([{ slot, on: v }]),
+            style: checked ? { background: '#FFFACD', color: 'red' } : { background: '#D3D3D3', color: 'black' },
+          }
+        }
+        if (c.n === 'chkCAN') {
+          const any = !!(d.chk.chkCanA || d.chk.chkCanP || d.chk.chkCanN)
+          // 現行 chkCAN_Click：黒（印なし）なら押せる時間帯の印の無いものを全部設定、赤なら印のあるものを全部解除
+          const slots = (['A', 'P', 'N'] as Slot[]).filter((s) => enabled(SLOT[s][0]) && (any ? !!d.chk[SLOT[s][0]] : !d.chk[SLOT[s][0]])).map((s) => ({ slot: s, on: !any }))
+          return { checked: false, disabled: mitu || dis, onCheck: () => canClick(slots), style: any ? { color: 'red' } : undefined }
+        }
         return { checked, disabled: dis, onCheck: (v) => setChk(c.n, v), style: dis ? { opacity: 0.6 } : undefined }
       }
     }
