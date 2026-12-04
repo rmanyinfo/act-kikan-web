@@ -255,15 +255,17 @@ class No016MitumoriSakuseiController extends Controller
     public function ichiranPrint(Request $request, YoyakuPrint $print, ReportService $report): Response
     {
         $v = $request->validate([
-            'yoyano' => ['required', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
+            'yoyano' => ['nullable', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
             'format' => ['required', 'in:xlsx,html'], 'tanto' => ['nullable', 'string', 'max:100'],
             'startDate' => ['nullable', 'string', 'max:10'], 'endDate' => ['nullable', 'string', 'max:10'],
             'kokkj' => ['nullable', 'string', 'max:200'], 'saiji' => ['nullable', 'string', 'max:200'], 'tDisp' => ['boolean'],
         ]);
-        [$yn, $yr] = $this->no($v['yoyano']);
-        [$syosai] = $this->syosaiDisp($yn, $yr, (string) ($v['sdhms'] ?? ''), $this->opecd($request));
+        // 2026-12-04 古屋さん依頼「現行は押せるけど WEB は押せない…」：現行は予約を読む前も押せて、行の無い一覧を出す
+        $empty = trim((string) ($v['yoyano'] ?? '')) === '';
+        [$yn, $yr] = $empty ? [0, 0] : $this->no((string) $v['yoyano']);
+        [$syosai] = $empty ? [[]] : $this->syosaiDisp($yn, $yr, (string) ($v['sdhms'] ?? ''), $this->opecd($request));
         $book = $print->mitumoriIchiran($syosai, [
-            'yoyano' => sprintf('%02d%05d', $yn, $yr), 'tanto' => (string) ($v['tanto'] ?? ''), 'startDate' => (string) ($v['startDate'] ?? ''),
+            'yoyano' => $empty ? '' : sprintf('%02d%05d', $yn, $yr), 'tanto' => (string) ($v['tanto'] ?? ''), 'startDate' => (string) ($v['startDate'] ?? ''),
             'endDate' => (string) ($v['endDate'] ?? ''), 'kokkj' => (string) ($v['kokkj'] ?? ''), 'saiji' => (string) ($v['saiji'] ?? ''),
             'tDisp' => (bool) ($v['tDisp'] ?? false),
         ]);

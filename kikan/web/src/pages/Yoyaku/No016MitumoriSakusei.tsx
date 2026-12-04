@@ -531,7 +531,8 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
       case 'numGenmenRate':
         return {
           value: sv('numGenmenRate'),
-          readOnly: sv('cmbGenmencd') === '',
+          // 現行 SetGenmen：減免理由が空なら Enabled = False（押せない見た目）2026-12-04
+          disabled: sv('cmbGenmencd') === '',
           align: 'right',
           inputMode: 'numeric',
           maxLength: 3,
@@ -584,7 +585,8 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
       case 'chkNT':
         return { checked: amPmNt[c.n], onCheck: (v) => setAmPmNt((x) => ({ ...x, [c.n]: v })) }
       case 'chkTDisp':
-        return { checked: tDisp, onCheck: setTDisp, disabled: !y }
+        // 現行は「取消除く」をいつでも押せる 2026-12-04
+        return { checked: tDisp, onCheck: setTDisp }
     }
     return undefined
   }
@@ -593,7 +595,10 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
   const b = y?.btn ?? {}
   const disabled = (n: string) => {
     if (n === 'btnClose' || n === 'btnClearAll' || n === 'btnYoyakuSyokai') return false
-    if (n === 'btnYoyRead' || n === 'btnSaiban' || n === 'btnYoyCopy') return !!y || busy
+    if (n === 'btnYoyRead' || n === 'btnSaiban') return !!y || busy
+    // 2026-12-04 古屋さん依頼「現行は押せるけど WEB は押せないとか違いがあるのはなぜ」：現行は予約コピー・変更履歴・一覧出力・サポートサービス入力・見積照会を
+    // いつでも押せる（Enabled を変えていない。押すとメッセージや空の画面になる）
+    if (n === 'btnYoyCopy' || n === 'btnHenkoRireki' || n === 'btnIchiranP' || n === 'btnSSinp' || n === 'btnMitusyo') return busy
     if (n === 'btnNew') return busy || (!!y && !b.btnNew)
     if (n === 'btnKokRead') return y ? !b.btnKokRead : false
     if (n === 'btnKokyakuSyokai') return y ? !b.btnKokyakuSyokai : false
@@ -654,10 +659,10 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
         return setSs(true)
       case 'btnHenkoRireki':
         // 予約変更履歴（現行：別のプログラムとして開く）。Web版は新しいタブで No.13
-        return void window.open(`${window.location.pathname}#/yoyaku/no013?yoyano=${encodeURIComponent(y?.yoyano ?? '')}`, '_blank')
+        return void window.open(`${window.location.pathname}#/yoyaku/no013?yoyano=${encodeURIComponent(y?.yoyano ?? yoyano)}`, '_blank')
       case 'btnIchiranP':
         // 見積詳細枝番情報一覧（現行 btnIchiranP_Click：出力様式選択 → プリンタ・EXCEL・PDF）2026-12-04 古屋さん依頼「取りこぼし一覧」
-        return y ? setPrtIchiran(true) : undefined
+        return setPrtIchiran(true)
       default: {
         const c = (layout as DLayout).ctls.find((x) => x.n === n)
         return notYet(String(c?.text ?? n).replace(/\s+/g, ''))
@@ -670,9 +675,9 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
    *   「取消除く」（tDisp）なら取消の行を出さない（現行 chkTDisp）
    */
   const outputIchiran = async (mode: OutputMode) => {
-    if (!y) return
+    // 2026-12-04：現行は予約を読む前も出せる（行の無い一覧）
     const body = {
-      yoyano: y.yoyano,
+      yoyano: y?.yoyano ?? '',
       sdhms: sdhms.current,
       tanto: (combos?.tanto ?? []).find((c) => c.cd === sv('cmbTanto1'))?.nm ?? '',
       startDate: tx('txtStartDate'),
