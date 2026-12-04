@@ -464,13 +464,13 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
       }
       case 'GroupBox':
         return (
-          <PosGroup key={c.n} {...box} text={caption} style={{ ...font, ...(c.bc ? { background: winColor(c.bc) } : {}) }}>
+          <PosGroup key={c.n} {...box} box={c.n} text={caption} style={{ ...font, ...(c.bc ? { background: winColor(c.bc) } : {}) }}>
             {kids(c.n).map(sub)}
           </PosGroup>
         )
       case 'Panel':
         return (
-          <Pos key={c.n} {...box} noFill style={{ background: winColor(c.bc), border: c.bs ? (c.bs === '3d' ? '2px inset #a0a0a0' : '1px solid #000') : undefined }}>
+          <Pos key={c.n} {...box} box={c.n} noFill style={{ background: winColor(c.bc), border: c.bs ? (c.bs === '3d' ? '2px inset #a0a0a0' : '1px solid #000') : undefined }}>
             {kids(c.n).map(sub)}
           </Pos>
         )

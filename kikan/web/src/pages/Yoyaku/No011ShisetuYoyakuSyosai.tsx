@@ -42,6 +42,11 @@ import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialo
 
 const TITLE11 = '予約詳細'
 const API11 = '/yoyaku/no011'
+/** 市負担の期間（現行 KG_StaYMD・KG_EndYMD） */
+const KG_STA = 20150401
+const KG_END = 20990331
+/** 押すと gamen_click を呼ぶ入れ物（現行 FormShisetuYoyakuSyosai_Click・pnlMain_Click・grp1/3/4_MouseCaptureChanged） */
+const GAMEN_CLICK = ['form', 'pnlMain', 'grp1', 'grp3', 'grp4']
 
 interface Code {
   cd: string
@@ -433,11 +438,101 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
     if (!d) return
     if (d.chk.chkCanP || d.chk.chkCanN) return setMessages([{ title: TITLE, message: '『キャン中』を解除してから選択してください' }])
     setSel('dtpSiyoub', x)
-    const ymd = Number(x.replace(/-/g, ''))
-    if (Number((d.tx.txtKGR ?? '0').replace(/,/g, '')) !== 0 && d.chk.chkTeki && !(ymd >= 20150401 && ymd < 20990331)) {
-      setD((y) => (y ? { ...y, en: { ...y.en, chkTeki: false } } : y))
-      setMessages([{ title: TITLE, message: '使用日が違います。\n市負担適用は2015年4月1日からです。' }])
+    // 2026-12-04：現行 dtpSiyoub_Validating のはじめの keigen_Check（使用日で率が変わる）。率を読み直してから期間を確かめる
+    void keigen({ ...d, sel: { ...d.sel, dtpSiyoub: x } }).then((k) => {
+      const kgr = k ?? Number((d.tx.txtKGR ?? '0').replace(/,/g, ''))
+      const ymd = Number(x.replace(/-/g, ''))
+      if (kgr !== 0 && d.chk.chkTeki && !(ymd >= KG_STA && ymd < KG_END)) {
+        setD((y) => (y ? { ...y, en: { ...y.en, chkTeki: false } } : y))
+        setMessages((m) => [...m, { title: TITLE, message: '使用日が違います。\n市負担適用は2015年4月1日からです。' }])
+      }
+    })
+  }
+
+  /**
+   * 軽減率を読み直す（現行 keigen_Check）。サーバーで部屋別使用料・カレンダーから決めて txtKGR に入れる。
+   * 部屋使用料が読めない・カレンダーに使用日が無いときのメッセージも出す。率を変えないとき（カレンダーに無い）は null
+   * 2026-12-04 古屋さん依頼（待ちのうちソースで決められる分）「No.11・17 部屋を変えたときの市負担の確認」
+   */
+  const keigen = async (x: Syosai): Promise<number | null> => {
+    const q = new URLSearchParams({ sisecd: x.sel.cmbSisecd ?? '', heyacd: x.sel.cmbHeyacd ?? '', siyoub: String(x.sel.dtpSiyoub ?? '').replace(/\D/g, '') })
+    try {
+      const r = await apiGet<{ kgr: number | null; messages: string[] }>(`${API11}/keigen?${q.toString()}`)
+      if (r.messages.length > 0) setMessages((m) => [...m, ...r.messages.map((message) => ({ title: TITLE, message }))])
+      if (r.kgr !== null) setTx('txtKGR', String(r.kgr))
+      return r.kgr
+    } catch (e) {
+      fail(e)
+      return null
     }
+  }
+
+  /**
+   * 市負担適用を押せるか（現行 chksftn_control）。軽減率が 0 の部屋・営利・入場料が 1,000 円を超える・使用日が市負担の期間の外なら押せない。
+   * 押せるときは、市負担適用に印があれば軽減率を出す。※ 現行の chkTeki.Visible はいつも True（2022-05-09 の修正で非表示にしない）
+   */
+  const sftnControl = (kgr: number) =>
+    setD((x) => {
+      if (!x) return x
+      const ymd = Number(String(x.sel.dtpSiyoub ?? '').replace(/\D/g, ''))
+      const nyu = (n: string) => Number((x.tx[n] ?? '0').replace(/,/g, '')) || 0
+      const ok = kgr !== 0 && !x.chk.chkEiri && nyu('txtNyujou1') <= 1000 && nyu('txtNyujou2') <= 1000 && ymd >= KG_STA && ymd < KG_END
+      const show = ok ? !!x.chk.chkTeki : x.kgrShow
+      return { ...x, en: { ...x.en, chkTeki: ok }, kgrShow: show }
+    })
+
+  /** 部屋を変えた（現行 cmbHeyacd_Validating の市負担のところ：率を読み直し、市負担適用に印があって率が 0 ならメッセージ） */
+  const heyaChange = (v: string) => {
+    if (!d) return
+    setSel('cmbHeyacd', v)
+    if (v === '') return
+    const chkTeki = !!d.chk.chkTeki
+    void keigen({ ...d, sel: { ...d.sel, cmbHeyacd: v } }).then((k) => {
+      if (k === null) return
+      if (chkTeki && k === 0) {
+        setD((y) => (y ? { ...y, en: { ...y.en, chkTeki: false } } : y))
+        setMessages((m) => [...m, { title: TITLE, message: '使用部屋が違います。\n指定した部屋は市負担適用できません。' }])
+        return
+      }
+      sftnControl(k)
+    })
+  }
+
+  /**
+   * 画面の地（フォーム・pnlMain・枠）を押したとき（現行 gamen_click）。市負担適用に印があれば、使用日の期間・入場料を確かめる。
+   * 印が無くて使用日が期間の外なら、市負担適用を押せなくして印を外す。そのあと部屋があれば率を読み直して、同じ確かめ（部屋が違う）をする
+   */
+  const gamenClick = () => {
+    if (!d || busy) return
+    const ymd = Number(String(d.sel.dtpSiyoub ?? '').replace(/\D/g, ''))
+    const inKikan = ymd >= KG_STA && ymd < KG_END
+    const nyu = (n: string) => Number((d.tx[n] ?? '0').replace(/,/g, '')) || 0
+    const msgs: string[] = []
+    if (d.chk.chkTeki) {
+      if (!inKikan) {
+        setD((y) => (y ? { ...y, en: { ...y.en, chkTeki: false } } : y))
+        return setMessages([{ title: TITLE, message: '使用日が違います。\n市負担適用は2015年4月1日からです。' }])
+      }
+      if (nyu('txtNyujou1') > 1000) msgs.push('入場料が違います。\n市負担適用は入場料1,000円以下です。')
+      if (nyu('txtNyujou2') > 1000) msgs.push('入場料が違います。\n市負担適用は入場料1,000円以下です。')
+      if (msgs.length > 0) setD((y) => (y ? { ...y, en: { ...y.en, chkTeki: false } } : y))
+    } else if (!inKikan) {
+      setD((y) => (y ? { ...y, en: { ...y.en, chkTeki: false }, chk: { ...y.chk, chkTeki: false } } : y))
+    }
+    if (msgs.length > 0) setMessages(msgs.map((message) => ({ title: TITLE, message })))
+    if ((d.sel.cmbHeyacd ?? '') === '') return
+    if (!items('cmbHeyacd').some((it) => it.value !== '' && d.sel.cmbHeyacd === it.value)) {
+      return setMessages((m) => [...m, { title: '警告', message: '部屋コードが正しくありません。' }])
+    }
+    const chkTeki = !!d.chk.chkTeki
+    void keigen(d).then((k) => {
+      if (k === null) return
+      if (chkTeki && k === 0) {
+        setD((y) => (y ? { ...y, en: { ...y.en, chkTeki: false } } : y))
+        setMessages((m) => [...m, { title: TITLE, message: '使用部屋が違います。\n指定した部屋は市負担適用できません。' }])
+      }
+      sftnControl(k)
+    })
   }
 
   /**
@@ -566,7 +661,7 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
           items: items(c.n),
           disabled: dis,
           // 先頭の空の値が 0 のコンボは、空を選んだら 0（現行 DictionaryEntry("", 0)）
-          onChange: (x) => setSel(c.n, x === '' && BLANK0.includes(c.n) ? '0' : x),
+          onChange: (x) => (c.n === 'cmbHeyacd' ? heyaChange(x) : setSel(c.n, x === '' && BLANK0.includes(c.n) ? '0' : x)),
         }
       case 'DateTimePicker':
         return { value: d.sel[c.n] ?? '', type: 'date', disabled: dis, onChange: (x) => (c.n === 'dtpSiyoub' ? siyoubChange(x) : setSel(c.n, x)) }
@@ -702,7 +797,16 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
   const q = (xs: number[]) => xs.map((x) => String(x))
 
   return (
-    <div className="p-2">
+    <div
+      className="p-2"
+      // 現行 gamen_click：フォーム・pnlMain を押したとき、grp1・grp3・grp4 の枠を押したとき（中の部品を押したときは呼ばない）
+      onClick={(e) => {
+        const el = e.target as HTMLElement
+        const own = el.classList.contains('win-groupbox-frame') || el.classList.contains('win-groupbox-text') ? el.parentElement : el
+        const name = own?.classList.contains('win-canvas') ? 'form' : own?.dataset.box
+        if (name && GAMEN_CLICK.includes(name)) gamenClick()
+      }}
+    >
       <DesignerForm
         layout={layout}
         field={field}

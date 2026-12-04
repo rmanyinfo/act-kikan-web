@@ -337,26 +337,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         $pk = $this->repo->cyusyaKen($yn, $yr, $eda);
 
         // 軽減率（keigen_Check：部屋別使用料の率を使用日で選び、休日区分で平日・休日の率を使う）
-        $kgr = $i('kgritu');
-        $hs = $heyaSel === '' ? null : $this->ryokin->heyashiyoryo($sisecd, $heyaSel);
-        if ($hs === null) {
-            $msg('部屋使用料の読込に失敗しました');
-            $hs = [];
-        }
-        $hv = fn (string $c) => (int) ($hs[$c] ?? 0);
-        if ($ymd >= $hv('tekib2')) {
-            [$kr, $dkr] = $ymd >= $hv('tekib3')
-                ? ($ymd >= $hv('tekib4') ? [$hv('hkrit4'), $hv('dkrit4')] : [$hv('hkrit3'), $hv('dkrit3')])
-                : [$hv('hkrit2'), $hv('dkrit2')];
-        } else {
-            [$kr, $dkr] = [$hv('hkrit1'), $hv('dkrit1')];
-        }
-        $syu = HanteiService::syukubi($this->ryokin->calendar($sisecd, intdiv($ymd, 100)), $sisecd, $ymd);
-        if ($syu['RET'] === 9) {
-            $msg('カレンダーマスターに使用日が存在しません。');
-        } else {
-            $kgr = ($syu['RET'] === 0 && $syu['DAYKBN'] === 1) ? $kr : $dkr;
-        }
+        $kgr = $this->keigenRitu($sisecd, $heyaSel, $ymd, $msg) ?? $i('kgritu');
 
         // 部屋の情報（SetHeyaName のうち値。時間帯区分は使用日で選ぶ）
         $heya = $heyaSel === '' ? null : $this->ryokin->heya($sisecd, $heyaSel);
@@ -752,6 +733,52 @@ class No011ShisetuYoyakuSyosaiController extends Controller
         return response()->json($this->syoshitu->load($yn, $yr, $ye));
     }
 
+    /**
+     * 軽減率（現行 keigen_Check）：部屋別使用料の率を使用日で選び、休日区分で平日・休日の率を使う。
+     * 部屋使用料が読めなければ率は 0 でメッセージ。カレンダーに使用日が無ければメッセージを出して率は変えない（null）
+     */
+    private function keigenRitu(string $sisecd, string $heyacd, int $ymd, callable $msg): ?int
+    {
+        $hs = $heyacd === '' ? null : $this->ryokin->heyashiyoryo($sisecd, $heyacd);
+        if ($hs === null) {
+            $msg('部屋使用料の読込に失敗しました');
+            $hs = [];
+        }
+        $hv = fn (string $c) => (int) ($hs[$c] ?? 0);
+        if ($ymd >= $hv('tekib2')) {
+            [$kr, $dkr] = $ymd >= $hv('tekib3')
+                ? ($ymd >= $hv('tekib4') ? [$hv('hkrit4'), $hv('dkrit4')] : [$hv('hkrit3'), $hv('dkrit3')])
+                : [$hv('hkrit2'), $hv('dkrit2')];
+        } else {
+            [$kr, $dkr] = [$hv('hkrit1'), $hv('dkrit1')];
+        }
+        $syu = HanteiService::syukubi($this->ryokin->calendar($sisecd, intdiv($ymd, 100)), $sisecd, $ymd);
+        if ($syu['RET'] === 9) {
+            $msg('カレンダーマスターに使用日が存在しません。');
+
+            return null;
+        }
+
+        return ($syu['RET'] === 0 && $syu['DAYKBN'] === 1) ? $kr : $dkr;
+    }
+
+    /**
+     * 部屋・使用日を変えたときの軽減率（現行 cmbHeyacd_Validating・gamen_click の keigen_Check。読むだけ）。
+     * kgr が null のときは率を変えない（カレンダーに使用日が無い）
+     * 2026-12-04 古屋さん依頼（待ちのうちソースで決められる分）「No.11・17 部屋を変えたときの市負担の確認」
+     */
+    public function keigen(Request $request): JsonResponse
+    {
+        $sisecd = trim((string) $request->query('sisecd', ''));
+        $heyacd = trim((string) $request->query('heyacd', ''));
+        $ymd = (int) preg_replace('/\D/', '', (string) $request->query('siyoub', ''));
+        $messages = [];
+        $kgr = $this->keigenRitu($sisecd, $heyacd, $ymd, function (string $m) use (&$messages) {
+            $messages[] = $m;
+        });
+
+        return response()->json(['kgr' => $kgr, 'messages' => $messages]);
+    }
     /** 一覧の操作（予約のチェック・開始・終了・全クリア・再計算） */
     public function syoshituCell(Request $request): JsonResponse
     {

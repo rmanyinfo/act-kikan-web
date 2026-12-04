@@ -230,6 +230,8 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
   const [mituOpen, setMituOpen] = useState('')
   const [rirekiSel, setRirekiSel] = useState(-1)
   // 予約をコピーした（現行 CopyFLG。登録/更新するまで一覧の「詳細」は開かない）
+  /** 現行 Update_Chk（起動した直後は False、初期化・顧客読込で True） */
+  const [updChk, setUpdChk] = useState(false)
   const [copied, setCopied] = useState(false)
   // 開いている見積詳細（No.17）の枝番。2026-12-03 古屋さん依頼「見積：No.17 見積詳細（予約の残り）」
   const [detail, setDetail] = useState<number | null>(null)
@@ -301,6 +303,7 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
       setKok(r)
       setRenIdx(r.tanto.length > 0 ? 0 : -1)
       if (y) setKokDirty(true)
+      setUpdChk(true)
       setEd((x) => ({ tx: Object.fromEntries(Object.entries(x.tx).filter(([n]) => !KOK_TX.includes(n))), sel: x.sel, chk: x.chk }))
     } catch (e) {
       fail(e)
@@ -440,6 +443,7 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
     setKokcd('')
     setRirekiSel(-1)
     sdhms.current = makeSdhms()
+    setUpdChk(true)
   }
 
   // ── 表示する値
@@ -472,6 +476,9 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
     kokDirty ||
     kokcd !== String(k.kokcd ?? '') ||
     Object.keys(ed.tx).length + Object.keys(ed.sel).length + Object.keys(ed.chk).length > 0
+  // 予約を読む前（現行：初期化・顧客読込のあと Update_Chk が True になり、欄を直すと btnMitumoriTouroku_Color_CHG で登録/更新が赤紫で押せる。
+  // 押すと詳細が 0 件なので「見積詳細データを1件以上…」。起動した直後は Update_Chk が False なので変わらない）2026-12-04
+  const dirtyNoY = !y && updChk && Object.keys(ed.tx).length + Object.keys(ed.sel).length + Object.keys(ed.chk).length > 0
   const setTx = (n: string, v: string) => setEd((x) => ({ ...x, tx: { ...x.tx, [n]: v } }))
   const setSel = (n: string, v: string) =>
     setEd((x) => {
@@ -602,14 +609,14 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
     if (n === 'btnNew') return busy || (!!y && !b.btnNew)
     if (n === 'btnKokRead') return y ? !b.btnKokRead : false
     if (n === 'btnKokyakuSyokai') return y ? !b.btnKokyakuSyokai : false
-    if (!y) return true
+    if (!y) return n === 'btnMitumoriTouroku' ? busy || !dirtyNoY : true
     if (n === 'btnMitumoriTouroku') return busy || !(dirty || b.btnMitumoriTouroku)
     if (n === 'btnPrtMitumori' && ssChanged) return true
     if (n in b) return !b[n] || busy
     return false
   }
   const buttonClass = (n: string): string | undefined => {
-    if (!y) return undefined
+    if (!y) return n === 'btnMitumoriTouroku' && dirtyNoY ? 'win-fc-fuchsia' : undefined
     if (n === 'btnMitumoriTouroku' && dirty) return 'win-fc-fuchsia'
     if (n === 'btnSSinp') return `${y.supports.n > 0 ? 'win-bc-inactive ' : ''}win-fc-hot`
     return undefined
@@ -631,6 +638,7 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
       case 'btnNew':
         return void shinki()
       case 'btnMitumoriTouroku':
+        if (!y) return setMessages([{ title: TITLE, message: '見積詳細データを1件以上持っていない場合は登録できません。' }])
         return post(form(), {})
       case 'btnYoyRead':
         return void readYoyaku(yoyano)

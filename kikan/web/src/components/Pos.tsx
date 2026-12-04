@@ -62,13 +62,16 @@ interface PosProps {
   tk?: string
   /** 現行の TabStop = False（Tab・Enter で止まらない） */
   noTab?: boolean
+  /** 入れ物（GroupBox・Panel）の名前。地を押したときにどの入れ物か分かるように（2026-12-04 No.11 gamen_click） */
+  box?: string
 }
 
 /** Location・Size どおりの場所 */
-export function Pos({ x, y, w, h, pt, bold, color, noFill, className, style, children, tk, noTab }: PosProps) {
+export function Pos({ x, y, w, h, pt, bold, color, noFill, className, style, children, tk, noTab, box }: PosProps) {
   return (
     <div
       data-tk={tk}
+      data-box={box}
       data-notab={noTab ? '' : undefined}
       className={`pos ${noFill ? '' : 'fill'} ${className ?? ''}`}
       style={{ left: x, top: y, width: w, height: h, fontSize: pt ? ptPx(pt) : undefined, fontWeight: bold ? 'bold' : undefined, color, ...style }}

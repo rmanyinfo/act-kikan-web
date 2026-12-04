@@ -136,6 +136,7 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     // No.11 予約詳細（区切り2：表示。2026-12-03）
     $ys = \App\Http\Controllers\Yoyaku\No011ShisetuYoyakuSyosaiController::class;
     Route::get('/no011/combos', [$ys, 'combos']);
+    Route::get('/no011/keigen', [$ys, 'keigen']);  // 2026-12-04 部屋・使用日を変えたときの軽減率（現行 keigen_Check。No.11・17）
     Route::get('/no011/syosai', [$ys, 'syosai']);
     Route::post('/no011/memobtn', [$ys, 'memoBtn']);
     Route::post('/no011/can', [$ys, 'canPost']);
