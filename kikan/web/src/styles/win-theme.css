@@ -436,3 +436,71 @@ fieldset.border {
 .btn.win-bc-lightlight { background: #ffffff !important; }           /* SystemColors.ControlLightLight（No.11 他部屋規制。2026-12-03） */
 .btn.win-fc-deeppink, .btn.win-fc-deeppink:disabled { color: #ff1493 !important; } /* Color.DeepPink（No.6 台帳メモの登録/更新。2026-12-03） */
 .btn.win-fc-black, .btn.win-fc-black:disabled { color: #000000 !important; } /* Color.Black（No.9 サポートサービス入力：登録したあとの登録/更新。2026-12-03） */
+
+/* 2026-12-04 古屋さん依頼「チェックボックスの見た目を現行に合わせる」
+   Appearance.Button のチェックボックス・ラジオボタン：ボタンのように見える。印を付けると押した見た目（背景色は部品で決める） */
+.win-chkbtn {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: 0 3px;
+  margin: 0;
+  border: 1px solid var(--win-btn-border);
+  font-size: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+}
+
+.win-chkbtn.win-checked:not(.win-flat) {
+  border-color: var(--win-btn-down-border);
+}
+
+.win-chkbtn.win-flat {
+  border-color: #000;
+}
+
+.win-chkbtn input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.win-chkbtn.win-off {
+  color: #6d6d6d;
+  cursor: default;
+}
+
+.win-chkbtn:not(.win-off):not(.win-checked):hover {
+  filter: brightness(0.97);
+}
+
+/* FlatStyle.Flat のチェックボックス・ラジオボタン：四角（丸）が平ら。白地に 1px の黒い枠 */
+.win-radio.win-flat .form-check-input,
+.win-radio.win-flat input[type='checkbox'],
+.win-radio.win-flat input[type='radio'] {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  flex: none;
+  border: 1px solid #000;
+  background: #fff no-repeat center / 11px 11px;
+}
+
+.win-radio.win-flat input[type='radio'] {
+  border-radius: 50%;
+}
+
+.win-radio.win-flat input[type='checkbox']:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11'%3E%3Cpath d='M2 5.5l2.5 2.5L9 3' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+
+.win-radio.win-flat input[type='radio']:checked {
+  background-image: radial-gradient(circle, #000 0 2.5px, transparent 3px);
+}
+
+.win-radio.win-flat input:disabled {
+  background-color: #f0f0f0;
+  border-color: #6d6d6d;
+}

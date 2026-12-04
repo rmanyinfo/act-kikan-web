@@ -68,6 +68,17 @@ foreach ($lines as $ln) {
         $addIdx[$m[1]] = count($addIdx);
         continue;
     }
+    // 2026-12-04 古屋さん依頼「チェックボックスの見た目を現行に合わせる」：Appearance（Button＝ボタンのように見える）と、印を付けたときの色（FlatAppearance.CheckedBackColor）
+    if (preg_match('/^Me\.(\w+)\.(Appearance|FlatAppearance\.CheckedBackColor)\s*=\s*(.+)$/u', $ln, $m)) {
+        $c = $get($m[1]);
+        if ($m[2] === 'Appearance') {
+            $c['appearance'] = preg_replace('/^System\.Windows\.Forms\.\w+\./', '', $m[3]);
+        } else {
+            $c['checkedBackColor'] = preg_replace('/^System\.Drawing\.(SystemColors|Color)\./', '', $m[3]);
+        }
+        $ctl[$m[1]] = $c;
+        continue;
+    }
     // Me.X.Prop = value   /  Me.Prop = value（フォーム）
     if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|DropDownStyle|ReadOnly|Dock|Multiline|MaxLength|MaxByteLength|NumericOnly|NumericHyphenOnly)\s*=\s*(.+)$/u', $ln, $m)) {
         $name = $m[1] !== '' ? $m[1] : '(form)';
@@ -212,6 +223,13 @@ if (in_array('--layout', $args, true)) {
         // dd＝ComboBox の DropDownList（Windows では灰色のボタンのような見た目）、fs＝FlatStyle（'f'＝Flat・'p'＝Popup）
         if ($t === 'ComboBox' && ($c['dropDownStyle'] ?? '') === 'DropDownList') {
             $o['dd'] = true;
+        }
+        // ap＝CheckBox・RadioButton の Appearance.Button、cbc＝印を付けたときの背景色
+        if (($t === 'CheckBox' || $t === 'RadioButton') && ($c['appearance'] ?? '') === 'Button') {
+            $o['ap'] = true;
+        }
+        if (isset($c['checkedBackColor']) && ($t === 'CheckBox' || $t === 'RadioButton')) {
+            $o['cbc'] = $c['checkedBackColor'];
         }
         if (($c['flatStyle'] ?? '') === 'Flat' || ($c['flatStyle'] ?? '') === 'Popup') {
             $o['fs'] = $c['flatStyle'] === 'Flat' ? 'f' : 'p';

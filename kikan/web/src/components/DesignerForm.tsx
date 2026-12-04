@@ -44,6 +44,10 @@ export interface DCtl {
   dd?: boolean
   /** FlatStyle（'f'＝Flat、'p'＝Popup） */
   fs?: string
+  /** CheckBox・RadioButton の Appearance.Button（ボタンのように見える）。2026-12-04 古屋さん依頼「チェックボックスの見た目を現行に合わせる」 */
+  ap?: boolean
+  /** CheckBox・RadioButton の FlatAppearance.CheckedBackColor（印を付けたときの背景色） */
+  cbc?: string
 }
 
 export interface DLayout {
@@ -108,12 +112,18 @@ const SYS: Record<string, string> = {
   ButtonHighlight: '#FFFFFF',
   MenuHighlight: '#3399FF',
   GrayText: '#6D6D6D',
+  // 2026-12-04 古屋さん依頼「チェックボックスの見た目を現行に合わせる」：足りなかった色（Windows 10/11 の値）
+  GradientInactiveCaption: '#D7E4F2',
+  ActiveBorder: '#B4B4B4',
+  Menu: '#F0F0F0',
 }
 
 export function winColor(c?: string | null): string | undefined {
   if (!c) return undefined
-  const m = /FromArgb\(\s*(?:CType\()?(\d+)[^,]*,\s*(?:CType\()?(\d+)[^,]*,\s*(?:CType\()?(\d+)/.exec(c)
-  if (m) return `rgb(${m[1]}, ${m[2]}, ${m[3]})`
+  // 2026-12-04 古屋さん依頼「チェックボックスの見た目を現行に合わせる」：Designer は FromArgb(CType(CType(192, Byte), Integer), …) と書くので、CType を外してから読む（前は読めず色が付かなかった）
+  const plain = c.replace(/CType\(\s*CType\(\s*(\d+)\s*,\s*Byte\s*\)\s*,\s*Integer\s*\)/g, '$1').replace(/CType\(\s*(\d+)\s*,\s*\w+\s*\)/g, '$1')
+  const m = /FromArgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)/.exec(plain)
+  if (m) return m[4] !== undefined ? `rgb(${m[2]}, ${m[3]}, ${m[4]})` : `rgb(${m[1]}, ${m[2]}, ${m[3]})`
   return SYS[c] ?? c
 }
 
@@ -304,10 +314,25 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
           </Pos>
         )
       case 'CheckBox':
-      case 'RadioButton':
+      case 'RadioButton': {
+        if (c.ap) {
+          // 現行 Appearance.Button：ボタンのように見え、印を付けると押した見た目（Flat は FlatAppearance.CheckedBackColor の色）
+          const on = f?.checked ?? false
+          const no = d || (f?.disabled ?? !f?.onCheck)
+          const flat = c.fs === 'f'
+          const bg = on ? (c.cbc ? winColor(c.cbc) : flat ? '#E3E3E3' : 'var(--win-btn-down)') : c.bc ? winColor(c.bc) : flat ? 'var(--win-control)' : 'var(--win-btn)'
+          return (
+            <Pos key={c.n} {...box} noFill style={{ ...font, ...f?.style }}>
+              <label className={`win-chkbtn${flat ? ' win-flat' : ''}${on ? ' win-checked' : ''}${no ? ' win-off' : ''}`} style={{ background: bg, ...ALIGN[c.ta ?? 'ML'] }}>
+                <input type={c.t === 'CheckBox' ? 'checkbox' : 'radio'} checked={on} disabled={no} onChange={(e) => f?.onCheck?.(e.target.checked)} aria-label={c.n} />
+                <span>{lines(caption)}</span>
+              </label>
+            </Pos>
+          )
+        }
         return (
           <Pos key={c.n} {...box} noFill style={{ ...font, display: 'flex', alignItems: 'center', background: winColor(c.bc), ...f?.style }}>
-            <label className="win-radio" style={{ fontSize: 'inherit' }}>
+            <label className={c.fs === 'f' ? 'win-radio win-flat' : 'win-radio'} style={{ fontSize: 'inherit' }}>
               <input
                 type={c.t === 'CheckBox' ? 'checkbox' : 'radio'}
                 checked={f?.checked ?? false}
@@ -318,6 +343,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
             </label>
           </Pos>
         )
+      }
       case 'GroupBox':
         return (
           <PosGroup key={c.n} {...box} text={caption} style={{ ...font, ...(c.bc ? { background: winColor(c.bc) } : {}) }}>
