@@ -58,12 +58,18 @@ interface PosProps {
   className?: string
   style?: CSSProperties
   children?: ReactNode
+  /** Tab キーで動く順（現行の TabIndex を親から並べた文字。useEnterNext の moveFocus がこの順に動く）。2026-12-04 古屋さん依頼「見た目合わせの続き」 */
+  tk?: string
+  /** 現行の TabStop = False（Tab・Enter で止まらない） */
+  noTab?: boolean
 }
 
 /** Location・Size どおりの場所 */
-export function Pos({ x, y, w, h, pt, bold, color, noFill, className, style, children }: PosProps) {
+export function Pos({ x, y, w, h, pt, bold, color, noFill, className, style, children, tk, noTab }: PosProps) {
   return (
     <div
+      data-tk={tk}
+      data-notab={noTab ? '' : undefined}
       className={`pos ${noFill ? '' : 'fill'} ${className ?? ''}`}
       style={{ left: x, top: y, width: w, height: h, fontSize: pt ? ptPx(pt) : undefined, fontWeight: bold ? 'bold' : undefined, color, ...style }}
     >

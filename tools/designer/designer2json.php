@@ -80,7 +80,7 @@ foreach ($lines as $ln) {
         continue;
     }
     // Me.X.Prop = value   /  Me.Prop = value（フォーム）
-    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|DropDownStyle|ReadOnly|Dock|Multiline|MaxLength|MaxByteLength|NumericOnly|NumericHyphenOnly)\s*=\s*(.+)$/u', $ln, $m)) {
+    if (preg_match('/^Me\.(?:(\w+)\.)?(Location|Size|ClientSize|Font|Text|BackColor|ForeColor|TextAlign|Visible|Enabled|AutoSize|BorderStyle|FlatStyle|DropDownStyle|ReadOnly|Dock|Multiline|MaxLength|MaxByteLength|NumericOnly|NumericHyphenOnly|TabIndex|TabStop)\s*=\s*(.+)$/u', $ln, $m)) {
         $name = $m[1] !== '' ? $m[1] : '(form)';
         $c = $get($name);
         $prop = $m[2];
@@ -239,6 +239,13 @@ if (in_array('--layout', $args, true)) {
         }
         if (($c['autoSize'] ?? '') === 'True') {
             $o['auto'] = true;
+        }
+        // 2026-12-04 古屋さん依頼「見た目合わせの続き」：ti＝TabIndex（Tab キーで動く順）、ts＝TabStop が False（Tab キーで止まらない）
+        if (isset($c['tabIndex']) && ctype_digit((string) $c['tabIndex'])) {
+            $o['ti'] = (int) $c['tabIndex'];
+        }
+        if (($c['tabStop'] ?? '') === 'False') {
+            $o['ts'] = false;
         }
         $out['ctls'][] = $o;
     }

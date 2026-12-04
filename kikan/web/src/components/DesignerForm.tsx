@@ -7,9 +7,10 @@
 //
 // GroupBox・Panel・TabPage の中の部品の座標は、現行と同じく親の左上からの相対。
 // 2026-12-02 古屋さん依頼「他の画面も Designer.vb の座標どおりに合わせる」
-import { useRef, useState, type ChangeEvent, type CompositionEvent, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CompositionEvent, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { Button } from 'react-bootstrap'
 import type { Message } from '../api'
+import { focusableElements, moveFocus } from '../pages/Common/useEnterNext'
 import { applyLimit } from './inputLimit'
 import MessageDialog from './MessageDialog'
 import { Pos, PosGroup, ptPx } from './Pos'
@@ -48,6 +49,10 @@ export interface DCtl {
   ap?: boolean
   /** CheckBox・RadioButton の FlatAppearance.CheckedBackColor（印を付けたときの背景色） */
   cbc?: string
+  /** TabIndex（Tab キーで動く順）。2026-12-04 古屋さん依頼「見た目合わせの続き」 */
+  ti?: number
+  /** TabStop が False（Tab・Enter で止まらない） */
+  ts?: boolean
 }
 
 export interface DLayout {
@@ -186,6 +191,31 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
   const pasted = useRef<string | undefined>(undefined)
   const composing = useRef<{ n: string; prev: string } | undefined>(undefined)
   const kids = (parent?: string) => layout.ctls.filter((c) => (c.p ?? undefined) === parent)
+  // 2026-12-04 古屋さん依頼「見た目合わせの続き」：Tab・Enter で動く順は現行の TabIndex の順（親の TabIndex → 子の TabIndex）。
+  // 部品は重なりの順に描くので、順番は data-tk で渡して moveFocus が並べ替える
+  const tks = useMemo(() => {
+    const by = new Map(layout.ctls.map((c) => [c.n, c]))
+    const memo = new Map<string, string>()
+    const tkOf = (c: DCtl, depth = 0): string => {
+      const hit = memo.get(c.n)
+      if (hit !== undefined) return hit
+      const own = String(c.ti ?? 99999).padStart(5, '0')
+      const parent = c.p && depth < 20 ? by.get(c.p) : undefined
+      const v = parent ? `${tkOf(parent, depth + 1)}.${own}` : own
+      memo.set(c.n, v)
+      return v
+    }
+    return new Map(layout.ctls.map((c) => [c.n, tkOf(c)]))
+  }, [layout])
+  const rootRef = useRef<HTMLDivElement>(null)
+  // 現行は画面を開くと TabIndex がいちばん小さい部品に入る。画面（呼ぶ側）が自分で入れたときはそちらのまま
+  useEffect(() => {
+    const root = rootRef.current
+    const a = document.activeElement
+    if (!root || (a && a !== document.body && !root.contains(a))) return
+    if (a && root.contains(a)) return
+    focusableElements(root)[0]?.focus({ preventScroll: true })
+  }, [])
 
   // dim＝親の枠が使えない（現行は子の部品も使えない・文字は灰色）
   const draw = (c: DCtl, dim = false): ReactNode => {
@@ -195,7 +225,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
     const sub = (k: DCtl) => draw(k, d)
     const r = render?.[c.n]
     if (r === null) return null
-    const box = { x: c.x ?? 0, y: c.y ?? 0, w: c.w, h: c.h }
+    const box = { x: c.x ?? 0, y: c.y ?? 0, w: c.w, h: c.h, tk: tks.get(c.n), noTab: c.ts === false }
     const font: CSSProperties = { fontSize: c.pt ? ptPx(c.pt) : undefined, fontWeight: c.b ? 'bold' : undefined, color: d ? GRAY_TEXT : winColor(c.fc) }
     if (r !== undefined) {
       return (
@@ -270,7 +300,8 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
           disabled: d || f?.disabled,
           maxLength: f?.maxLength ?? c.max,
           'aria-label': c.n,
-          style: { textAlign: f?.align, background: winColor(c.bc), ...f?.style },
+          // 2026-12-04 古屋さん依頼「見た目合わせの続き」：画面で寄せを決めていない欄は、Designer の TextAlign（右寄せ・中央）どおりにする
+          style: { textAlign: f?.align ?? (c.ta?.endsWith('R') ? 'right' : c.ta?.endsWith('C') ? 'center' : undefined), background: winColor(c.bc), ...f?.style },
         }
         return (
           <Pos key={c.n} {...box} style={font}>
@@ -395,7 +426,16 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
   }
 
   return (
-    <div className="win-canvas" style={{ width: layout.form.w, height: layout.form.h, background: back ?? winColor(layout.form.back) ?? '#F0F0F0', fontSize: ptPx(layout.form.pt) }}>
+    <div
+      ref={rootRef}
+      onKeyDown={(e) => {
+        // Tab・Shift+Tab は現行の TabIndex の順（端では反対側へ回る。現行のフォームと同じ）
+        const root = rootRef.current
+        if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || !root || !root.contains(e.target as Node)) return
+        e.preventDefault()
+        moveFocus(root, e.target as HTMLElement, !e.shiftKey)
+      }}
+      className="win-canvas" style={{ width: layout.form.w, height: layout.form.h, background: back ?? winColor(layout.form.back) ?? '#F0F0F0', fontSize: ptPx(layout.form.pt) }}>
       {kids(undefined).map((k) => draw(k))}
       {children}
       <MessageDialog messages={limitMsg} onClose={setLimitMsg} />

@@ -39,15 +39,47 @@ export function focusableElements(root: HTMLElement): HTMLElement[] {
   // tabIndex が正の数のものを先に（小さい順）、残りは書いた順（現行の TabIndex 順に相当）
   const positive = all.filter((el) => el.tabIndex > 0).sort((a, b) => a.tabIndex - b.tabIndex)
   const rest = all.filter((el) => el.tabIndex <= 0)
-  return [...positive, ...rest]
+  return byTabIndex([...positive, ...rest])
+}
+
+/**
+ * 2026-12-04 古屋さん依頼「見た目合わせの続き」：DesignerForm の部品は、描く順（重なりの順）でなく現行の TabIndex の順に動く。
+ * data-tk（親から並べた TabIndex）を持つ要素だけを、その順に並べ替える（持たない要素の場所は変えない）。
+ * 現行の TabStop = False（data-notab）の部品は、Tab・Enter で止まらない
+ */
+function byTabIndex(list: HTMLElement[]): HTMLElement[] {
+  const keyed = list.filter((el) => !el.closest('[data-notab]'))
+  const tk = (el: HTMLElement) => el.closest<HTMLElement>('[data-tk]')?.dataset.tk
+  const slots = keyed.map((el, i) => (tk(el) !== undefined ? i : -1)).filter((i) => i >= 0)
+  const sorted = slots.map((i) => keyed[i]).sort((a, b) => {
+    const x = tk(a) ?? ''
+    const y = tk(b) ?? ''
+    return x < y ? -1 : x > y ? 1 : 0
+  })
+  const out = [...keyed]
+  slots.forEach((i, k) => {
+    out[i] = sorted[k]
+  })
+  return out
 }
 
 /** 現行の SelectNextControl(ActiveControl, forward, tabStopOnly=True, nested=True, wrap=True) と同じく、端では反対側へ回る */
 export function moveFocus(root: HTMLElement, from: HTMLElement, forward: boolean): void {
   const list = focusableElements(root)
   if (list.length === 0) return
-  const i = list.indexOf(from)
-  const next = i < 0 ? list[0] : list[(i + (forward ? 1 : -1) + list.length) % list.length]
+  let i = list.indexOf(from)
+  // TabStop = False の部品（クリックで入れる）からは、TabIndex がその次（前）の部品へ
+  const fk = i < 0 ? from.closest<HTMLElement>('[data-tk]')?.dataset.tk : undefined
+  if (fk !== undefined) {
+    const keys = list.map((el) => el.closest<HTMLElement>('[data-tk]')?.dataset.tk)
+    let j = -1
+    keys.forEach((k, n) => {
+      if (k === undefined) return
+      if (forward ? k > fk && j < 0 : k < fk) j = n
+    })
+    i = j >= 0 ? (forward ? j - 1 : j + 1) : forward ? -1 : 0
+  }
+  const next = i < 0 && fk === undefined ? list[0] : list[(i + (forward ? 1 : -1) + list.length) % list.length]
   next.focus()
   if (next instanceof HTMLInputElement && (next.type === 'text' || next.type === 'number' || next.type === '')) {
     next.select()
