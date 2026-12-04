@@ -35,6 +35,12 @@ final class JpDateFormat
         $targets = [];
         foreach ($book->getCellXfCollection() as $i => $xf) {
             $code = $xf->getNumberFormat()->getFormatCode();
+            // 2026-12-04 古屋さん依頼「残りの帳票を出して確かめる」：Excel の組み込みの書式 14・22（PhpSpreadsheet では m/d/yyyy）は、
+            // 日本語の Windows の Excel では「2026/12/4」と出る（地域の短い日付）。前は「12/4/2026」と出ていた（No.60 月間利用予定表の発行日）
+            if ($code === 'm/d/yyyy' || $code === 'm/d/yyyy h:mm') {
+                $xf->getNumberFormat()->setFormatCode($code === 'm/d/yyyy' ? 'yyyy/m/d' : 'yyyy/m/d h:mm');
+                continue;
+            }
             if (self::isJp($code)) {
                 $targets[$i] = $code;
             }
