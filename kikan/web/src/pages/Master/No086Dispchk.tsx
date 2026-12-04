@@ -4,6 +4,7 @@
 //   ・見出し「編集中情報メンテナンス」、一覧（予約番号 7桁・担当者コード・オペレーター名・処理開始日 yyyy/MM/dd・処理開始時刻 h：mm：ss）
 //     f_dispchk を予約番号順。並べ替えはできない。行は複数選べる（Ctrl・Shift＋クリック）。最初はどれも選ばない
 //   ・「選択した予約番号の編集中を解除する」：一覧が空なら何もしない。「選択したデータ削除してよろしいですか」（OK／キャンセル）
+//     行を選ばずに OK なら、何も消さずに「削除が完了しました」（現行どおり）
 //     → 1件ずつ消して「削除が完了しました」または「削除できないデータがありました」（削除）→ 一覧を読み直す
 //   ・「閉じる」は確認なしで閉じる（現行も確認はコメントアウト）
 // Web版で変えたところ：読込に失敗したとき、現行は黙って空の一覧だったが、Web版は「読込エラー」を出す
@@ -92,6 +93,13 @@ export default function No086Dispchk({ onClose }: Props) {
   }
 
   const del = async () => {
+    // 現行 deleteData：行を選んでいないと何も消さずに「削除が完了しました」（SelectedRows が 0 件で、ループを通らない）
+    // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：Web 版は空の一覧を API に送って 422 になっていた
+    if (sel.size === 0) {
+      setMessages([{ title: '削除', message: '削除が完了しました' }])
+      await load()
+      return
+    }
     try {
       const r = await apiSend<{ messages: Message[] }>('DELETE', API, { yoybns: [...sel] })
       setMessages(r.messages)

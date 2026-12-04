@@ -39,17 +39,56 @@ final class JpDateFormat
                 $targets[$i] = $code;
             }
         }
-        if ($targets === []) {
-            return;
-        }
         foreach ($only !== null ? [$only] : $book->getWorksheetIterator() as $ws) {
-            foreach ($ws->getCellCollection()->getCoordinates() as $c) {
+            $coords = $ws->getCellCollection()->getCoordinates();
+            // 日本語の書式のセルも、=TEXT(…,"aaa") のような式も無いシートはそのまま
+            $jpText = static fn ($cell) => $cell->isFormula() && preg_match('/TEXT\(.*"[^"]*(aaa|g|e)[^"]*"/i', (string) $cell->getValue()) === 1;
+            if (! array_filter($coords, static fn ($c) => isset($targets[$ws->getCell($c)->getXfIndex()]) || $jpText($ws->getCell($c)))) {
+                continue;
+            }
+            // 2026-12-04 古屋さん依頼「AI 確認の NG の直し」：先に式を全部計算して値にしておく。
+            // 置き換えた日付のセル（文字になる）を参照している式（No.61 の =DATEVALUE(TEXT(G1,"yyyy/mm")&"/01")、No.59 の右上など）が、
+            // 置き換えたあとに計算されて #VALUE! になっていた。印刷用の HTML は出したら終わりなので、式は値のままでよい
+            $calc = [];
+            foreach ($coords as $c) {
+                $cell = $ws->getCell($c);
+                if ($cell->isFormula()) {
+                    try {
+                        $calc[$c] = $cell->getCalculatedValue();
+                        // =TEXT(値,"aaa") など：PhpSpreadsheet の TEXT は日本語の書式を知らず「aaa」と返すので、ここで文字にする（No.61 の曜の列）
+                        if (preg_match('/^=\s*TEXT\((.+),\s*"([^"]*)"\s*\)$/is', (string) $cell->getValue(), $m) && self::isJp($m[2])) {
+                            // セルを参照した式は [行][列] の形で返るので 1 つの値にする
+                            $arg = \PhpOffice\PhpSpreadsheet\Calculation\Functions::flattenSingleValue(
+                                \PhpOffice\PhpSpreadsheet\Calculation\Calculation::getInstance($book)->calculateFormula('=' . $m[1], $c, $cell)
+                            );
+                            if (is_int($arg) || is_float($arg) || (is_string($arg) && is_numeric($arg))) {
+                                $calc[$c] = self::format($m[2], (float) $arg);
+                            }
+                        }
+                    } catch (\Throwable) {
+                        // 計算できない式はそのまま（今までどおり HTML の出力に任せる）
+                    }
+                }
+            }
+            foreach ($calc as $c => $v) {
+                $cell = $ws->getCell($c);
+                if ($v === null) {
+                    $cell->setValueExplicit(null, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NULL);
+                } elseif (is_bool($v)) {
+                    $cell->setValueExplicit($v, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_BOOL);
+                } elseif (is_int($v) || is_float($v)) {
+                    $cell->setValueExplicit($v, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+                } else {
+                    $cell->setValueExplicit((string) $v, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                }
+            }
+            foreach ($coords as $c) {
                 $cell = $ws->getCell($c);
                 $code = $targets[$cell->getXfIndex()] ?? null;
                 if ($code === null) {
                     continue;
                 }
-                $v = $cell->isFormula() ? $cell->getCalculatedValue() : $cell->getValue();
+                $v = $cell->getValue();
                 if (! is_int($v) && ! is_float($v)) {
                     continue;
                 }
