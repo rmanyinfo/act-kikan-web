@@ -143,7 +143,7 @@ export default function No006DaicyoMemo({ open, onClose, onUpdated }: Props) {
     setLbl('')
     setBusy(true)
     try {
-      const r = await apiSend<{ message: string; icon: string; mupd: Init['mupd']; lastTime0: string; lastName0: string }>('POST', '/yoyaku/no006/touroku', {
+      const r = await apiSend<{ result: boolean; message: string; icon: string; mupd: Init['mupd']; lastTime0: string; lastName0: string }>('POST', '/yoyaku/no006/touroku', {
         list,
         renzoku: { on: canRenzoku && renzoku, ed: ed === '' ? list[0].taiymd : ymd8(ed), cmbed },
         bulk: 'syosai' in open ? false : open.bulk,
@@ -153,8 +153,12 @@ export default function No006DaicyoMemo({ open, onClose, onUpdated }: Props) {
         inptim: d.inptim,
       })
       setMessages([{ title: TITLE, message: r.message }])
-      setUpdated(true)
-      onUpdated?.()
+      // 2026-12-04 古屋さん依頼「通しの再確認」：現行 UpdateResult は 1 件でも書けたときだけ Yes。
+      // 「メモの更新を行う必要がありませんでした。」のときは台帳（No.5）を読み直さない（選びも残る）
+      if (r.result) {
+        setUpdated(true)
+        onUpdated?.()
+      }
       setDirty(false)
       setMupd(r.mupd)
       setLast({ time: r.lastTime0, name: r.lastName0 })

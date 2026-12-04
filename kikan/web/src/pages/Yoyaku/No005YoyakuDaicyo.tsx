@@ -217,6 +217,11 @@ export default function No005YoyakuDaicyo({ user, kbn, date, onClose }: Props) {
     }
   }, [])
 
+  // 2026-12-04 古屋さん依頼「通しの再確認」：ブラウザのタブの名前を現行のフォームの名前（システム台帳）に（メニューの名前のままだった）
+  useEffect(() => {
+    document.title = TITLE
+  }, [])
+
   useEffect(() => {
     void load(day, page)
   }, [day, page, load])
