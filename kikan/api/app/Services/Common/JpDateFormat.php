@@ -39,6 +39,19 @@ final class JpDateFormat
                 $targets[$i] = $code;
             }
         }
+        // 書式だけ「@」にした xf（もとの xf ごとに 1 つ）
+        $toText = [];
+        $alt = static function (int $xf) use ($book): int {
+            $st = clone $book->getCellXfByIndex($xf);
+            $st->getNumberFormat()->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT);
+            $same = $book->getCellXfByHashCode($st->getHashCode());
+            if ($same instanceof \PhpOffice\PhpSpreadsheet\Style\Style) {
+                return $same->getIndex();
+            }
+            $book->addCellXf($st);
+
+            return $st->getIndex();
+        };
         foreach ($only !== null ? [$only] : $book->getWorksheetIterator() as $ws) {
             $coords = $ws->getCellCollection()->getCoordinates();
             // 日本語の書式のセルも、=TEXT(…,"aaa") のような式も無いシートはそのまま
@@ -93,6 +106,10 @@ final class JpDateFormat
                     continue;
                 }
                 $cell->setValueExplicit(self::format($code, (float) $v), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                // 2026-12-04 古屋さん依頼「入金チェックは…おさまりが悪い」：数字だけの文字（eemmdd の「081112」など）は、
+                // HTML に出すときに PhpSpreadsheet が日付の書式でもう一度数として読み直し（81112 日目＝2122 年）、12 桁の長い数字になっていた。
+                // 文字にしたセルは書式を「@」（文字）にする
+                $cell->setXfIndex($toText[$cell->getXfIndex()] ??= $alt($cell->getXfIndex()));
             }
         }
     }

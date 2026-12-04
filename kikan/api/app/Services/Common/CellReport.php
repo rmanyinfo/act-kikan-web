@@ -237,7 +237,9 @@ class CellReport
         }
         foreach ($ws->getMergeCells() as $range) {
             [$a, $b] = Coordinate::rangeBoundaries($range);
-            if ($a[1] === $src && $b[1] === $src) {
+            // rangeBoundaries の行は文字（"4"）で返るので数にして比べる（=== のままだと一致せず、結合を写していなかった：
+            // 使用料収入チェック表など、明細の 2 行目から結合が無く、1 列ぶんに縮んで小さい字になっていた）2026-12-04 古屋さん依頼「横にらみ全体直して」
+            if ((int) $a[1] === $src && (int) $b[1] === $src) {
                 $range2 = Coordinate::stringFromColumnIndex((int) $a[0]) . $dst . ':' . Coordinate::stringFromColumnIndex((int) $b[0]) . $dst;
                 if (! isset($ws->getMergeCells()[$range2])) {
                     $ws->mergeCells($range2);

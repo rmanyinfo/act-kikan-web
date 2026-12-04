@@ -144,6 +144,17 @@ class JpHtml extends Html
     }
 
     /** 用紙の大きさを足した @page（親の @page のあとに書くので、こちらが使われる）と、印刷の前に表を整えるスクリプト */
+    /**
+     * セルの中の改行：親は改行を <br /> にして改行も残す（文字の飾りのあるセル＝リッチテキストは 2 回 <br /> にする）。
+     * セルは white-space: pre（pre-wrap）なので、改行 1 つが 2 行・3 行ぶんになり、2 行目が行の高さの外に出て切れていた
+     * （使用料入金チェック表の見出し「預り金（ｻﾎﾟｰﾄｻｰﾋﾞｽ）」）。改行は改行 1 つにする。
+     * 2026-12-04 古屋さん依頼「入金チェックは上寄せになってる、おさまりが悪いとかなので直して　これも横にらみ全体直して」
+     */
+    public function generateSheetData(): string
+    {
+        return (string) preg_replace('#(?:<br\s*/?>)+(\r?\n)#', '$1', parent::generateSheetData());
+    }
+
     public function generateStyles(bool $generateSurroundingHTML = true): string
     {
         $html = parent::generateStyles($generateSurroundingHTML);
@@ -268,7 +279,7 @@ function jp(){
   for(var g=0;g<grow.length;g++){var cells=grow[g][0].children;
     for(var u=0;u<cells.length;u++){var cl=cells[u];if(cl.rowSpan>1){continue;}
       if(!cl.textContent.replace(/\s/g,'')&&!cl.querySelector('img')){cl.style.fontSize='0';cl.style.lineHeight='0';}
-      else if(!cl.getAttribute('data-jph')){cl.setAttribute('data-jph','1');var hd=document.createElement('div');hd.style.cssText='height:'+grow[g][1]+'px;overflow:hidden;';
+      else if(!cl.getAttribute('data-jph')){cl.setAttribute('data-jph','1');var hd=document.createElement('div');var va=getComputedStyle(cl).verticalAlign;hd.style.cssText='height:'+grow[g][1]+'px;overflow:hidden;display:flex;flex-direction:column;justify-content:'+(va==='middle'?'center':va==='bottom'?'flex-end':'flex-start')+';';
         while(cl.firstChild){hd.appendChild(cl.firstChild);}cl.appendChild(hd);}}}
   if(shrink.length){var tds=document.querySelectorAll(shrink.join(','));
     for(var j=0;j<tds.length;j++){var d=tds[j];if(!d.textContent.replace(/\s/g,'')){continue;}
@@ -300,9 +311,10 @@ function jp(){
     if(ew<=0||eh<=0){ew=tb.offsetWidth;eh=tb.offsetHeight;}
     var z=1;if(sc>0&&sc!==100){z=sc/100;}else if(sc===0){
       if(fw>0){z=Math.min(z,fw*pw/ew);}if(fh>0){z=Math.min(z,fh*ph/eh);}}
-    // 100% で用紙に入らないシート：VB-Report は見本のシート 1 枚を 1 ページに出す（請求書は A4 に縮めて入る）。
-    // 幅は用紙に合わせて縮める。高さは 1.5 倍までなら縮める（それより長いものは何ページにも分けて出す帳票）
-    else if(sc===100){if(ew>pw){z=pw/ew;}if(eh*z>ph&&eh*z<=ph*1.5){z=ph/eh;}}
+    // 用紙に入らないシート：現行は VB-Report の OverFit = True（Act.Common Report.vb ReportOptionSet「ページを画面に合わせる」）で、見本のシート 1 枚を 1 ページに出す（請求書は A4 に縮めて入る）。
+    // 幅は用紙に合わせて縮める。高さは 1.5 倍までなら縮める（それより長いものは何ページにも分けて出す帳票）。
+    // 2026-12-04 古屋さん依頼「横にらみ全体直して」：拡大縮小が 100% 以外（入金日計表 95% など）でも同じにする（40 行目のあとの 2 行が次の紙に出ていた）
+    if(sc>0){if(ew*z>pw){z=pw/ew;}if(eh*z>ph&&eh*z<=ph*1.5){z=ph/eh;}}
     var gk=[pw,ph,sc,fw,fh].join(',');zmin[gk]=Math.min(zmin[gk]===undefined?z:zmin[gk],z);jpl.push([tb,gk,ew,eh,pw,ph,hc,vc]);}
   for(var q=0;q<jpl.length;q++){var tb=jpl[q][0],z=zmin[jpl[q][1]],ew=jpl[q][2],eh=jpl[q][3],pw=jpl[q][4],ph=jpl[q][5],hc=jpl[q][6],vc=jpl[q][7];
     tb.setAttribute('data-jpz','1');
