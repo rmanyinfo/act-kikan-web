@@ -1782,7 +1782,9 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         return !nyukinSel || nyukinSel.torkbn === 0 || nyuMode !== null
       // 預り金（区切り4。現行 SubAzukinInfoDispSet・btnAsaiyobi_Click・btnAhenkin_Click のボタンの有効・無効）
       case 'btnAazusyo':
-        return editMode || createMode || nyuMode !== null || azuMode === 'nyukin' || (azuMode === null && (!res || editing))
+        // 2026-12-04（開いたあとのボタン状態）：現行は開いた直後（SubDispClear）も、ほかの人が編集中でも（FuncRyokinGridSelectSet）押せる。
+        // 検索の前に押すと、検索の顧客CD を入れて新しい預り金の準備（btnAazusyo_Click）。止めるのは修正・作成・入金の処理中だけ
+        return editMode || createMode || nyuMode !== null || azuMode === 'nyukin'
       case 'btnAsaiyobi':
         return azuMode !== 'ready'
       case 'btnAregist':
