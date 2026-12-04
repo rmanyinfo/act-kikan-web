@@ -20,7 +20,7 @@ export interface MenuAction {
 
 export const MENU_ACTIONS: Record<string, MenuAction> = {
   // ── 予約タブ ＜予約処理＞
-  btnYoyakuDaicyo: { no: 5, title: '予約台帳', kind: 'notyet' },
+  btnYoyakuDaicyo: { no: 5, title: '予約台帳', kind: 'ready', href: '#/yoyaku/no005' }, // 2026-12-04 古屋さん依頼「台帳も作って」
   btnMemoSyokai: { no: 7, title: '台帳メモ照会', kind: 'ready', href: '#/yoyaku/no007' }, // 2026-12-03
   btnShisetuYoyaku: { no: 8, title: '施設予約', kind: 'ready', href: '#/yoyaku/no008' }, // 2026-12-03 区切り1（表示）
   btnYoyakuSyokai: { no: 12, title: '予約照会', kind: 'ready', href: '#/yoyaku/no012' }, // 2026-12-03

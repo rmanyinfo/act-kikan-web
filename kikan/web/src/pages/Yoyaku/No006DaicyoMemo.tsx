@@ -69,13 +69,17 @@ const isoOf = (n: number) => {
 
 interface Props {
   open: MemoOpen
-  onClose: () => void
+  /** 閉じたとき。updated：「登録/更新」したか（現行 UpdateResult＝Yes。台帳 No.5 が読み直すのに使う。2026-12-04 古屋さん依頼「台帳も作って」） */
+  onClose: (updated?: boolean) => void
+  /** 「登録/更新」できたとき（ダイアログの × で閉じても分かるように。2026-12-04 No.5 で追加） */
+  onUpdated?: () => void
 }
 
-export default function No006DaicyoMemo({ open, onClose }: Props) {
+export default function No006DaicyoMemo({ open, onClose, onUpdated }: Props) {
   const [d, setD] = useState<Init | null>(null)
   const [slots, setSlots] = useState<Slot[]>([])
   const [mupd, setMupd] = useState<Init['mupd'] | null>(null)
+  const [updated, setUpdated] = useState(false)
   const [last, setLast] = useState({ time: '', name: '' })
   const [renzoku, setRenzoku] = useState(false)
   const [ed, setEd] = useState('')
@@ -149,6 +153,8 @@ export default function No006DaicyoMemo({ open, onClose }: Props) {
         inptim: d.inptim,
       })
       setMessages([{ title: TITLE, message: r.message }])
+      setUpdated(true)
+      onUpdated?.()
       setDirty(false)
       setMupd(r.mupd)
       setLast({ time: r.lastTime0, name: r.lastName0 })
@@ -160,7 +166,7 @@ export default function No006DaicyoMemo({ open, onClose }: Props) {
   }
 
   const onButton = (n: string) => {
-    if (n === 'btnClose') return onClose()
+    if (n === 'btnClose') return onClose(updated)
     if (n === 'btnUpdate') return void touroku()
     const m = /^btnClear([123])$/.exec(n)
     // 現行 btnClear1_Click：登録者・種別・担当者・メモを空に

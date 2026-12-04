@@ -31,6 +31,7 @@ import No019CancelMatiNyuryoku from './pages/Yoyaku/No019CancelMatiNyuryoku'
 import No020CancelMatiSyokai from './pages/Yoyaku/No020CancelMatiSyokai'
 import No014KokyakuTouroku from './pages/Yoyaku/No014KokyakuTouroku'
 import No023SeikyuJoho from './pages/Seikyu/No023SeikyuJoho'
+import No005YoyakuDaicyo from './pages/Yoyaku/No005YoyakuDaicyo'
 import No008ShisetuYoyaku from './pages/Yoyaku/No008ShisetuYoyaku'
 import No016MitumoriSakusei from './pages/Yoyaku/No016MitumoriSakusei'
 import No009SSInput from './pages/Yoyaku/No009SSInput'
@@ -232,6 +233,15 @@ export default function App() {
           kokcd={params.get('kokcd') ?? ''}
           onNavigate={setHash}
           onClose={() => setHash(params.get('from') === 'no015' ? '#/yoyaku/no015' : '')}
+        />
+      ) : path === '#/yoyaku/no005' ? (
+        // No.5 予約台帳。メニューから ?kbn=区分（1〜5）&date=yyyy/MM/dd で開く（現行 CallDaicyo）。2026-12-04 古屋さん依頼「台帳も作って」
+        <No005YoyakuDaicyo
+          key={(params.get('kbn') ?? '') + (params.get('date') ?? '')}
+          user={user}
+          kbn={params.get('kbn') ?? '1'}
+          date={params.get('date') ?? ''}
+          onClose={() => setHash('')}
         />
       ) : path === '#/yoyaku/no008' ? (
         // No.8 施設予約。区切り1（表示）。?yoyano= か ?kokcd= で開ける（2026-12-03 古屋さん依頼）

@@ -55,6 +55,8 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::delete('/no019/delete', [\App\Http\Controllers\Yoyaku\No019CancelMatiNyuryokuController::class, 'delete']);
     Route::post('/no020/search', [\App\Http\Controllers\Yoyaku\No020CancelMatiSyokaiController::class, 'search']);
     Route::post('/no020/print', [\App\Http\Controllers\Yoyaku\No020CancelMatiSyokaiController::class, 'print']);
+    // 2026-12-04 古屋さん依頼「台帳も作って」（No.5 予約台帳 区切り1：表示）
+    Route::get('/no005/daicyo', [\App\Http\Controllers\Yoyaku\No005YoyakuDaicyoController::class, 'daicyo']);
     // 2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」
     Route::post('/no006/init', [\App\Http\Controllers\Yoyaku\No006DaicyoMemoController::class, 'init']);
     Route::post('/no006/touroku', [\App\Http\Controllers\Yoyaku\No006DaicyoMemoController::class, 'touroku']);
