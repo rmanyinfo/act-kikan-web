@@ -489,13 +489,15 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
         return setIhanDlg({ mode: 'add', row: null })
       case 'btnYoyakuRireki':
         // 2026-12-03 見積のみ（M）は No.16 見積のみ登録、ほかは No.8 施設予約を予約番号で開く（どちらもできたので）
+        // 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」：
+        // 現行は別のプログラム（Process.Start）で開き、顧客登録は開いたまま残る → Web 版も新しいタブで開く（前は同じタブで移っていた）
         return selRireki
-          ? onNavigate(`#/yoyaku/${s(selRireki['予約段階']) === 'M' ? 'no016' : 'no008'}?yoyano=${encodeURIComponent(s(selRireki['予約番号']))}`)
+          ? void window.open(`${window.location.pathname}#/yoyaku/${s(selRireki['予約段階']) === 'M' ? 'no016' : 'no008'}?yoyano=${encodeURIComponent(s(selRireki['予約番号']))}`, '_blank')
           : setMessages([{ title: '', message: '行を選択してください' }])
       case 'btnRyokinJyoho':
         return selSeikyu
-          ? // 2026-12-02 No.23 請求情報（表示）ができたので開く。請求番号を渡す（現行と同じ）
-            onNavigate(`#/seikyu/no023?seino=${encodeURIComponent(s(selSeikyu['請求番号']))}&from=no014&kokcd=${encodeURIComponent(kokcd)}`)
+          ? // 2026-12-02 No.23 請求情報（表示）ができたので開く。請求番号を渡す（現行と同じ）。2026-12-04 新しいタブで開く（現行 Process.Start）
+            void window.open(`${window.location.pathname}#/seikyu/no023?seino=${encodeURIComponent(s(selSeikyu['請求番号']))}&from=no014&kokcd=${encodeURIComponent(kokcd)}`, '_blank')
           : setMessages([{ title: '', message: '行を選択してください' }])
     }
   }

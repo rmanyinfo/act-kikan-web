@@ -251,7 +251,8 @@ export default function App() {
           yoyano={params.get('yoyano') ?? ''}
           kokcd={params.get('kokcd') ?? ''}
           // 顧客照会（No.15）の「施設予約」から開いたときは顧客照会に戻る（現行 gfrmSyokai）2026-12-04
-          onClose={() => setHash(params.get('from') === 'no015' ? '#/yoyaku/no015' : '')}
+          // 2026-12-04：別の画面から新しいタブで開いたとき（現行 Process.Start）は、閉じるとそのタブを閉じる
+          onClose={() => (params.get('from') === 'no015' ? setHash('#/yoyaku/no015') : window.opener ? window.close() : setHash(''))}
         />
       ) : path === '#/yoyaku/no009' ? (
         // No.9 サポートサービス入力。?yoyano= で開ける（現行は Act.SS.Input.FormSSInputStart.exe でも単独で開ける）
@@ -264,7 +265,8 @@ export default function App() {
           user={user}
           yoyano={params.get('yoyano') ?? ''}
           kokcd={params.get('kokcd') ?? ''}
-          onClose={() => setHash('')}
+          // 2026-12-04：別の画面から新しいタブで開いたとき（現行 Process.Start）は、閉じるとそのタブを閉じる
+          onClose={() => (window.opener ? window.close() : setHash(''))}
         />
       ) : path === '#/seikyu/no023' ? (
         // No.23 請求情報（料金情報）。区切り1（表示）。?yoyano= か ?seino=1234567-01 で開ける。顧客登録から開いたときは閉じると顧客登録に戻る
@@ -278,7 +280,10 @@ export default function App() {
             // No.25・26 から新しいタブで開いたときは、閉じるとそのタブを閉じる（2026-12-04）
             (['no025', 'no026'].includes(params.get('from') ?? '') && window.opener
               ? window.close()
-              : setHash(params.get('from') === 'no014' ? `#/yoyaku/no014?kokcd=${params.get('kokcd') ?? ''}&from=no015` : ''))
+              : // 2026-12-04：顧客登録から新しいタブで開いたとき（現行 Process.Start）は、閉じるとそのタブを閉じる
+                params.get('from') === 'no014' && window.opener
+                ? window.close()
+                : setHash(params.get('from') === 'no014' ? `#/yoyaku/no014?kokcd=${params.get('kokcd') ?? ''}&from=no015` : ''))
           }
         />
       ) : path === '#/seikyu/no025' ? (
