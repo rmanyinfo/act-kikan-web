@@ -97,3 +97,27 @@ export async function login(loginId: string, password: string): Promise<LoginUse
 export async function logout(): Promise<void> {
   await request('POST', '/auth/logout')
 }
+
+/**
+ * ブラウザのタブ・ウィンドウを閉じる／再読み込みするときに送る（keepalive で、ページが無くなっても届くようにする）。
+ * 返事は待たない。編集中の印を消すのに使う。
+ * 2026-12-04 古屋さん依頼（抜け漏れ調査 3-1「編集中の印が、タブを閉じたときに消えない」）
+ */
+export function apiSendOnUnload(method: 'POST' | 'DELETE', path: string, body: unknown = {}): void {
+  try {
+    void fetch(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      keepalive: true,
+      headers: {
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Content-Type': 'application/json',
+        'X-XSRF-TOKEN': xsrfToken(),
+      },
+      body: JSON.stringify(body),
+    }).catch(() => undefined)
+  } catch {
+    // 送れなくても、印は期限で消える
+  }
+}

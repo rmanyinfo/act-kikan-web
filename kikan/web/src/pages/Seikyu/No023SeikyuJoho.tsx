@@ -15,7 +15,7 @@
 // 区切り2：請求書作成・修正・削除／区切り3：入金・取消入金／区切り4：預り金／区切り5：請求書・領収書・請求分割（2026-12-02）
 // 2026-12-02 古屋さん依頼「No.23 請求情報 区切り1（表示）」
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
+import { ApiError, apiGet, apiSend, apiSendOnUnload, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
@@ -532,8 +532,13 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       setKyoyano(y)
       void search({ yoyano: y, kokcd: '', seikj: '', moyonm: '', gokeis: '', kannogai: false })
     }
+    // ブラウザのタブ・ウィンドウを閉じる／再読み込みするときも、自分の印を消す
+    // 2026-12-04 古屋さん依頼（抜け漏れ調査 3-1「編集中の印が、タブを閉じたときに消えない」）
+    const onPageHide = () => apiSendOnUnload('DELETE', `${API}/lock`)
+    window.addEventListener('pagehide', onPageHide)
     // 閉じたら自分の印を消す（現行 Closing・Disposed の FuncBeforeDispchkDelete）
     return () => {
+      window.removeEventListener('pagehide', onPageHide)
       void apiSend('DELETE', `${API}/lock`, {}).catch(() => undefined)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

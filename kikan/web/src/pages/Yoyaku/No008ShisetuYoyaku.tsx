@@ -30,7 +30,7 @@
 // まだのもの（押すと「準備中」）：なし（2026-12-04 発注・イベント済みをつないで全部のボタンが動く）
 // 2026-12-03 古屋さん依頼「施設予約（No.8）区切り1（表示）」「No.8 施設予約 区切り4（登録・新規作成）」「区切り4c（予約取消）」
 import { useEffect, useRef, useState } from 'react'
-import { ApiError, apiGet, apiSend, type LoginUser, type Message } from '../../api'
+import { ApiError, apiGet, apiSend, apiSendOnUnload, type LoginUser, type Message } from '../../api'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
@@ -281,8 +281,17 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
       .catch(fail)
     if (initYoyano) void readYoyaku(initYoyano)
     else if (initKokcd) void readKokyaku(initKokcd)
+    // ブラウザのタブ・ウィンドウを閉じる／再読み込みするときも、編集中の印と作業用の詳細を消す（現行は画面を閉じると必ず消す）
+    // 2026-12-04 古屋さん依頼（抜け漏れ調査 3-1「編集中の印が、タブを閉じたときに消えない」）
+    const onPageHide = () => {
+      if (locked.current) apiSendOnUnload('DELETE', '/seikyu/no023/lock')
+      locked.current = false
+      apiSendOnUnload('DELETE', `${API}/work`, { sdhms: sdhms.current })
+    }
+    window.addEventListener('pagehide', onPageHide)
     // 閉じたら編集中の印を消す（現行 FormClosed → yoyaku_fdel）
     return () => {
+      window.removeEventListener('pagehide', onPageHide)
       if (locked.current) void apiSend('DELETE', '/seikyu/no023/lock', {}).catch(() => undefined)
       // 現行 FormClosed → DeleteWorkData
       void apiSend('DELETE', `${API}/work`, { sdhms: sdhms.current }).catch(() => undefined)
