@@ -158,6 +158,11 @@ class CellReport
             $cell = $this->sheet->getCell([$pos[0] + $dx, $pos[1] + $dy]);
             if ($value instanceof \DateTimeInterface) {
                 $cell->setValue(ExcelDate::PHPToExcel($value));
+                // 2026-12-04 古屋さん依頼「残りの帳票を出して確かめる」：書式が「標準」のセルに日付を入れると、Excel は日付の形（yyyy/m/d）にする。
+                // 前は日付の番号（46332）のまま出て、サポートサービス確認書の変更期限が「6332」に見えていた
+                if ($cell->getStyle()->getNumberFormat()->getFormatCode() === \PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_GENERAL) {
+                    $cell->getStyle()->getNumberFormat()->setFormatCode($value->format('His') === '000000' ? 'yyyy/m/d' : 'yyyy/m/d h:mm');
+                }
             } else {
                 $cell->setValue($value);
             }

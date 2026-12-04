@@ -286,13 +286,21 @@ function jp(){
       var fs=parseFloat(getComputedStyle(d).fontSize),n=0;
       while(d.scrollWidth>d.clientWidth+1&&fs>3&&n<40){fs=fs*0.92;d.style.fontSize=fs+'px';n++;}}}
   // はみ出す文字：Excel は隣の空のセルにだけはみ出し、文字のあるセルの手前で切る（先に全部測ってから直す）
+  // 2026-12-04 古屋さん依頼「残りの帳票を出して確かめる」：右寄せ（中央寄せ）の文字は、Excel では左（両側）の空のセルへはみ出す。
+  // HTML はいつも右へはみ出すので、入る場合も左へずらして出す（変更取消申込書の「担当：」が右の担当者名に重なっていた）
   var all=document.querySelectorAll('td'),fix=[];
+  // 右寄せの文字が左にはみ出して使う空のセルに印を付ける（左寄せの文字は、その印のあるセルの手前で切る。重なって読めなくなるため。
+  // 変更取消申込書の「受付:」は、左の担当者名のはみ出しより先に出す）
+  for(var a0=0;a0<all.length;a0++){var e0=all[a0];if(e0.scrollWidth<=e0.clientWidth+1){continue;}var s0=getComputedStyle(e0);
+    if(s0.whiteSpace!=='pre'||(s0.textAlign!=='right'&&s0.textAlign!=='end')){continue;}
+    var need=e0.scrollWidth-e0.clientWidth;for(var n0=e0.previousElementSibling;n0&&need>0;n0=n0.previousElementSibling){if(n0.textContent.replace(/\s/g,'')){break;}n0.setAttribute('data-jpr','1');need-=n0.offsetWidth;}}
   for(var a=0;a<all.length;a++){var e=all[a];if(e.getAttribute('data-jpc')||e.scrollWidth<=e.clientWidth+1){continue;}
     var st=getComputedStyle(e);if(st.whiteSpace!=='pre'||st.writingMode!=='horizontal-tb'){continue;}
     var al=st.textAlign,room=0,dir=(al==='right'||al==='end')?'previousElementSibling':'nextElementSibling';
-    for(var nb=e[dir];nb;nb=nb[dir]){if(nb.textContent.replace(/\s/g,'')||nb.querySelector('img')){break;}room+=nb.offsetWidth;}
+    for(var nb=e[dir];nb;nb=nb[dir]){if(nb.textContent.replace(/\s/g,'')||nb.querySelector('img')||(dir==='nextElementSibling'&&nb.getAttribute('data-jpr'))){break;}room+=nb.offsetWidth;}
     if(al==='center'){var r2=0;for(var pb=e.previousElementSibling;pb;pb=pb.previousElementSibling){if(pb.textContent.replace(/\s/g,'')){break;}r2+=pb.offsetWidth;}room=2*Math.min(room,r2);}
-    if(e.scrollWidth>e.clientWidth+room+1){fix.push([e,e.clientWidth+room,al]);}}
+    if(e.scrollWidth>e.clientWidth+room+1){fix.push([e,e.clientWidth+room,al]);}
+    else if(al==='right'||al==='end'||al==='center'){fix.push([e,Math.min(e.scrollWidth,e.clientWidth+room),al]);}}
   for(var f=0;f<fix.length;f++){var fe=fix[f][0];fe.setAttribute('data-jpc','1');var sp=document.createElement('div');
     sp.style.cssText='overflow:hidden;white-space:pre;width:'+fix[f][1]+'px;'+(fix[f][2]==='right'||fix[f][2]==='end'?'margin-left:'+(fe.clientWidth-fix[f][1])+'px;display:flex;justify-content:flex-end;':fix[f][2]==='center'?'margin-left:'+((fe.clientWidth-fix[f][1])/2)+'px;text-align:center;':'');
     while(fe.firstChild){sp.appendChild(fe.firstChild);}fe.appendChild(sp);}

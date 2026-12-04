@@ -169,8 +169,12 @@ class ReportService
     {
         $css = "<style>\n  table { table-layout: fixed }\n  td { white-space: nowrap; overflow: visible }\n";
         foreach ($book->getCellXfCollection() as $i => $xf) {
-            if ($xf->getAlignment()->getWrapText() || $xf->getAlignment()->getShrinkToFit()) {
+            if ($xf->getAlignment()->getWrapText()) {
                 $css .= "  td.style{$i} { white-space: pre-wrap; overflow: hidden }\n";
+            } elseif ($xf->getAlignment()->getShrinkToFit()) {
+                // 2026-12-04 古屋さん依頼「残りの帳票を出して確かめる」：縮小して全体を表示のセルは折り返さない（Excel は 1 行のまま字を小さくする）。
+                // 前は折り返しと同じに扱い、変更取消申込書の発行日「2026年12月4日」が 2 行になって切れていた。字を小さくするのは JpHtml の印刷前の処理
+                $css .= "  td.style{$i} { white-space: pre; overflow: hidden }\n";
             }
         }
         // 用紙の大きさ（インチ）。9＝A4、11＝A5、それ以外は A4 とみなす
