@@ -309,6 +309,7 @@ export default function No005YoyakuAddNew({ user, items, onClose }: Props) {
                     {c.key === 'chk' ? (
                       <input
                         type="checkbox"
+                        className="win-grid-chk"
                         checked={r.chk}
                         onChange={() => setRows((cur) => cur.map((x, xi) => (xi === i ? { ...x, chk: !x.chk } : x)))}
                         style={{ margin: 0, verticalAlign: 'middle' }}

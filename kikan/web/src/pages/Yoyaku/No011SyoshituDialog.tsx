@@ -209,7 +209,7 @@ export default function No011SyoshituDialog({ yoyano, eda, onClose }: Props) {
           {shown.map(({ r, i }) => (
             <tr key={i}>
               <td style={{ textAlign: 'center' }}>
-                <input type="checkbox" checked={r.yoyaku} disabled={busy} onChange={(e) => void cell('check', i, e.target.checked)} />
+                <input type="checkbox" className="win-grid-chk" checked={r.yoyaku} disabled={busy} onChange={(e) => void cell('check', i, e.target.checked)} />
               </td>
               <td style={GRAY}>{r.heyanm}</td>
               <td>{timeCell(i, 'statim', r)}</td>

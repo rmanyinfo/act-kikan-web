@@ -305,7 +305,7 @@ export default function No008HenToriDialog({ syori, yoyano, sdhms, onClose }: Pr
               )}
               {(after || befInji) && (
                 <td style={{ textAlign: 'center', ...gray(r) }}>
-                  <input type="checkbox" checked={r.inji} disabled={!after} aria-label={`印字${i + 1}`} onChange={(e) => setRow(i, { inji: e.target.checked })} />
+                  <input type="checkbox" className="win-grid-chk" checked={r.inji} disabled={!after} aria-label={`印字${i + 1}`} onChange={(e) => setRow(i, { inji: e.target.checked })} />
                 </td>
               )}
             </tr>

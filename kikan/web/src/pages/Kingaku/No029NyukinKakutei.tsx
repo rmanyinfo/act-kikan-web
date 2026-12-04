@@ -439,7 +439,7 @@ export default function No029NyukinKakutei({ onClose, nyuymd, nyukak }: { onClos
                     return (
                       <tr key={r.入金番号} className={cur === r.入金番号 ? 'selected' : undefined} onClick={() => setCur(r.入金番号)}>
                         <td style={td('center')}>
-                          <input type="checkbox" checked={on} onChange={(e) => toggle(r.入金番号, e.target.checked)} aria-label={`選択 ${r.入金番号}`} />
+                          <input type="checkbox" className="win-grid-chk" checked={on} onChange={(e) => toggle(r.入金番号, e.target.checked)} aria-label={`選択 ${r.入金番号}`} />
                         </td>
                         {COLS.map((c) => (
                           <td key={c.key} style={td(c.money ? 'right' : 'left', on ? blue : c.key === '状態' && stBack ? { background: stBack } : {})}>

@@ -530,7 +530,7 @@ export default function No048NyukinNikkeiCheck({ onClose }: { onClose: () => voi
                 </td>
               ))}
               <td style={td('center')}>
-                <input type="checkbox" checked={r.済 === true} onChange={(e) => void idouSumiChange(i, e.target.checked)} aria-label={`済 ${str(r.年月日)} ${str(r.時分秒)}`} />
+                <input type="checkbox" className="win-grid-chk" checked={r.済 === true} onChange={(e) => void idouSumiChange(i, e.target.checked)} aria-label={`済 ${str(r.年月日)} ${str(r.時分秒)}`} />
               </td>
             </tr>
           ))}
