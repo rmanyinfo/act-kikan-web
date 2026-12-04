@@ -225,6 +225,8 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
   const [desc, setDesc] = useState(false)
   const [biko1, setBiko1] = useState('')
   const [tDisp, setTDisp] = useState(false)
+  // 予約を読む前に「キャン中設定」を押したときのキャン中（現行は読む前も押せて、ボタンが「キャン中解除」・キャン中が「全部」になる）2026-12-04
+  const [canPre, setCanPre] = useState('なし')
   const [editName, setEditName] = useState('')
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
@@ -388,6 +390,40 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
   }
 
   /**
+   * キャン中設定・キャン中解除（現行 btnCanCyu_Click）2026-12-04 古屋さん依頼「現行は押せるけど WEB は押せないとか違いがあるのはなぜ」
+   *   確認（OK・キャンセル、キャンセルが既定）→ サーバーで一覧の詳細（取消を除く）の予約詳細・予約状況のキャン中を書く
+   *   → キャン中を「全部」／「なし」にし、一覧を読み直す → 「全ての部屋・時間帯をキャン中にしました」／「…を解除しました」
+   *   予約を読む前も押せる（現行どおり。何も書かず、ボタンだけ「キャン中解除」になる）
+   */
+  const canCyu = () => {
+    const on = (y ? y.can : canPre) === 'なし'
+    pending.current = {
+      after: () => {
+        setBusy(true)
+        apiSend<{ ok: boolean }>('POST', `${API}/cancyu`, { yoyano: y?.yoyano ?? '', sdhms: sdhms.current, on })
+          .then(async () => {
+            const can = on ? '全部' : 'なし'
+            if (y) {
+              setY((x) => (x ? { ...x, can } : x))
+              await reloadGrid(y.yoyano, false)
+            } else setCanPre(can)
+            setMessages([{ title: TITLE, message: on ? '全ての部屋・時間帯をキャン中にしました' : '全ての部屋・時間帯のキャン中を解除しました' }])
+          })
+          .catch(fail)
+          .finally(() => setBusy(false))
+      },
+    }
+    setConfirm({
+      id: '',
+      title: TITLE,
+      message: on ? '全ての部屋・時間帯がキャン中になりますがよろしいですか？' : '全ての部屋・時間帯のキャン中を解除しますがよろしいですか？',
+      yesNo: false,
+      defaultCancel: true,
+      proceedOnCancel: false,
+    })
+  }
+
+  /**
    * イベント済み（現行 btnChkEvent_Click）2026-12-04 古屋さん依頼「No.8 施設予約の残り（イベント済み）」
    *   OutputCheck（段階 3 で「決裁中」に印があるとき、使用目的・催物名がなければ止める）→ 使用人数が 0・空なら止める
    *   → サーバーで 本予約⇔イベント済み を切り替え（顧客の利用終了日・次回利用日も）→ 予約を読み直す（現行 ReadYoyaku・InsertBeforeSyosai）
@@ -512,6 +548,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
     if (locked.current) void apiSend('DELETE', '/seikyu/no023/lock', {}).catch(() => undefined)
     locked.current = false
     setY(null)
+    setCanPre('なし')
     setKok(null)
     setYoyano('')
     setKokcd('')
@@ -567,7 +604,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
     txtShimeDate: String(k.kysymd ?? ''),
     txtHTMout: htmOut ?? String(k.htmout ?? ''),
     txtMitumoribn: y?.mituno ?? '',
-    txtCanC: y?.can ?? 'なし',
+    txtCanC: y?.can ?? canPre,
     txtBiko1: biko1,
     txtBiko2: kok ? String(kk.biko2 ?? '') : String(k.biko2 ?? ''),
     txtbiko3: String(k.seikyubiko ?? ''),
@@ -617,15 +654,18 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
   const ck = (n: string) => (n in ed.chk ? ed.chk[n] : !!baseChk[n])
   const form = (): Form => ({ tx: { ...baseTx, ...ed.tx }, sel: { ...baseSel, ...ed.sel }, chk: { ...baseChk, ...ed.chk } })
   const lockedByOther = editName !== ''
-  // 直せるのは、ほかの人が編集中でなく、収入確定でないとき（現行 Update_Chk・SkakFlg。現行は予約を読む前・採番の前も入れられる）
+  // 登録できるのは、ほかの人が編集中でなく、収入確定でないとき（現行 SkakFlg = 0。現行は予約を読む前・採番の前も入れられる）
+  // 2026-12-04 古屋さん依頼「現行は押せるけど WEB は押せない…」：現行は SkakFlg = 1 でも入力欄は止めない（止めるのは登録・帳票などのボタンだけ）。
+  // そのかわり直しても登録ボタンを赤紫にしない（btnTouroku_Color_CHG が何もしない）ので、帳票は押せたまま、離れるときの確認も出ない
   const editable = !lockedByOther && !y?.kakutei
   // 直した（採番した・新規作成で詳細を足した も同じ。現行 btnSaiban_Click・btnNew_Click → 登録ボタンが赤紫）
   const dirty =
-    !!y?.isNew ||
+    editable &&
+    (!!y?.isNew ||
     !!y?.hasWork ||
     kokDirty ||
     kokcd !== String(k.kokcd ?? '') ||
-    Object.keys(ed.tx).filter((n) => !BIKO_TX.includes(n)).length + Object.keys(ed.sel).length + Object.keys(ed.chk).length > 0
+    Object.keys(ed.tx).filter((n) => !BIKO_TX.includes(n)).length + Object.keys(ed.sel).length + Object.keys(ed.chk).length > 0)
   // 備考を直した（現行 btnBIKO が赤紫。収入確定のときは色を変えない）
   const bikoDirty = bikoEdited && !y?.kakutei
   // 段階に合う登録ボタン（現行 btnTouroku_Color_CHG）
@@ -677,7 +717,8 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
   const field = (c: DCtl): FieldBind | undefined => {
     if (c.n in T) {
       // 顧客備考・請求備考は、備考更新ボタンがあるとき（収入確定・取消済）も直せる（現行はこの 2 つを止めていない）2026-12-03 区切り5
-      const ro = !!c.ro || (BIKO_TX.includes(c.n) ? lockedByOther || (!editable && !b.btnBIKO) : !editable)
+      // 2026-12-04 古屋さん依頼「現行は押せるけど WEB は押せない…」：現行は収入確定済・ほかの人が編集中でも入力欄は止めない（登録などのボタンだけ止める）
+      const ro = !!c.ro
       const bind: FieldBind = { value: tx(c.n), readOnly: ro, style: c.n === 'txtKKyokaDate' && kyp ? { color: 'red' } : undefined }
       if (ro) return bind
       bind.onChange = (s) => {
@@ -690,13 +731,21 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
       return bind
     }
     if (c.n in M) return { value: y ? n0(M[c.n]) : '0', readOnly: true, align: 'right', style: c.n === 'txtPenaltyR' && Number(M[c.n] ?? 0) !== 0 ? { color: 'red' } : undefined }
-    const sel = (items: { value: string; label: string }[]): FieldBind => ({ value: sv(c.n), items, disabled: !editable, onChange: (s) => setSel(c.n, s) })
-    const chk = (): FieldBind => ({ checked: ck(c.n), disabled: !editable, onCheck: (v) => setChk(c.n, v) })
+    const sel = (items: { value: string; label: string }[]): FieldBind => ({ value: sv(c.n), items, onChange: (s) => setSel(c.n, s) })
+    // 2026-12-04 古屋さん依頼「現行は押せるけど WEB は押せないとか違いがあるのはなぜ」：
+    // 決裁中・決裁済・申込書・確認書の印（ChkKei1/2・ChkMou1/2）と公益（chkRieki）は、現行 ReadYoyaku が段階で押せる・押せないを決める（サーバーの btn）。
+    // 予約を読む前・採番したあとは押せない（現行 ClearAll で Enabled = False のまま）
+    const BTN_CHK = ['ChkKei1', 'ChkKei2', 'ChkMou1', 'ChkMou2']
+    const chk = (): FieldBind => ({
+      checked: ck(c.n),
+      disabled: (BTN_CHK.includes(c.n) && (!y || !y.btn[c.n] || !editable)) || (c.n === 'chkRieki' && !!y && y.btn.chkRieki === false),
+      onCheck: (v) => setChk(c.n, v),
+    })
     switch (c.n) {
       case 'txtYoybn':
         return { value: yoyano, readOnly: !!y, inputMode: 'numeric', maxLength: 7, onChange: (s) => setYoyano(s.replace(/[^0-9]/g, '')), onKeyDown: (e) => e.key === 'Enter' && void readYoyaku(yoyano) }
       case 'txtKokcd':
-        return { value: kokcd, inputMode: 'numeric', maxLength: 6, readOnly: !!y && !editable, onChange: (s) => setKokcd(s.replace(/[^0-9]/g, '')), onKeyDown: (e) => e.key === 'Enter' && void readKokyaku(kokcd) }
+        return { value: kokcd, inputMode: 'numeric', maxLength: 6, onChange: (s) => setKokcd(s.replace(/[^0-9]/g, '')), onKeyDown: (e) => e.key === 'Enter' && void readKokyaku(kokcd) }
       case 'cmbSaiji':
         return sel(opt(combos?.saiji))
       case 'cmbTanto1':
@@ -707,7 +756,8 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
       case 'numGenmenRate':
         return {
           value: sv('numGenmenRate'),
-          readOnly: !editable || sv('cmbGenmencd') === '',
+          // 現行 SetGenmen：減免理由が空なら Enabled = False（読み取り専用でなく、押せない色）。2026-12-04 古屋さん依頼「現行は押せるけど WEB は押せない…」
+          disabled: !editable || sv('cmbGenmencd') === '',
           align: 'right',
           inputMode: 'numeric',
           maxLength: 3,
@@ -727,7 +777,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
           return {
             value: renIdx >= 0 ? String(renIdx) : '',
             items,
-            disabled: !!y && !editable,
+            // 現行は収入確定済・編集中でも選べる 2026-12-04
             onChange: (s) => {
               setRenIdx(s === '' ? -1 : Number(s))
               // 連絡者を選び直したら、連絡者の欄は選んだ人の値
@@ -743,7 +793,6 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
         return {
           value: sise,
           items: opt(combos?.shisetu),
-          disabled: !editable,
           onChange: (s) => {
             setSise(s)
             void loadHeya(s, siyoub)
@@ -752,7 +801,6 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
       case 'dtpShiyoubi':
         return {
           value: siyoub,
-          disabled: !editable,
           onChange: (s) => {
             if (s === '') return
             setSiyoub(s)
@@ -771,21 +819,23 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
       case 'ChkMou2':
         return chk()
       case 'chkOto':
-        return { checked: ck('chkOto'), disabled: !editable, onCheck: (v) => void checkOto(v) }
+        return { checked: ck('chkOto'), onCheck: (v) => void checkOto(v) }
       case 'ChkUsenM':
         // 読み込んだときの優先（現行 ChkUsenM。隠れている）
         return { checked: Number(k.usenflg) === 1, disabled: true }
       // 打合：片方に印があれば、もう片方は押せない（現行 ChkUchi_Click・ChkUchiNo_Click）
+      // 予約を読む前・採番したあとは押せない（現行 ClearAll で Enabled = False。採番では戻さない）2026-12-04
       case 'ChkUchi':
-        return { checked: ck('ChkUchi'), disabled: !editable || ck('ChkUchiNo'), onCheck: (v) => setChk('ChkUchi', v) }
+        return { checked: ck('ChkUchi'), disabled: !y || y.isNew || !editable || ck('ChkUchiNo'), onCheck: (v) => setChk('ChkUchi', v) }
       case 'ChkUchiNo':
-        return { checked: ck('ChkUchiNo'), disabled: !editable || ck('ChkUchi'), onCheck: (v) => setChk('ChkUchiNo', v) }
+        return { checked: ck('ChkUchiNo'), disabled: !y || y.isNew || !editable || ck('ChkUchi'), onCheck: (v) => setChk('ChkUchiNo', v) }
       case 'chkAM':
       case 'chkPM':
       case 'chkNT':
-        return { checked: amPmNt[c.n], disabled: !editable, onCheck: (v) => setAmPmNt((x) => ({ ...x, [c.n]: v })) }
+        return { checked: amPmNt[c.n], onCheck: (v) => setAmPmNt((x) => ({ ...x, [c.n]: v })) }
       case 'chkTDisp':
-        return { checked: tDisp, onCheck: setTDisp, disabled: !y }
+        // 現行は「取消除く」をいつでも押せる（Enabled を変えていない）2026-12-04
+        return { checked: tDisp, onCheck: setTDisp }
     }
     return undefined
   }
@@ -804,7 +854,15 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
     if (n === 'btnKokRead') return y ? !b.btnKokRead : false
     // 現行 txtMitumoribn_TextChanged：見積番号があるときだけ「見積照会」が押せる（2026-12-03 No.18 見積照会）
     if (n === 'btnMitusyo') return (y?.mituno ?? '') === ''
-    if (!y) return !['btnKokyakuSyokai', 'btnYoyakuSyokai', 'btnNew', 'btnCancelMati'].includes(n)
+    // 現行 txtMail1_TextChanged：メールアドレスがあるときだけ押せる（予約を読む前も同じ）
+    if (n === 'btnMail') return (T.txtMail1 ?? '').trim() === ''
+    // 2026-12-04 古屋さん依頼「施設予約の変更履歴とか 現行は押せるけど WEB は押せないとか違いがあるのはなぜ」：
+    // 予約を読む前は、現行の Designer（Enabled = False のもの）と ClearAll・SShac_chk のとおり。
+    // 変更履歴・キャン中設定・料金情報・一覧出力・預り金・サポートサービス入力は、現行は押せる（押すとメッセージや空の画面になる）
+    if (!y) {
+      if (n === 'btnAzukin') return kok ? !kok.azukin : false
+      return !['btnKokyakuSyokai', 'btnYoyakuSyokai', 'btnNew', 'btnCancelMati', 'btnHenkoRireki', 'btnCanCyu', 'btnRyokin', 'btnIchiranP', 'btnSSinp'].includes(n)
+    }
     if (lockedByOther && LOCK_OFF.includes(n)) return true
     // 直したあと（現行 btnTouroku_Color_CHG）：段階に合う登録ボタンは押せる。サポートサービス入力・料金情報・帳票（disp1・disp2）は押せない
     if (dirty && editable && n === tourokuBtn) return busy
@@ -813,12 +871,12 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
     if (n === tourokuBtn || n === 'btnTouroku' || n === 'btnTenkenTouroku' || n === 'btnHikikomi') return busy || !editable || !b[n]
     if (n === 'btnCMSyokai') return !y.cancelmati
     if (n === 'btnAzukin') return !(kok ? kok.azukin : y.azukin)
-    if (n === 'btnSort' || n === 'btnOutai' || n === 'btnTokki' || n === 'btnRyokin' || n === 'btnIchiranP' || n === 'btnMail' || n === 'btnYoyakuSyokai') return false
+    if (n === 'btnSort' || n === 'btnOutai' || n === 'btnTokki' || n === 'btnRyokin' || n === 'btnIchiranP' || n === 'btnYoyakuSyokai') return false
     if (n in b) return !b[n]
     return false
   }
   const buttonClass = (n: string): string | undefined => {
-    if (!y) return undefined
+    if (!y) return n === 'btnCanCyu' && canPre !== 'なし' ? 'win-fc-red win-bc-inactive' : undefined
     if (dirty && n === tourokuBtn) return 'win-fc-fuchsia'
     // 現行 btnSaiban_Click：採番すると3つの登録ボタンが赤紫
     if (y.isNew && (n === 'btnTouroku' || n === 'btnTenkenTouroku' || n === 'btnHikikomi')) return 'win-fc-fuchsia'
@@ -866,7 +924,9 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
       }
       case 'btnRyokin':
         // 現行：請求入力（No.23）を予約番号で開く。Web版は同じ画面の中で移る
-        return void (window.location.hash = `#/seikyu/no023?yoyano=${y?.yoyano ?? ''}`)
+        // 2026-12-04：予約を読む前も押せる。予約番号の欄が空なら「予約番号を入力してください。」、入っていればその番号で開く（現行 btnRyokin_Click）
+        if ((y?.yoyano ?? yoyano) === '') return setMessages([{ title: TITLE, message: '予約番号を入力してください。' }])
+        return void (window.location.hash = `#/seikyu/no023?yoyano=${encodeURIComponent(y?.yoyano ?? yoyano)}`)
       case 'btnOutai':
         // 応対編集（現行 btnOutai_Click → FormBikoOT_UPD。閉じたら応対履歴を読み直す）2026-12-03 区切り5
         return y ? setSub('outai') : undefined
@@ -911,7 +971,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
         return void window.open(`${window.location.pathname}#/yoyaku/no020?yoyano=${encodeURIComponent(y?.yoyano ?? '')}`, '_blank')
       case 'btnHenkoRireki':
         // 予約変更履歴（現行 btnHenkoRireki_Click：別のプログラムとして開く）。Web版は新しいタブで No.13 を開く 2026-12-03
-        return void window.open(`${window.location.pathname}#/yoyaku/no013?yoyano=${encodeURIComponent(y?.yoyano ?? '')}`, '_blank')
+        return void window.open(`${window.location.pathname}#/yoyaku/no013?yoyano=${encodeURIComponent(y?.yoyano ?? yoyano)}`, '_blank')
       case 'btnPrtKeikakuHT':
       case 'btnHTMout':
         // 変更取消申込書（現行 btnPrtKeikakuHT_Click・btnHTMout_Click → FormHenToriMouOut）2026-12-03 区切り6c
@@ -919,7 +979,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
         return setHtm(n === 'btnHTMout' ? 1 : 0)
       case 'btnIchiranP':
         // 予約詳細枝番情報一覧（現行 btnIchiranP_Click）2026-12-03 区切り6
-        return y ? setPrtIchiran(true) : undefined
+        return setPrtIchiran(true)
       case 'btnSShac': {
         // サポートサービス発注（現行 btnSShac_Click：予約番号（頭の 0 を外す）を渡して No.37 を施設予約の上に開き、閉じたら発注の色を読み直す（SShac_chk））
         // 現行は担当者（担当者1→担当者2→ログインした人）も渡すが、No.37 は予約を読んだあと予約の担当者1を選ぶので、Web版は渡さない（結果は同じ）
@@ -928,6 +988,8 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
         if (no === '') return setMessages([{ title: TITLE, message: '施設予約からサポートサービスの発注を行いたい場合は、予約番号を入力してください。' }])
         return setSsHac(String(Number(no)))
       }
+      case 'btnCanCyu':
+        return canCyu()
       case 'btnChkEvent':
         // イベント済み（現行 btnChkEvent_Click）2026-12-04 古屋さん依頼「No.8 施設予約の残り（イベント済み）」
         return chkEvent()
@@ -951,9 +1013,9 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
    *   「取消除く」（tDisp）なら取消の行を出さない（現行 chkTDisp）
    */
   const outputIchiran = async (mode: OutputMode) => {
-    if (!y) return
+    // 2026-12-04 古屋さん依頼「現行は押せるけど WEB は押せない…」：現行は予約を読む前も出せる（行の無い一覧）
     const body = {
-      yoyano: y.yoyano,
+      yoyano: y?.yoyano ?? '',
       sdhms: sdhms.current,
       tanto: (tantoList ?? []).find((c) => c.cd === sv('cmbTanto1'))?.nm ?? '',
       startDate: tx('txtStartDate'),
@@ -1122,7 +1184,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
       case 'btnCMSyokai':
         return y?.cancelmati ? 'キャンセル待ちあり' : 'キャンセル待ちなし'
       case 'btnCanCyu':
-        return y && y.can !== 'なし' ? 'キャン中解除' : 'キャン中設定'
+        return (y ? y.can : canPre) !== 'なし' ? 'キャン中解除' : 'キャン中設定'
       case 'btnSort':
         return desc ? '降順' : '昇順'
       case 'chkTDisp':
@@ -1229,7 +1291,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
                 aria-label="cmbHeya"
                 list="no008-heya"
                 value={heyaTxt}
-                disabled={!editable}
+                // 現行は収入確定済・編集中でも入れられる 2026-12-04
                 maxLength={40}
                 onChange={(e) => setHeyaTxt(e.target.value)}
                 onBlur={() => void checkHeya()}
@@ -1247,7 +1309,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
               style={{ width: '100%', height: '100%' }}
               aria-label="cmbRenkj"
               value={tx('cmbRenkj')}
-              readOnly={!editable}
+              // 現行は収入確定済・編集中でも入れられる 2026-12-04
               maxLength={20}
               onChange={(e) => setTx('cmbRenkj', e.target.value)}
             />

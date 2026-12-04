@@ -367,6 +367,75 @@ class No008ShisetuYoyakuController extends Controller
     }
 
     /**
+     * キャン中設定・キャン中解除（現行 btnCanCyu_Click）。確認のメッセージは画面で出す。
+     *   一覧の詳細のうち取消（torflg=2）でないものごとに：
+     *   ・予約詳細の canflg1〜3 を、設定なら時間帯（A・P・N、Z は全部）に合わせて 1／0、解除なら全部 0。rewymd は今日
+     *   ・予約状況（使用日・施設・部屋、分割部屋ならその分割した部屋も）の canc1〜3 を、時間帯の分だけ 1（解除は 0）
+     *   現行は画面の一覧（作業用の詳細も入る）で回すので、Web版もサーバーで同じ一覧（shinki->grid）を作って回す。
+     *   予約が無い（予約を読む前）ときは何も書かない（現行は一覧が空でループを通らない）
+     * 2026-12-04 古屋さん依頼「施設予約の変更履歴とか 現行は押せるけど WEB は押せないとか違いがあるのはなぜ」（キャン中設定が Web版に無かった）
+     */
+    public function canCyu(Request $request, \App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository $koshin): JsonResponse
+    {
+        $v = $request->validate([
+            'yoyano' => ['nullable', 'string', 'max:10'],
+            'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
+            'on' => ['required', 'boolean'],
+        ]);
+        $no = preg_replace('/\D/', '', (string) ($v['yoyano'] ?? '')) ?? '';
+        if ($no === '') {
+            return response()->json(['ok' => true]);
+        }
+        $no = $this->yoyanoInt($no);
+        $yn = intdiv($no, 100000);
+        $yr = $no % 100000;
+        $on = (bool) $v['on'];
+        $rows = $this->shinki->grid($yn, $yr, (string) ($v['sdhms'] ?? ''), $this->opecd($request));
+        try {
+            $this->trepo->tx(function () use ($rows, $yn, $yr, $on, $koshin): void {
+                $today = (int) now()->format('Ymd');
+                foreach ($rows as $g) {
+                    if ((int) ($g['torflg'] ?? 0) === 2) {
+                        continue;
+                    }
+                    $h = [trim((string) ($g['siyouh1'] ?? '')), trim((string) ($g['siyouh2'] ?? ''))];
+                    $f = [];
+                    foreach ([1 => 'A', 2 => 'P', 3 => 'N'] as $n => $t) {
+                        $f[$n] = in_array($t, $h, true) || in_array('Z', $h, true);
+                    }
+                    $this->trepo->syosaiCanUpdate($yn, $yr, (int) $g['yoyeda'], $on && $f[1] ? 1 : 0, $on && $f[2] ? 1 : 0, $on && $f[3] ? 1 : 0, $today);
+                    $set = [];
+                    foreach ($f as $n => $hit) {
+                        if ($hit) {
+                            $set["canc{$n}"] = $on ? 1 : 0;
+                        }
+                    }
+                    if ($set === []) {
+                        continue; // 現行は時間帯が無いと SQL が誤りになる（時間帯の無い詳細は無い）
+                    }
+                    $ymd = (int) $g['siyoub'];
+                    $sise = trim((string) $g['sisecd']);
+                    $hey = trim((string) $g['heyacd']);
+                    $koshin->kiseiSetByHeya($ymd, $sise, $hey, $set);
+                    $bun = $koshin->bunkatuheya($sise, $hey);
+                    if ($bun !== null) {
+                        for ($n = 1; $n <= 30; $n++) {
+                            $b = \App\Services\Yoyaku\YoyakuJyokyoSyosaiService::buncd($bun, $n);
+                            if ($b !== '') {
+                                $koshin->kiseiSetByHeya($ymd, $sise, $b, $set);
+                            }
+                        }
+                    }
+                }
+            });
+        } catch (\App\Exceptions\DbException) {
+            throw new KikanMessageException('施設予約', 'キャン中の更新に失敗しました。', 500);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
      * 応対備考（現行 FormBikoOT_UPD「応対備考 登録/更新」）
      *   GET    一覧（区分 0 は全部、desc で降順）。担当名の見出し「(日付 名前)」用にログインした人の名前と今日も返す
      *   POST   新規（区分・備考。登録日時・更新日時はいま、担当はログインした人）
@@ -804,16 +873,17 @@ class No008ShisetuYoyakuController extends Controller
     public function ichiranPrint(Request $request, YoyakuPrint $print, ReportService $report): Response
     {
         $v = $request->validate([
-            'yoyano' => ['required', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
+            'yoyano' => ['nullable', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
             'format' => ['required', 'in:xlsx,html'], 'tanto' => ['nullable', 'string', 'max:100'],
             'startDate' => ['nullable', 'string', 'max:10'], 'endDate' => ['nullable', 'string', 'max:10'],
             'kokkj' => ['nullable', 'string', 'max:200'], 'saiji' => ['nullable', 'string', 'max:200'], 'tDisp' => ['boolean'],
         ]);
-        $no = preg_replace('/\D/', '', $v['yoyano']) ?? '';
-        if (strlen($no) < 7) {
+        $no = preg_replace('/\D/', '', (string) ($v['yoyano'] ?? '')) ?? '';
+        // 2026-12-04 古屋さん依頼「現行は押せるけど WEB は押せない…」：現行は予約を読む前も押せて、行の無い一覧を出す
+        if ($no !== '' && strlen($no) < 7) {
             throw new KikanMessageException('施設予約', '予約番号を正しく入力してください。', 422);
         }
-        [$syosai] = $this->syosaiDisp((int) substr($no, 0, 2), (int) substr($no, 2, 5), (string) ($v['sdhms'] ?? ''), $this->opecd($request));
+        [$syosai] = $no === '' ? [[]] : $this->syosaiDisp((int) substr($no, 0, 2), (int) substr($no, 2, 5), (string) ($v['sdhms'] ?? ''), $this->opecd($request));
         $book = $print->ichiran($syosai, [
             'yoyano' => substr($no, 0, 7), 'tanto' => (string) ($v['tanto'] ?? ''), 'startDate' => (string) ($v['startDate'] ?? ''),
             'endDate' => (string) ($v['endDate'] ?? ''), 'kokkj' => (string) ($v['kokkj'] ?? ''), 'saiji' => (string) ($v['saiji'] ?? ''),

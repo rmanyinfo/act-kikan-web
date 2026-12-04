@@ -117,6 +117,7 @@ Route::prefix('yoyaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no008/tokki', [$sy, 'tokki']);  // 2026-12-03 区切り5 特記事項
     Route::post('/no008/biko/update', [$sy, 'bikoUpdate']);  // 2026-12-03 区切り5 備考更新
     Route::post('/no008/event', [$sy, 'event']);  // 2026-12-04 古屋さん依頼「No.8 施設予約の残り（イベント済み）」
+    Route::post('/no008/cancyu', [$sy, 'canCyu']);  // 2026-12-04 古屋さん依頼「現行は押せるけど WEB は押せない…」キャン中設定・解除
     Route::get('/no008/outai', [$sy, 'outai']);  // 2026-12-03 区切り5 応対編集
     Route::post('/no008/outai', [$sy, 'outaiStore']);
     Route::put('/no008/outai', [$sy, 'outaiUpdate']);
