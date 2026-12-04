@@ -436,8 +436,8 @@ export default function KanriList({
         </Button>
         <select className="win-input" value={field} onChange={(e) => setField(e.target.value)} style={{ height: 24 }} aria-label="対象項目">
           <option value=""></option>
-          {columns.map((c) => (
-            <option key={c.key} value={c.key}>
+          {columns.map((c, ci) => (
+            <option key={`${c.key}_${ci}`} value={c.key}>
               {c.caption}
             </option>
           ))}
@@ -485,7 +485,7 @@ export default function KanriList({
                 const w = widths[c.key] ?? c.width ?? 100
                 return (
                   <th
-                    key={c.key}
+                    key={`${c.key}_${ci}`}
                     style={{
                       width: w,
                       minWidth: w,
@@ -532,7 +532,8 @@ export default function KanriList({
               const k = rowKey(r)
               return (
                 <tr
-                  key={k}
+                  // 2026-12-04：行のキーが同じ行（No.53 の 計・公益・収益 など）でも警告が出ないよう、何行目かを足す
+                  key={`${k}_${i}`}
                   data-row={i}
                   style={{ height: ROW_H, ...rowStyle?.(r) }}
                   className={[selected === k && (!cellSelect || selCol === '*') ? 'selected' : '', alternate && i % 2 === 1 ? 'alt-row' : ''].join(' ').trim() || undefined}
@@ -548,7 +549,7 @@ export default function KanriList({
                   )}
                   {cols.map((c, ci) => (
                     <td
-                      key={c.key}
+                      key={`${c.key}_${ci}`}
                       className={cellSelect && selected === k && (selCol === c.key || (selCol === null && ci === 0)) ? 'selected-cell' : undefined}
                       onClick={() => cellSelect && setSelCol(c.key)}
                       style={{
