@@ -335,7 +335,10 @@ export default function No011ShisetuYoyakuSyosai({ yoyano, eda, kakutei, disp, t
       case 'TextBox': {
         const v = c.n === 'txtTanto1' ? tanto1 : c.n === 'txtTanto2' ? tanto2 : (d.tx[c.n] ?? c.text ?? '')
         const align = c.ta?.endsWith('R') ? 'right' : c.ta?.endsWith('C') ? 'center' : undefined
-        return { value: v, readOnly: !!c.ro || dis, disabled: dis, align, maxLength: c.max, onChange: (x) => setTx(c.n, x) }
+        // 2026-12-04 古屋さん依頼「全体見直して　グリッドや色など」：ペナルティが 0 でなければ赤い文字（現行 penrchange・txtPenarD_TextChanged。
+        // 現行は txtPenarD の上に同じ値の txtPenaltyR を赤で重ねて出す）
+        const red = (c.n === 'txtPenar' || c.n === 'txtPenarD') && v !== '0' && v !== ''
+        return { value: v, readOnly: !!c.ro || dis, disabled: dis, align, maxLength: c.max, onChange: (x) => setTx(c.n, x), style: red ? { color: 'red' } : undefined }
       }
       case 'NumericUpDown':
         return {
