@@ -14,6 +14,7 @@ import MessageDialog from '../../components/MessageDialog'
 import layoutJson from '../../layouts/no058.json'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
+import WinDate from '../../components/WinDate'
 
 const TITLE = '利用料金補償金請求明細'
 const API = '/ichiran/no058'
@@ -163,15 +164,7 @@ export default function No058RyokinHosyo({ user, onClose }: { user?: LoginUser; 
         render={{
           // 現行 dtpStymd_Leave：開始日から離れると終了日を 3 か月目の月末に
           dtpStymd: (
-            <input
-              type="date"
-              className="win-input"
-              style={{ width: '100%', height: '100%' }}
-              value={s}
-              aria-label="dtpStymd"
-              onChange={(ev) => ev.target.value && setS(ev.target.value)}
-              onBlur={() => setE(edymdConvert(s))}
-            />
+            <WinDate style={{ width: '100%', height: '100%' }} value={s} label="dtpStymd" onChange={(v) => setS(v)} onBlur={() => setE(edymdConvert(s))} />
           ),
           dgvResult: (
             <KanriList

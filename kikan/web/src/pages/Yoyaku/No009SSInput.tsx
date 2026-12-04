@@ -25,6 +25,7 @@ import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../com
 import MessageDialog from '../../components/MessageDialog'
 import layoutJson from '../../layouts/no009.json'
 import { useEnterNext } from '../Common/useEnterNext'
+import GridButton from '../../components/GridButton'
 
 const TITLE = 'サポートサービス入力'
 const API = '/yoyaku/no009'
@@ -1026,9 +1027,9 @@ export default function No009SSInput({ yoyano, onClose }: Props) {
                     return (
                       <tr key={`${r.suppno}-${i}`} style={{ background: rowBg(r) }}>
                         <td style={{ padding: 1, textAlign: 'center' }}>
-                          <button type="button" className="win-btn" style={{ fontSize: 12, padding: '0 6px' }} onClick={() => void readRow(i)}>
+                          <GridButton onClick={() => void readRow(i)}>
                             選択
-                          </button>
+                          </GridButton>
                         </td>
                         {cells.map((x, j) => (
                           <td key={j} style={{ textAlign: COLS[j + 1][2], whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

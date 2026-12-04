@@ -22,6 +22,7 @@ import MessageDialog from '../../components/MessageDialog'
 import { PosLabel } from '../../components/Pos'
 import layout from '../../layouts/no082.json'
 import { downloadFile } from '../Common/download'
+import GridButton from '../../components/GridButton'
 
 const TITLE = '使用料金マスタ メンテナンス'
 const API = '/master/no082'
@@ -207,9 +208,9 @@ export default function No082Siyoryo({ onClose }: Props) {
           {rooms.map((r) => (
             <tr key={r.heyacd} className={r.heyacd === heyacd ? 'selected' : undefined}>
               <td style={{ width: 50 }}>
-                <button type="button" className="win-btn-cell" onClick={() => void select(r.heyacd)}>
+                <GridButton onClick={() => void select(r.heyacd)}>
                   選択
-                </button>
+                </GridButton>
               </td>
               <td style={{ width: 50 }}>{r.heyacd}</td>
               <td style={{ width: 200 }}>{r.heyanm}</td>

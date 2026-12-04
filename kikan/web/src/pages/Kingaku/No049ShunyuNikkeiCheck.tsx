@@ -19,6 +19,7 @@ import { Pos } from '../../components/Pos'
 import layoutJson from '../../layouts/no049.json'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
+import GridButton from '../../components/GridButton'
 
 const TITLE = '収入日計表チェック'
 const API = '/kingaku/no049'
@@ -528,9 +529,9 @@ export default function No049ShunyuNikkeiCheck({ onClose }: { onClose: () => voi
           {idou.map((r, i) => (
             <tr key={`${str(r.年月日)}${str(r.時分秒)}${i}`} className={cur === i ? 'selected' : undefined} onClick={() => setCur(i)} style={{ height: 25 }}>
               <td style={td('center', { padding: 1 })}>
-                <button type="button" className="btn btn-light btn-sm border" style={{ width: '100%', height: 21, padding: 0, fontSize: 'inherit' }} onClick={() => idouSelect(r)}>
+                <GridButton onClick={() => idouSelect(r)}>
                   選択
-                </button>
+                </GridButton>
               </td>
               {IDOU_COLS.map((c) => (
                 <td key={c.key} style={td(c.align)}>

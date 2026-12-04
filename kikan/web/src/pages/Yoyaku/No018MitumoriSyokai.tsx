@@ -479,6 +479,8 @@ export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argM
           ),
           dgvIchiran: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               columns={ICHIRAN}
               rows={ichiran}
               rowKey={(r) => String(r['見積番号'])}
@@ -493,6 +495,8 @@ export default function No018MitumoriSyokai({ yoybn: argYoybn = '', mitubn: argM
           ),
           dgvMeisai: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               columns={MEISAI}
               rows={meisai}
               rowKey={(r) => String(r.__i)}

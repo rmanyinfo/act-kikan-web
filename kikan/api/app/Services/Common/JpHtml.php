@@ -285,6 +285,8 @@ function jp(){
   for(var f=0;f<fix.length;f++){var fe=fix[f][0];fe.setAttribute('data-jpc','1');var sp=document.createElement('div');
     sp.style.cssText='overflow:hidden;white-space:pre;width:'+fix[f][1]+'px;'+(fix[f][2]==='right'||fix[f][2]==='end'?'margin-left:'+(fe.clientWidth-fix[f][1])+'px;display:flex;justify-content:flex-end;':fix[f][2]==='center'?'margin-left:'+((fe.clientWidth-fix[f][1])/2)+'px;text-align:center;':'');
     while(fe.firstChild){sp.appendChild(fe.firstChild);}fe.appendChild(sp);}
+  // 2026-12-04 古屋さん依頼「印刷のレイアウトは崩れてる」：同じ用紙・同じ拡大縮小のページは同じ倍率にする（Excel の拡大縮小はシートで 1 つ。ページごとに大きさが変わらないように）
+  var jpl=[],zmin={};
   for(var k=0;k<tables.length;k++){var tb=tables[k];if(tb.getAttribute("data-jpz")){continue;}var cs=getComputedStyle(tb);
     var pw=parseFloat(cs.getPropertyValue('--jp-pw'))*96/72,ph=parseFloat(cs.getPropertyValue('--jp-ph'))*96/72;
     var sc=parseFloat(cs.getPropertyValue('--jp-scale')),fw=parseFloat(cs.getPropertyValue('--jp-fitw')),fh=parseFloat(cs.getPropertyValue('--jp-fith'));
@@ -301,6 +303,8 @@ function jp(){
     // 100% で用紙に入らないシート：VB-Report は見本のシート 1 枚を 1 ページに出す（請求書は A4 に縮めて入る）。
     // 幅は用紙に合わせて縮める。高さは 1.5 倍までなら縮める（それより長いものは何ページにも分けて出す帳票）
     else if(sc===100){if(ew>pw){z=pw/ew;}if(eh*z>ph&&eh*z<=ph*1.5){z=ph/eh;}}
+    var gk=[pw,ph,sc,fw,fh].join(',');zmin[gk]=Math.min(zmin[gk]===undefined?z:zmin[gk],z);jpl.push([tb,gk,ew,eh,pw,ph,hc,vc]);}
+  for(var q=0;q<jpl.length;q++){var tb=jpl[q][0],z=zmin[jpl[q][1]],ew=jpl[q][2],eh=jpl[q][3],pw=jpl[q][4],ph=jpl[q][5],hc=jpl[q][6],vc=jpl[q][7];
     tb.setAttribute('data-jpz','1');
     if(z!==1){tb.style.zoom=z;}
     // 印刷する範囲の外（右・下の空の列・行）は出さない。中央寄せはその範囲で

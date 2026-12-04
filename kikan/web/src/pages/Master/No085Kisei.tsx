@@ -19,6 +19,7 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import layout from '../../layouts/no085.json'
+import GridButton from '../../components/GridButton'
 
 const TITLE = '「音注意」規制設定'
 const API = '/master/no085'
@@ -232,9 +233,9 @@ export default function No085Kisei({ onClose }: Props) {
             return (
               <tr key={i} style={{ background: on ? 'lightgreen' : undefined }}>
                 <td className="text-center">
-                  <button type="button" className="win-btn-cell" onClick={() => choose(r)}>
+                  <GridButton onClick={() => choose(r)}>
                     選択
-                  </button>
+                  </GridButton>
                 </td>
                 <td className="text-center">{r.msisecd} ： {r.msisenm}</td>
                 <td className="text-center">{r.mheyacd} ： {r.mheyanm}</td>

@@ -603,6 +603,8 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
           dgvIhan: ihanGrid,
           dgvRireki: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               columns={RIREKI_COLS}
               rows={rirekiView}
               rowKey={(r) => s(r['予約番号'])}
@@ -616,6 +618,8 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
           ),
           dgvSeikyu: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               columns={SEIKYU_COLS}
               rows={seikyu}
               rowKey={(r) => s(r['請求番号'])}

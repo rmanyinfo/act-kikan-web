@@ -20,6 +20,7 @@ import WinDialog from '../../components/WinDialog'
 import bunLayout from '../../layouts/no023_FormSeikyuBunkatu.json'
 import kokLayout from '../../layouts/no023_FormKokyakuSyokai.json'
 import No015KokyakuSyokai from '../Yoyaku/No015KokyakuSyokai'
+import GridButton from '../../components/GridButton'
 
 const API = '/seikyu/no023'
 
@@ -778,9 +779,9 @@ export default function No023Bunkatu({ head, onClose }: Props) {
                           <td style={{ background: saki2 }}>{r.color === 'moto' || r.color === 'caution' ? '' : r.bBiko}</td>
                         )}
                         <td style={{ padding: 1, textAlign: 'center' }}>
-                          <button type="button" className="win-btn" style={{ fontSize: 12, padding: '0 8px' }} disabled={!sel} onClick={() => clickSitei(i)}>
+                          <GridButton onClick={() => clickSitei(i)} disabled={!sel}>
                             指定
-                          </button>
+                          </GridButton>
                         </td>
                       </tr>
                     )

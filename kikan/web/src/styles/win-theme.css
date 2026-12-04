@@ -633,3 +633,88 @@ textarea.win-input:focus,
 .btn.win-flat.win-flat-fixed:not(:disabled) {
   border-color: var(--win-flat-border) !important;
 }
+
+/* 一覧の中のボタン（components/GridButton.tsx。現行 DataGridViewButtonColumn）。
+   セルの 1px 内側にボタンを描く。まわり 1px はセルの色（選んだ行の色）。この PC（Windows 11）で DataGridView を描いて測った値。
+   2026-12-04 古屋さん依頼「ボタンと選択の色の差がある」 */
+td:has(> button.win-grid-btn) {
+  position: relative;
+  padding: 0 !important;
+}
+button.win-grid-btn {
+  position: absolute;
+  inset: 1px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  line-height: 1;
+  color: var(--win-text);
+  background: var(--win-btn);
+  border: 1px solid var(--win-btn-border);
+  border-bottom-color: var(--win-btn-border-bottom);
+  border-radius: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: center;
+}
+button.win-grid-btn:hover:not(:disabled) {
+  background: var(--win-btn-hover);
+  border-color: var(--win-btn-hover-border);
+}
+button.win-grid-btn:focus {
+  outline: none;
+}
+button.win-grid-btn:disabled {
+  background: var(--win-disabled-bg);
+  border-color: var(--win-disabled-border);
+  color: var(--win-disabled-text);
+}
+
+/* 押したセルだけ青い（KanriList の cellSelect。現行 SelectionMode = RowHeaderSelect・CellSelect）。行の色（rowStyle）より優先 */
+.kanri-grid td.selected-cell {
+  background: var(--win-highlight) !important;
+  color: var(--win-highlight-text);
+}
+
+/* 行見出し（行番号。現行 DataGridViewAutoNum：RowHeadersWidth 41・地 Control #F0F0F0・黒い数字を右寄せ・2px 内側）。
+   この PC（Windows 11）で DataGridView を描いて測った値。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」 */
+.kanri-grid td.kanri-rownum,
+.kanri-grid tr.selected td.kanri-rownum {
+  width: 41px;
+  min-width: 41px;
+  max-width: 41px;
+  background: #f0f0f0;
+  color: #000;
+  text-align: right;
+  padding: 0 2px;
+}
+.kanri-grid th.kanri-rownum {
+  width: 41px;
+  min-width: 41px;
+  max-width: 41px;
+}
+/* 平らな見出し（現行 EnableHeadersVisualStyles = False：見出しは浮き出し＝左・上に白い 1px、右・下に #A0A0A0。マウスを乗せても色は変わらない） */
+.kanri-grid table.kanri-head-flat th {
+  border-right: 1px solid var(--win-grid-line);
+  border-bottom: 1px solid var(--win-grid-line);
+  box-shadow: inset 1px 1px 0 #fff;
+}
+.kanri-grid table.kanri-head-flat th:hover {
+  filter: none;
+}
+
+/* 今の行の ▶（現行 DataGridView の行見出し。EnableHeadersVisualStyles = False の黒い三角）。数字は右寄せのまま、三角は左 */
+.kanri-grid td.kanri-rownum {
+  position: relative;
+}
+.kanri-grid .kanri-rowmark {
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  font-size: 8px;
+  color: #000;
+}

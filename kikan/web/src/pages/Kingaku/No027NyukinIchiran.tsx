@@ -12,6 +12,7 @@ import MessageDialog from '../../components/MessageDialog'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import KanriFrame, { withIndex, type KanriOut } from '../Common/KanriFrame'
 import type { KanriColumn, KanriRow } from '../Common/KanriList'
+import WinDate from '../../components/WinDate'
 
 const TITLE = '入金一覧'
 const API = '/kingaku/no027'
@@ -108,7 +109,7 @@ export default function No027NyukinIchiran({ user, onClose }: { user?: LoginUser
   }
 
   const date = (v: string, on: (v: string) => void, label: string) => (
-    <input type="date" className="win-input" style={{ width: 120, height: 22 }} value={v} aria-label={label} onChange={(e) => e.target.value && on(e.target.value)} />
+    <WinDate style={{ width: 120, height: 22 }} value={v} label={label} onChange={(v) => on(v)} />
   )
 
   return (

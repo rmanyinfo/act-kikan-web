@@ -210,6 +210,8 @@ export default function No026SeikyuTaisho({ dll, onClose }: Props) {
           prbSearch: <div className="progress" style={{ height: '100%' }}><div className="progress-bar progress-bar-striped progress-bar-animated" style={{ width: '100%' }} /></div>,
           dgvSeikyu: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               columns={sftnCols ? [...COLUMNS, COL_SEISYU] : COLUMNS}
               rows={view}
               rowKey={(r) => String(r.__i)}

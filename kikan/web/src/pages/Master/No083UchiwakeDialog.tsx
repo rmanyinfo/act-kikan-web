@@ -17,6 +17,7 @@ import MessageDialog from '../../components/MessageDialog'
 import WinDialog from '../../components/WinDialog'
 import layout from '../../layouts/no083uchiwake.json'
 import type { Code } from './No083BunruiDialog'
+import GridButton from '../../components/GridButton'
 
 const TITLE = '備品セット内訳マスタメンテナンス'
 const SELECT = '選 択'
@@ -380,9 +381,9 @@ export default function No083UchiwakeDialog({ show, setKey, names, codes, onClos
           {[...rows, null].map((r, i) => (
             <tr key={i} className={i === seleRow ? 'selected' : undefined} style={r?.del === 1 && r.sel === RESTORE ? { background: 'gray' } : undefined}>
               <td>
-                <button type="button" className="win-btn-cell" onClick={() => clickRow(i)}>
+                <GridButton onClick={() => clickRow(i)}>
                   {r ? r.sel : '＊'}
-                </button>
+                </GridButton>
               </td>
               <td>{r?.syosyb}</td>
               <td>{r?.daibun}</td>

@@ -290,6 +290,8 @@ export default function No015KokyakuSyokai({ onNavigate, onClose, pick }: Props)
         render={{
           dgvKokyaku: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               columns={columnsFor(shownMode)}
               rows={rows}
               rowKey={(r) => `${String(r['顧客cd'])}-${String(r['連絡者no'] ?? '')}`}

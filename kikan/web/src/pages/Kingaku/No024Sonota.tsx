@@ -30,6 +30,7 @@ import layoutJson from '../../layouts/no024.json'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 import { useEnterNext } from '../Common/useEnterNext'
+import GridButton from '../../components/GridButton'
 
 const TITLE = 'その他使用料'
 const API = '/kingaku/no024'
@@ -912,9 +913,9 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
   )
   const selBtn = (on: () => void) => (
     <td style={{ padding: 1, textAlign: 'center' }}>
-      <button type="button" className="win-btn" style={{ fontSize: 12, padding: '0 6px' }} onClick={on}>
+      <GridButton onClick={on}>
         選択
-      </button>
+      </GridButton>
     </td>
   )
   const PALE = 'palegoldenrod'

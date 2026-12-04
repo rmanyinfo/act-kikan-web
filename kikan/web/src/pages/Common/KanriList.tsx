@@ -20,6 +20,7 @@ import DesignerForm, { type DLayout } from '../../components/DesignerForm'
 import WinDialog from '../../components/WinDialog'
 import sortLayout from '../../layouts/narabekae.json'
 import shiboriLayout from '../../layouts/shiborikomi.json'
+import GridButton from '../../components/GridButton'
 
 export interface KanriColumn {
   /** 行データのキー */
@@ -121,6 +122,24 @@ interface Props {
    * 2026-12-04 古屋さん依頼「取りこぼし一覧の残り：一覧の列の順番の保存」
    */
   orderable?: boolean
+  /**
+   * 押したセルだけを青くする（現行 SelectionMode が既定の RowHeaderSelect・CellSelect の一覧）。行の見出し（行番号）を押すと行全体。
+   * 指定しないと行全体を青くする（現行 FullRowSelect）。
+   * 2026-12-04 古屋さん依頼「ボタンと選択の色の差がある」
+   */
+  cellSelect?: boolean
+  /**
+   * 見出しを平らな色で描く（現行 EnableHeadersVisualStyles = False と ColumnHeadersDefaultCellStyle）。
+   * 例：FormKanri の一覧は茶色（SaddleBrown）・白い文字・9pt・左寄せ。指定しないと Windows の見出し（白）。
+   * 2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+   */
+  headStyle?: CSSProperties
+  /**
+   * 列固定（現行 FormKanri の chkKotei・SetKotei）。true にした時の青いセルの列まで（表示の順で左から）を横に動かないようにし、
+   * 見出しと列を LightGray（見出しの文字は黒）にする。固定した列は画面ごとに覚える（現行は ini の KoteiIndex。Web版はブラウザ：kanri:<storageKey>:kotei）。
+   * 2026-12-04 古屋さん依頼「全体見直して　グリッドや色など」
+   */
+  kotei?: boolean
 }
 
 const OPS: { op: Op; label: string }[] = [
@@ -200,6 +219,9 @@ export default function KanriList({
   noSort = false,
   noRowNum = false,
   orderable = false,
+  cellSelect = false,
+  headStyle,
+  kotei,
 }: Props) {
   const sk = (name: string) => `kanri:${storageKey}:${name}`
 
@@ -223,6 +245,11 @@ export default function KanriList({
     return columns.map((c, i) => ({ c, i })).sort((a, b) => pos(a.c.key) - pos(b.c.key) || a.i - b.i).map((x) => x.c)
   }, [columns, order, orderable])
   const [selected, setSelected] = useState<string | null>(null)
+  // 青いセルの列（cellSelect のとき。'*' は行全体＝行の見出しを押したとき。null は先頭の列＝現行 CurrentCell(0, 行)）
+  const [selCol, setSelCol] = useState<string | null>(null)
+  // 固定した列（表示の順の位置。-1 は固定なし）
+  const [koteiIdx, setKoteiIdx] = useState<number>(() => load(sk('kotei'), -1))
+  const koteiFirst = useRef(true)
   const [showSortDlg, setShowSortDlg] = useState(false)
   // 絞込ダイアログ（現行 FormShiborikomi）。shibori は実行した条件（簡易絞込・全表示・解除で消す）
   const [showShiboriDlg, setShowShiboriDlg] = useState(false)
@@ -276,6 +303,32 @@ export default function KanriList({
   }
 
   useEffect(() => save(sk('widths'), widths), [widths]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 列固定（現行 chkKotei_CheckedChanged：入れたら CurrentCell の列まで固定、外したら解除）。開いたときは覚えている位置のまま
+  useEffect(() => {
+    if (kotei === undefined) return
+    if (koteiFirst.current) {
+      koteiFirst.current = false
+      return
+    }
+    const ci = selCol && selCol !== '*' ? cols.findIndex((c) => c.key === selCol) : 0
+    const idx = kotei ? Math.max(0, ci) : -1
+    setKoteiIdx(idx)
+    save(sk('kotei'), idx)
+  }, [kotei]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 固定した列の左の位置（行番号の列は DataGridView と同じでいつも横に動かない）
+  const ROWNUM_W = noRowNum ? 0 : 41
+  const stickyLeft: number[] = []
+  {
+    let x = ROWNUM_W
+    cols.forEach((c, i) => {
+      stickyLeft[i] = x
+      x += widths[c.key] ?? c.width ?? 100
+    })
+  }
+  const frozen = (i: number) => kotei === true && koteiIdx >= 0 && i <= koteiIdx
+  const KOTEI_BG = '#d3d3d3' // 現行 Color.LightGray
 
   // 列の見出しを別の列の見出しに落としたら、その列の前（右へ動かすときは後ろ）に入れる（DataGridView と同じ）
   const dropColumn = (target: string) => {
@@ -424,16 +477,22 @@ export default function KanriList({
         style={{ maxHeight: height }}
         data-enter="self"
       >
-        <table style={{ tableLayout: 'fixed' }}>
+        <table style={{ tableLayout: 'fixed' }} className={headStyle ? 'kanri-head-flat' : undefined}>
           <thead>
             <tr>
-              {!noRowNum && <th className="kanri-rownum" />}
-              {cols.map((c) => {
+              {!noRowNum && <th className="kanri-rownum" style={{ ...headStyle, position: 'sticky', left: 0, zIndex: 3 }} />}
+              {cols.map((c, ci) => {
                 const w = widths[c.key] ?? c.width ?? 100
                 return (
                   <th
                     key={c.key}
-                    style={{ width: w, minWidth: w, maxWidth: w }}
+                    style={{
+                      width: w,
+                      minWidth: w,
+                      maxWidth: w,
+                      ...headStyle,
+                      ...(frozen(ci) ? { position: 'sticky', left: stickyLeft[ci], zIndex: 3, background: KOTEI_BG, color: '#000' } : {}),
+                    }}
                     onClick={() => onHeaderClick(c.key)}
                     draggable={orderable}
                     onDragStart={(e) => {
@@ -476,18 +535,35 @@ export default function KanriList({
                   key={k}
                   data-row={i}
                   style={{ height: ROW_H, ...rowStyle?.(r) }}
-                  className={[selected === k ? 'selected' : '', alternate && i % 2 === 1 ? 'alt-row' : ''].join(' ').trim() || undefined}
+                  className={[selected === k && (!cellSelect || selCol === '*') ? 'selected' : '', alternate && i % 2 === 1 ? 'alt-row' : ''].join(' ').trim() || undefined}
                   onClick={() => choose(r)}
                   onDoubleClick={() => onOpen?.(r)}
                 >
-                  {!noRowNum && <td className="kanri-rownum">{i + 1}</td>}
-                  {cols.map((c) => (
+                  {!noRowNum && (
+                    // 今の行には ▶（現行 DataGridView の行見出し）。数字は右寄せ（DataGridViewAutoNum）
+                    <td className="kanri-rownum" style={{ position: 'sticky', left: 0, zIndex: 1 }} onClick={() => cellSelect && setSelCol('*')}>
+                      {selected === k && <span className="kanri-rowmark">▶</span>}
+                      {i + 1}
+                    </td>
+                  )}
+                  {cols.map((c, ci) => (
                     <td
                       key={c.key}
+                      className={cellSelect && selected === k && (selCol === c.key || (selCol === null && ci === 0)) ? 'selected-cell' : undefined}
+                      onClick={() => cellSelect && setSelCol(c.key)}
                       style={{
                         textAlign: c.button ? 'center' : (c.align ?? (typeof r[c.key] === 'number' ? 'right' : 'left')),
                         padding: c.button || c.edit ? 0 : undefined,
                         background: alternateBg && i % 2 === 1 ? alternateBg : c.bg,
+                        // 固定した列：現行は列の地を LightGray に（交互の行は AlternatingRowsDefaultCellStyle の Linen が勝つ）。横に動かない
+                        ...(frozen(ci)
+                          ? {
+                              position: 'sticky',
+                              left: stickyLeft[ci],
+                              zIndex: 1,
+                              ...(selected === k && (!cellSelect || selCol === '*') ? {} : { background: alternate && i % 2 === 1 ? '#faf0e6' : KOTEI_BG }),
+                            }
+                          : {}),
                       }}
                     >
                       {c.edit ? (
@@ -507,9 +583,9 @@ export default function KanriList({
                           style={{ width: '100%', height: ROW_H - 2, border: 0, padding: '0 2px', font: 'inherit', background: 'transparent' }}
                         />
                       ) : c.button ? (
-                        <button type="button" className="kanri-cellbtn" style={{ width: '100%', height: ROW_H - 2, fontSize: 'inherit', padding: 0 }} onClick={() => onCellButton?.(r, c.key)}>
+                        <GridButton onClick={() => onCellButton?.(r, c.key)}>
                           {c.button}
-                        </button>
+                        </GridButton>
                       ) : r[c.key] === null || r[c.key] === undefined ? (
                         ''
                       ) : c.format ? (

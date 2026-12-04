@@ -16,6 +16,7 @@ import MessageDialog from '../../components/MessageDialog'
 import layoutJson from '../../layouts/no041.json'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
+import WinDate from '../../components/WinDate'
 
 const API = '/ichiran/no041'
 const layout = layoutJson as DLayout
@@ -184,9 +185,11 @@ export default function No041SsDay({ user, onClose }: { user?: LoginUser; onClos
         disabled={(n) => (OUT.includes(n) && !canOut) || (busy && (n === 'btnHyouji' || OUT.includes(n)))}
         render={{
           // 現行 dtpTeKsday（提供および回収日）
-          dtpTeKsday: <input type="date" className="win-input" style={{ width: '100%', height: '100%' }} value={ymd} aria-label="dtpTeKsday" onChange={(e) => e.target.value && setYmd(e.target.value)} />,
+          dtpTeKsday: <WinDate style={{ width: '100%', height: '100%' }} value={ymd} label="dtpTeKsday" onChange={(v) => setYmd(v)} />,
           dgvResult: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               columns={COLUMNS}
               rows={rows}
               rowKey={(r) => String(r.__i)}

@@ -53,6 +53,7 @@ import No012YoyakuSyokai from './No012YoyakuSyokai'
 import no012Layout from '../../layouts/no012.json'
 import No018MitumoriSyokai from './No018MitumoriSyokai'
 import no018Layout from '../../layouts/no018.json'
+import GridButton from '../../components/GridButton'
 
 const TITLE = '施設予約'
 const API = '/yoyaku/no008'
@@ -1377,9 +1378,9 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
                     return (
                       <tr key={r.yoyeda} style={{ background: bg, height: 30 }}>
                         <td style={{ padding: 1, textAlign: 'center' }}>
-                          <button type="button" className="win-btn" style={{ fontSize: 12, padding: '0 6px' }} onClick={() => openDetail(r)}>
+                          <GridButton onClick={() => openDetail(r)}>
                             詳細
-                          </button>
+                          </GridButton>
                         </td>
                         {cells.map((x, i) => (
                           <td key={i} style={{ textAlign: SY_COLS[i + 1][2] }}>

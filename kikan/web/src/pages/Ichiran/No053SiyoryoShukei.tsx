@@ -15,6 +15,7 @@ import MessageDialog from '../../components/MessageDialog'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import KanriFrame, { toColumns, withIndex, type KanriCol, type KanriOut } from '../Common/KanriFrame'
 import type { KanriRow } from '../Common/KanriList'
+import WinDate from '../../components/WinDate'
 
 const TITLE = '施設使用料集計'
 const API = '/ichiran/no053'
@@ -128,7 +129,7 @@ export default function No053SiyoryoShukei({ user, onClose }: { user?: LoginUser
     month ? (
       <input type="month" className="win-input" style={{ position: 'absolute', left: x, top: 7, width: w + 30, height: 21 }} value={v.slice(0, 7)} aria-label={label} onChange={(ev) => ev.target.value && on(`${ev.target.value}-${v.slice(8, 10)}`)} />
     ) : (
-      <input type="date" className="win-input" style={{ position: 'absolute', left: x, top: 7, width: w + 30, height: 21 }} value={v} aria-label={label} onChange={(ev) => ev.target.value && on(ev.target.value)} />
+      <WinDate style={{ position: 'absolute', left: x, top: 7, width: w + 30, height: 21 }} df="yyyy/MM" value={v} label={label} onChange={(v) => on(v)} />
     )
   const label = (text: string, x: number, y: number) => (
     <span style={{ position: 'absolute', left: x, top: y, fontSize: 12, whiteSpace: 'nowrap' }}>{text}</span>

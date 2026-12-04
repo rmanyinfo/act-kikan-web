@@ -524,6 +524,8 @@ export default function No039SsKensaku({ user, onClose }: { user?: LoginUser; on
           DataGridView5: null,
           dgvResult: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               key={listKey}
               columns={COLUMNS}
               rows={rows}

@@ -271,6 +271,8 @@ export default function No020CancelMatiSyokai({ yoyano: initYoyano = '', onClose
         render={{
           dgvMati: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               columns={COLUMNS}
               rows={view}
               rowKey={(r) => String(r.__i)}

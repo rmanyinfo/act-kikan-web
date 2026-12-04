@@ -20,6 +20,7 @@ import MessageDialog from '../../components/MessageDialog'
 import layout from '../../layouts/no084.json'
 import { downloadFile } from '../Common/download'
 import No084AddDialog, { type AddedRow } from './No084AddDialog'
+import GridButton from '../../components/GridButton'
 
 const TITLE = 'サポートサービス・雑収入 メンテナンス'
 const CHECK_TITLE = 'サポートサービス・雑収入メンテナンス登録'
@@ -478,9 +479,9 @@ export default function No084ZaSS({ onClose }: Props) {
             [...rows, null].map((r, i) => (
               <tr key={i} className={i === dgvIndex ? 'selected' : undefined}>
                 <td>
-                  <button type="button" className="win-btn-cell" onClick={() => void clickRow(i)}>
+                  <GridButton onClick={() => void clickRow(i)}>
                     {r ? '選択' : '*'}
-                  </button>
+                  </GridButton>
                 </td>
                 <td>{r?.dai}</td>
                 <td>{r?.chu}</td>

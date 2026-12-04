@@ -21,6 +21,7 @@ import layout from '../../layouts/no083.json'
 import { downloadFile } from '../Common/download'
 import No083BunruiDialog, { type Code } from './No083BunruiDialog'
 import No083UchiwakeDialog, { type SetKey } from './No083UchiwakeDialog'
+import GridButton from '../../components/GridButton'
 
 const TITLE = '備品マスタ メンテナンス'
 const FORM_TEXT = '備品共通マスタ メンテ' // 現行 Me.Text（入力チェックのタイトル）
@@ -555,9 +556,9 @@ export default function No083Bihin({ onClose }: Props) {
               return (
                 <tr key={i} className={x && i === bunruiRow ? 'selected' : undefined}>
                   <td>
-                    <button type="button" className="win-btn-cell" onClick={() => (x ? clickGroup(i) : setBunruiDlg(true))}>
+                    <GridButton onClick={() => (x ? clickGroup(i) : setBunruiDlg(true))}>
                       {x ? '選 択' : '＊'}
-                    </button>
+                    </GridButton>
                   </td>
                   <td>{x && `${x.syosyb} ${nm(codes.syosyb, String(x.syosyb))}`}</td>
                   <td>{x && `${x.daibun} ${nm(codes.daibun, x.daibun)}`}</td>
@@ -591,9 +592,9 @@ export default function No083Bihin({ onClose }: Props) {
             [...g.recs, null].map((r, j) => (
               <tr key={j} className={r && j === kanriRow ? 'selected' : undefined}>
                 <td>
-                  <button type="button" className="win-btn-cell" disabled={!kanri.grpEn} onClick={() => (r ? void clickKanri(j) : clickKanriAdd())}>
+                  <GridButton onClick={() => (r ? void clickKanri(j) : clickKanriAdd())} disabled={!kanri.grpEn}>
                     {r ? '選 択' : '＊'}
-                  </button>
+                  </GridButton>
                 </td>
                 <td>{r?.kikacd}</td>
                 <td>{r?.kikanm}</td>

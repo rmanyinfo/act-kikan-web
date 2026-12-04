@@ -35,6 +35,7 @@ import no026Layout from '../../layouts/no026.json'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
+import GridButton from '../../components/GridButton'
 
 const TITLE = '料金情報'
 const API = '/seikyu/no023'
@@ -313,20 +314,26 @@ const NYR_COLS: [string, number][] = [
   ['入金額', 95], ['請求残高', 95], ['状態', 55], ['取消理由', 110], ['充当先予約番号', 110], ['備考', 250],
 ]
 
+/**
+ * 料金情報の一覧の列（現行 FormSeikyuNyuryoku.Designer の dgvRresult と FuncRyokinResultDataSet）。
+ * 先頭は「選択」のボタンの列（btnRsele・見出し " "・幅 70）。幅・寄せは現行どおり（請求番号・請求日・納期日は幅の指定なし＝既定の 100）。
+ * 2026-12-04 古屋さん依頼「選択ボタンと数字の違いが」「ボタンとかも」
+ */
 const COLS: KanriColumn[] = [
-  { key: '請求種類', caption: '請求種類', width: 70 },
-  { key: '区分', caption: '区分', width: 50 },
-  { key: '分割', caption: '分割', width: 45 },
-  { key: '請求番号', caption: '請求番号', width: 95 },
-  { key: '請求者名', caption: '請求者名', width: 200 },
-  { key: '請求金額', caption: '請求金額', width: 95, align: 'right' },
-  { key: '請求日', caption: '請求日', width: 90 },
-  { key: '納期日', caption: '納期日', width: 90 },
-  { key: '入金済額', caption: '入金済額', width: 95, align: 'right' },
-  { key: '最新入金日', caption: '最新入金日', width: 90 },
-  { key: '入金方法', caption: '入金方法', width: 65 },
-  { key: '状態', caption: '状態', width: 50 },
-  { key: '入金処理日', caption: '入金処理日', width: 90 },
+  { key: '選択', caption: ' ', width: 70, button: '選択' },
+  { key: '請求種類', caption: '請求種類', width: 90, align: 'center' },
+  { key: '区分', caption: '区分', width: 70, align: 'center' },
+  { key: '分割', caption: '分割', width: 70, align: 'center' },
+  { key: '請求番号', caption: '請求番号', width: 100, align: 'center' },
+  { key: '請求者名', caption: '請求者名', width: 260, align: 'left' },
+  { key: '請求金額', caption: '請求金額', width: 90, align: 'right' },
+  { key: '請求日', caption: '請求日', width: 100, align: 'center' },
+  { key: '納期日', caption: '納期日', width: 100, align: 'center' },
+  { key: '入金済額', caption: '入金済額', width: 90, align: 'right' },
+  { key: '最新入金日', caption: '最新入金日', width: 120, align: 'center' },
+  { key: '入金方法', caption: '入金方法', width: 90, align: 'center' },
+  { key: '状態', caption: '状態', width: 70, align: 'center' },
+  { key: '入金処理日', caption: '入金処理日', width: 120, align: 'center' },
 ]
 
 /** 一覧の表示（現行 FuncRyokinResultDataSet）。未納の行は最新入金日・入金方法を空にする */
@@ -1799,6 +1806,8 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         render={{
           dgvRresult: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               columns={COLS}
               rows={gridRows}
               rowKey={(r) => String(r['請求番号'])}
@@ -1806,8 +1815,15 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
               hideToolbar
               startEmpty={false}
               selectedKey={rireki ? (rireki[rirekiSel]?.seino ?? null) : (rows[sel]?.seino ?? null)}
-              rowStyle={() => (rireki ? { background: 'lightgray', color: 'red' } : undefined)}
-              onSelect={(r) => {
+              // 選んだ行は緑（現行 _sele_backcolor_on = Lime）。削除情報表示中はほかの行が LightGray・文字は赤（現行 FuncRyokinResultDataSet）。
+              // 押したセルだけ青い（現行 dgvRresult の SelectionMode は既定）。選ぶのは「選択」のボタンだけ（現行 dgvRresult_CellContentClick の列 0）。
+              cellSelect
+              rowStyle={(r) => {
+                const row = r._row as ResultRow
+                const on = rireki ? rireki[rirekiSel] === row : rows[sel] === row
+                return rireki ? { background: on ? 'lime' : 'lightgray', color: 'red' } : on ? { background: 'lime' } : undefined
+              }}
+              onCellButton={(r) => {
                 if (!r || inputting) return // 修正中・作成中・入金中は一覧を選べない（現行 SubRyoukinResultDispSet(no_used)）
                 const row = r._row as ResultRow
                 if (rireki) {
@@ -2108,9 +2124,9 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
                     {(azuDlg?.rows ?? []).map((r, i) => (
                       <tr key={`${r.seino}_${r.nyukinno}_${i}`} style={i === azuDlgSel ? { background: 'lime' } : undefined}>
                         <td>
-                          <button type="button" className="win-btn" style={{ width: '100%' }} onClick={() => setAzuDlgSel(i)}>
+                          <GridButton onClick={() => setAzuDlgSel(i)}>
                             選択
-                          </button>
+                          </GridButton>
                         </td>
                         <td>{r.seino}</td>
                         <td>{r.nyukinno}</td>

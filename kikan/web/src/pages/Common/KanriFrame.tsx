@@ -49,6 +49,14 @@ export default function KanriFrame(p: Props) {
   const view = useRef<KanriRow[]>([])
   const [count, setCount] = useState(0)
   const key = `kanri:${p.programId}:template`
+  // 列固定（現行 chkKotei。Appearance = Button の CheckBox）。開いたときは覚えている固定のまま（KanriList と同じ保存先）
+  const [kotei, setKotei] = useState(() => {
+    try {
+      return Number(JSON.parse(localStorage.getItem(`kanri:${p.programId}:kotei`) ?? '-1')) >= 0
+    } catch {
+      return false
+    }
+  })
 
   // 現行：前回のテンプレートがあればそれ、無ければ一つ目
   useEffect(() => {
@@ -73,6 +81,16 @@ export default function KanriFrame(p: Props) {
         <span style={{ fontSize: 12 }}>行：{count}</span>
       </div>
       <div className="d-flex align-items-center gap-2" style={{ minHeight: 31, padding: '2px 6px', flexWrap: 'wrap' }}>
+        {/* 列固定（現行 PanelKotei の chkKotei：左端・51×22）。2026-12-04 古屋さん依頼「全体見直して　グリッドや色など」 */}
+        <button
+          type="button"
+          className="win-btn"
+          aria-pressed={kotei}
+          style={{ width: 51, height: 22, padding: 0, fontSize: 12, borderRadius: 0, ...(kotei ? { background: 'var(--win-btn-down)', borderColor: 'var(--win-btn-down-border)' } : {}) }}
+          onClick={() => setKotei((v) => !v)}
+        >
+          列固定
+        </button>
         <div className="d-flex align-items-center gap-2 flex-grow-1" style={{ fontSize: 12 }}>
           {p.other}
         </div>
@@ -100,8 +118,16 @@ export default function KanriFrame(p: Props) {
         {btn('終了', p.onClose)}
       </div>
       {p.below && <div style={{ height: p.belowHeight ?? 0, position: 'relative', flexShrink: 0, overflowX: 'auto', overflowY: 'hidden' }}>{p.below}</div>}
-      <div className="flex-grow-1" style={{ minHeight: 0, padding: '0 4px' }}>
+      {/* 一覧は「管理帳票」のタブの中（現行 MainTabControl の TabPage1。Text は各画面で「管理帳票」） */}
+      <div className="flex-grow-1 d-flex flex-column" style={{ minHeight: 0, padding: '0 4px' }}>
+        <div className="d-flex" style={{ flexShrink: 0 }}>
+          <span className="win-tab-header active" style={{ display: 'inline-flex', alignItems: 'center', cursor: 'default' }}>
+            管理帳票
+          </span>
+        </div>
+        <div className="win-tab-page" style={{ flexGrow: 1, minHeight: 0, padding: 3, background: '#fff', marginTop: -1 }}>
         <KanriList
+          kotei={kotei}
           columns={p.columns}
           rows={p.rows}
           rowKey={(r) => String(r.__i)}
@@ -110,14 +136,19 @@ export default function KanriFrame(p: Props) {
           hideToolbar={!p.hanyo}
           alternate
           orderable
+          // 現行 FormKanri の MainDataGrid：見出しは茶色・白い文字・9pt・左寄せ（EnableHeadersVisualStyles = False）。
+          // 選び方は既定（RowHeaderSelect）＝押したセルだけ青い。行番号を押すと行全体。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+          headStyle={{ background: '#8b4513', color: '#fff', fontSize: '9pt', textAlign: 'left' }}
+          cellSelect
           noSort={p.noSort}
-          height={Math.max(200, window.innerHeight - 130 - (p.below ? (p.belowHeight ?? 0) : 0))}
+          height={Math.max(200, window.innerHeight - 160 - (p.below ? (p.belowHeight ?? 0) : 0))}
           onViewChange={(v) => {
             view.current = v
             setCount(v.length)
           }}
           onMessage={p.onMessage}
         />
+        </div>
       </div>
       <div className="win-status border">
         <span className="win-status-item">{p.title}</span>

@@ -322,6 +322,8 @@ export default function No025SeikyuKensaku({ dll, onClose }: Props) {
           ststStatus: null,
           dgvSeikyu: (
             <KanriList
+              // 現行 RowHeadersVisible = False（行番号なし）。2026-12-04 古屋さん依頼「グリッドの左に数字現行はない　全体見直して」
+              noRowNum
               columns={COLUMNS}
               rows={view}
               rowKey={(r) => String(r['予約番号'])}

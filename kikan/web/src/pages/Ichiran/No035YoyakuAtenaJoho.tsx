@@ -12,6 +12,7 @@ import MessageDialog from '../../components/MessageDialog'
 import { downloadFile } from '../Common/download'
 import KanriFrame, { toColumns, withIndex, type KanriCol, type KanriOut } from '../Common/KanriFrame'
 import type { KanriRow } from '../Common/KanriList'
+import WinDate from '../../components/WinDate'
 
 const TITLE = '予約宛名情報'
 const API = '/ichiran/no035'
@@ -84,7 +85,7 @@ export default function No035YoyakuAtenaJoho({ user, onClose }: { user?: LoginUs
   }
 
   const date = (v: string, on: (v: string) => void, label: string) => (
-    <input type="date" className="win-input" style={{ width: 125, height: 22 }} value={v} aria-label={label} onChange={(ev) => ev.target.value && on(ev.target.value)} />
+    <WinDate style={{ width: 125, height: 22 }} value={v} label={label} onChange={(v) => on(v)} />
   )
 
   return (

@@ -13,6 +13,7 @@ import MessageDialog from '../../components/MessageDialog'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import KanriFrame, { withIndex, type KanriOut } from '../Common/KanriFrame'
 import type { KanriColumn, KanriRow } from '../Common/KanriList'
+import WinDate from '../../components/WinDate'
 
 const TITLE = '未入金一覧'
 const API = '/kingaku/no028'
@@ -118,15 +119,7 @@ export default function No028MiNyukinIchiran({ user, onClose }: { user?: LoginUs
         other={
           <>
             <span>基準日：</span>
-            <input
-              type="date"
-              className="win-input"
-              style={{ width: 120, height: 22 }}
-              value={kijun}
-              aria-label="基準日"
-              onChange={(e) => e.target.value && setKijun(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && void show()}
-            />
+            <WinDate style={{ width: 120, height: 22 }} value={kijun} label="基準日" onChange={(v) => setKijun(v)} onKeyDown={(e) => e.key === 'Enter' && void show()} />
             <button type="button" className="btn btn-light btn-sm border" style={{ height: 23 }} onClick={() => void show()}>
               表示
             </button>

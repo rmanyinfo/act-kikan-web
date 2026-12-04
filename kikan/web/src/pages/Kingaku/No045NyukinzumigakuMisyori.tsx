@@ -13,6 +13,7 @@ import MessageDialog from '../../components/MessageDialog'
 import { downloadFile, openPrintPreview } from '../Common/download'
 import KanriFrame, { toColumns, withIndex, type KanriCol, type KanriOut } from '../Common/KanriFrame'
 import type { KanriRow } from '../Common/KanriList'
+import WinDate from '../../components/WinDate'
 
 const TITLE = '入金済額未処理一覧'
 const API = '/kingaku/no045'
@@ -104,15 +105,7 @@ export default function No045NyukinzumigakuMisyori({ user, onClose }: { user?: L
         other={
           <>
             <span>基準日：</span>
-            <input
-              type="date"
-              className="win-input"
-              style={{ width: 120, height: 22 }}
-              value={kijun}
-              aria-label="基準日"
-              onChange={(e) => e.target.value && setKijun(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && void show()}
-            />
+            <WinDate style={{ width: 120, height: 22 }} value={kijun} label="基準日" onChange={(v) => setKijun(v)} onKeyDown={(e) => e.key === 'Enter' && void show()} />
             <button type="button" className="btn btn-light btn-sm border" style={{ height: 23 }} onClick={() => void show()}>
               表示
             </button>
