@@ -598,3 +598,38 @@ button.win-btn:disabled {
   border-color: var(--win-disabled-border);
   color: var(--win-disabled-text);
 }
+
+/* 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」（2 回目）：TextBox の枠は、ふるやさんの現行の画面コピー（No.8）の色を測った値にする。
+   枠は上・左右が #ECECEC、下だけ #838383（Windows 11 の入力欄）。中の 1px は白に近い。ReadOnly・使えない欄も枠は同じで、地が #F0F0F0。
+   （この PC で描いた値 #ABADB3 より、現行の PC の画面コピーのほうを正とする） */
+input.win-input:not([type='date']):not([type='checkbox']):not([type='radio']):not([list]):not(.win-combo),
+textarea.win-input,
+.form-control {
+  border-color: #ececec;
+  border-right-color: #e6e6e6;
+  border-bottom-color: #838383;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #fcfcfc !important;
+}
+input.win-input:not([type='date']):not([type='checkbox']):not([type='radio']):focus,
+textarea.win-input:focus,
+.form-control:focus {
+  border-color: #ececec;
+  border-bottom-color: var(--win-btn-focus-border);
+}
+
+/* 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：FlatStyle.Flat のボタン・チェックボックス（Appearance.Button）の枠は文字の色
+   （FlatAppearance.BorderColor の指定が無いとき。この PC で描いて測った：使えないときも枠は ForeColor のまま、文字だけ灰色）。
+   --win-flat-border は Designer の ForeColor（DesignerForm が入れる）。実行時に文字色を変えたボタン（win-fc-red など）は、その色の枠になる */
+.btn.win-flat:not(:disabled) {
+  border-color: currentColor !important;
+}
+.btn.win-flat:disabled {
+  border-color: var(--win-flat-border, #000) !important;
+}
+.win-chkbtn.win-flat {
+  border-color: var(--win-flat-border, #000);
+}
+.btn.win-flat.win-flat-fixed:not(:disabled) {
+  border-color: var(--win-flat-border) !important;
+}

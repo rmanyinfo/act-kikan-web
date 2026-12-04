@@ -69,10 +69,12 @@ foreach ($lines as $ln) {
         continue;
     }
     // 2026-12-04 古屋さん依頼「チェックボックスの見た目を現行に合わせる」：Appearance（Button＝ボタンのように見える）と、印を付けたときの色（FlatAppearance.CheckedBackColor）
-    if (preg_match('/^Me\.(\w+)\.(Appearance|FlatAppearance\.CheckedBackColor)\s*=\s*(.+)$/u', $ln, $m)) {
+    if (preg_match('/^Me\.(\w+)\.(Appearance|FlatAppearance\.CheckedBackColor|FlatAppearance\.BorderColor)\s*=\s*(.+)$/u', $ln, $m)) {
         $c = $get($m[1]);
         if ($m[2] === 'Appearance') {
             $c['appearance'] = preg_replace('/^System\.Windows\.Forms\.\w+\./', '', $m[3]);
+        } elseif ($m[2] === 'FlatAppearance.BorderColor') {
+            $c['flatBorderColor'] = preg_replace('/^System\.Drawing\.(SystemColors|Color)\./', '', $m[3]);
         } else {
             $c['checkedBackColor'] = preg_replace('/^System\.Drawing\.(SystemColors|Color)\./', '', $m[3]);
         }
@@ -227,6 +229,10 @@ if (in_array('--layout', $args, true)) {
         // ap＝CheckBox・RadioButton の Appearance.Button、cbc＝印を付けたときの背景色
         if (($t === 'CheckBox' || $t === 'RadioButton') && ($c['appearance'] ?? '') === 'Button') {
             $o['ap'] = true;
+        }
+        // fbc＝FlatAppearance.BorderColor（Flat の枠の色。無ければ文字の色）。2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」
+        if (isset($c['flatBorderColor'])) {
+            $o['fbc'] = $c['flatBorderColor'];
         }
         if (isset($c['checkedBackColor']) && ($t === 'CheckBox' || $t === 'RadioButton')) {
             $o['cbc'] = $c['checkedBackColor'];

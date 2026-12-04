@@ -59,6 +59,8 @@ export interface DCtl {
   df?: string
   /** 複数行の TextBox の ScrollBars（Vertical・Horizontal・Both） */
   sb?: string
+  /** FlatAppearance.BorderColor（Flat の枠の色。無ければ文字の色） */
+  fbc?: string
 }
 
 export interface DLayout {
@@ -269,14 +271,15 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
         // 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：UseVisualStyleBackColor が True の標準のボタンは、
         // BackColor（Menu など）を書いてあっても Windows の標準の色（ほぼ白）で描かれる。BackColor で塗るのは nv（False）か Flat・Popup のときだけ
         const paint = !!c.bc && (!!c.nv || c.fs === 'f' || c.fs === 'p')
-        const bc = (paint && c.bc === 'WindowFrame' ? 'win-dark' : '') + (c.fs === 'f' ? ' win-flat' : c.fs === 'p' ? ' win-popup' : '')
+        const bc = (paint && c.bc === 'WindowFrame' ? 'win-dark' : '') + (c.fs === 'f' && c.fbc ? ' win-flat-fixed' : '') + (c.fs === 'f' ? ' win-flat' : c.fs === 'p' ? ' win-popup' : '')
         const style: CSSProperties = paint && c.bc !== 'WindowFrame' && c.bc !== 'Control' ? { background: winColor(c.bc) } : {}
         return (
           <Pos key={c.n} {...box} style={font}>
             <Button
               variant="light"
               className={`${bc} ${buttonClass?.(c.n) ?? ''}`}
-              style={{ ...style, color: winColor(c.fc), whiteSpace: 'pre-line' }}
+              // Flat の枠は FlatAppearance.BorderColor、無ければ文字の色（--win-flat-border・win-flat-fixed は win-theme.css）
+              style={{ ...style, color: winColor(c.fc), whiteSpace: 'pre-line', ...(c.fs === 'f' ? ({ '--win-flat-border': winColor(c.fbc ?? c.fc) ?? '#000' } as CSSProperties) : {}) }}
               disabled={d || (disabled?.(c.n) ?? !onButton)}
               data-name={c.n}
               onClick={() => onButton?.(c.n)}
@@ -394,7 +397,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
           const bg = on ? (c.cbc ? winColor(c.cbc) : flat ? '#E3E3E3' : 'var(--win-btn-down)') : c.bc && (c.nv || flat) ? winColor(c.bc) : flat ? 'var(--win-control)' : 'var(--win-btn)'
           return (
             <Pos key={c.n} {...box} noFill style={{ ...font, ...f?.style }}>
-              <label className={`win-chkbtn${flat ? ' win-flat' : ''}${on ? ' win-checked' : ''}${no ? ' win-off' : ''}`} style={{ background: bg, ...ALIGN[c.ta ?? 'ML'] }}>
+              <label className={`win-chkbtn${flat ? ' win-flat' : ''}${on ? ' win-checked' : ''}${no ? ' win-off' : ''}`} style={{ background: bg, ...ALIGN[c.ta ?? 'ML'], ...(flat ? ({ '--win-flat-border': winColor(c.fbc ?? c.fc) ?? '#000' } as CSSProperties) : {}) }}>
                 <input type={c.t === 'CheckBox' ? 'checkbox' : 'radio'} checked={on} disabled={no} onChange={(e) => f?.onCheck?.(e.target.checked)} aria-label={c.n} />
                 <span>{lines(caption)}</span>
               </label>
