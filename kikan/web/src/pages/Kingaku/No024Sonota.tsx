@@ -163,6 +163,8 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
   const [chkKakymd, setChkKakymd] = useState(false)
   const [kakymdOn, setKakymdOn] = useState(true)
   const [dtpKakymd, setDtpKakymd] = useState('')
+  // 2026/12/07 現行アプリとの見比べ：「表示データを確定取消」は Designer で押せる。読んだ（ReadData・確定）あとは確定済の行があるときだけ
+  const [kRead, setKRead] = useState(false)
   const [gridRO, setGridRO] = useState(false)
   const [kokOn, setKokOn] = useState(true)
   const [delOn, setDelOn] = useState(false)
@@ -560,6 +562,7 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
   const readData = async (q: string) => {
     const r = await apiGet<{ rows: KRow[]; sum: number }>(`${API}/kakutei-list?${q}`)
     setKrows(r.rows)
+    setKRead(true)
     setKsel(-1)
     if (r.rows.length === 0) say('対象データが存在しません')
     return r.rows
@@ -583,11 +586,15 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
     }
   }
   const kgokei = krows.reduce((s, r) => s + r.siryo, 0)
-  const cancelOn = krows.some((r) => r.jyotai === '確定済')
+  const cancelOn = !kRead || krows.some((r) => r.jyotai === '確定済')
 
   /** 現行 btnKakutei_Click */
   const kakutei = () => {
-    if (krows.length === 0) return say('対象データがありません')
+    // 現行 btnKakutei_Click：0 件なら確定取消も押せなくする（btnCancel.Enabled = False）
+    if (krows.length === 0) {
+      setKRead(true)
+      return say('対象データがありません')
+    }
     for (const r of krows) {
       if (slash(isoToYmd(shori)) === slash(r.kakymd) && r.jyotai === '確定済') return say('既に確定済みの日と同一の確定日を指定した場合は確定不可')
       if (r.jyotai === '確定済') return say('既に確定済の内訳がリストに含まれている場合は確定処理は行なえません')
@@ -744,7 +751,8 @@ export default function No024Sonota({ onClose }: { onClose: () => void }) {
         }
       case 'dtpKakymd':
         return {
-          value: dtpKakymd, type: 'date', disabled: !kakymdOn,
+          // 2026/12/07 現行アプリとの見比べ：現行の DateTimePicker は空にできず、押せないときも今日が出ている（dtpKakymd.Text = "" でも値は今日のまま）
+          value: dtpKakymd === '' && !kakymdOn ? todayIso() : dtpKakymd, type: 'date', disabled: !kakymdOn,
           onChange: (v) => {
             setDtpKakymd(v)
             setSel((s) => ({ ...s, kakymd: isoToYmd(v) }))
