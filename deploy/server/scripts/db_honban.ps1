@@ -17,11 +17,12 @@
 #  2026-12-07 ふるやさん依頼「太田さんが本物データ（locala.backup）で検証したいので NASB に反映。
 #    NASB に入れる、本物で見る方向で」（12/2 の「NASB は架空データのみ」を変更）
 # ============================================================
+# ※ PostgreSQL のポートは $PgPort（server.config.ps1 の $PORT＝Web 版の 8081 と名前がぶつかるため。PowerShell は大文字小文字を区別しない。2026-12-07 NASB で 8081 に繋ぎにいった件の直し）
 param(
     [ValidateSet('load', 'use', 'back')][string]$Mode = 'load',
     [string]$Dump = '',
     [string]$DbHost = '127.0.0.1',
-    [string]$Port = '5432',
+    [string]$PgPort = '5432',
     [string]$Db = 'act_kikan_honban',
     [string]$User = 'act_honban',
     [string]$KakuuDb = 'act_kikan',
@@ -42,7 +43,7 @@ $psql = Join-Path $bin 'psql.exe'
 
 function Q([string]$sql, [string]$dbname = 'postgres') {
     $env:PGCLIENTENCODING = if ([Text.Encoding]::Default.CodePage -eq 932) { 'SJIS' } else { 'UTF8' }
-    try { $out = @(& $psql -h $DbHost -p $Port -U postgres -d $dbname -X -A -t -q -v ON_ERROR_STOP=1 -c $sql 2>&1) }
+    try { $out = @(& $psql -h $DbHost -p $PgPort -U postgres -d $dbname -X -A -t -q -v ON_ERROR_STOP=1 -c $sql 2>&1) }
     finally { Remove-Item Env:PGCLIENTENCODING -ErrorAction SilentlyContinue }
     if ($LASTEXITCODE -ne 0) { Fail "SQL が失敗しました：$($out -join ' ')" }
     return ($out -join "`n").Trim()
@@ -136,14 +137,14 @@ try {
         } else {
             if (-not (Confirm-Yes "$Db を新しく作って本物データを入れます。架空データの $KakuuDb には触りません。よろしいですか？（y/n）")) { Write-Host 'やめました（何も変えていません）。'; exit 0 }
         }
-        & (Join-Path $bin 'createdb.exe') -h $DbHost -p $Port -U postgres -O $User -E UTF8 -l $Locale -T template0 $Db
+        & (Join-Path $bin 'createdb.exe') -h $DbHost -p $PgPort -U postgres -O $User -E UTF8 -l $Locale -T template0 $Db
         if ($LASTEXITCODE -ne 0) { Fail "$Db を作れませんでした" }
         # 専用のユーザーだけが繋げるようにする（メンバーの PC の act_kikan ユーザーでは繋げない）
         Q "revoke connect, temporary on database $Db from public" | Out-Null
 
         Step '3. 復元する（数分かかります）'
         # 元の DB のユーザー名・権限は持ち込まない。持ち主は $User
-        & (Join-Path $bin 'pg_restore.exe') -h $DbHost -p $Port -U postgres -d $Db --no-owner --no-privileges --role=$User --exit-on-error $Dump
+        & (Join-Path $bin 'pg_restore.exe') -h $DbHost -p $PgPort -U postgres -d $Db --no-owner --no-privileges --role=$User --exit-on-error $Dump
         if ($LASTEXITCODE -ne 0) { Fail "復元に失敗しました。上のメッセージを確かめてください（途中まで入った $Db が残っています。もう一度このbatを実行すると名前を変えて入れ直します）" }
         $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
         $note = "本物データ $(Split-Path $Dump -Leaf) を $stamp に $who が入れた（閲覧・検証用。持ち出さない）"
