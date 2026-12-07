@@ -294,6 +294,15 @@ const ymdInput = (v: number) => {
   return `${t.substring(0, 4)}-${t.substring(4, 6)}-${t.substring(6, 8)}`
 }
 const inputYmd = (v: string) => Number(v.replace(/-/g, '') || 0)
+/**
+ * 日付の欄に出す値。空なら今日（2026/12/07 現行アプリとの見比べ：現行の DateTimePicker は空にできず、クリアで今日を入れる
+ * （SubSeikyuKinInfoDispSet・SubNyukinInfoDispSet・SubAzukinInfoDispSet の clear：.Value = ymd）。見せるだけで、持っている値は変えない
+ */
+const orToday = (v: string) => {
+  if (v !== '') return v
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 const n0 = (v: number | undefined | null) => (v === undefined || v === null ? '' : v.toLocaleString('ja-JP'))
 /** 20261201 → 2026/12/01（0 は空。現行 FuncIntToYmd） */
@@ -407,6 +416,20 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   // 検索
   const [kyoyano, setKyoyano] = useState('')
   const [kkokcd, setKkokcd] = useState('')
+  // 2026/12/07 現行アプリとの見比べ：「施設予約」は、開いた直後・クリアのあと（SubSearchInfoDispSet(used)）は押せる。
+  // 予約番号・顧客コードの文字が変わると（txtKyoyano/txtKkokcd_TextChanged → SubCheckShisetsuYoyaku）両方入っているときだけ押せる
+  const [shisetuOn, setShisetuOn] = useState(true)
+  const shisetuReset = useRef(true)
+  // 2026/12/07 現行アプリとの見比べ：「クリア」は Designer で押せない（btnClear.Enabled = False）。検索すると押せる（btnKread_Click）。そのあと押せなくはしない
+  const [clearOn, setClearOn] = useState(false)
+  useEffect(() => {
+    if (shisetuReset.current) {
+      shisetuReset.current = false
+      setShisetuOn(true)
+      return
+    }
+    setShisetuOn(kyoyano.trim() !== '' && kkokcd.trim() !== '')
+  }, [kyoyano, kkokcd])
   const [kokcdLocked, setKokcdLocked] = useState(false)
   const [kseikj, setKseikj] = useState('')
   const [kmoyonm, setKmoyonm] = useState('')
@@ -466,6 +489,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       if (q.yoyano.trim() !== '') await lock(q.yoyano.trim())
       const p = new URLSearchParams({ yoyano: q.yoyano, kokcd: q.kokcd, seikj: q.seikj, moyonm: q.moyonm, gokeis: q.gokeis, kannogai: q.kannogai ? '1' : '0' })
       const r = await apiGet<SearchRes>(`${API}/search?${p.toString()}`)
+      setClearOn(true)
       if (r.kind === 'none') return []
       setRes(r)
       if (r.yoyano) setKyoyano(r.yoyano)
@@ -1231,6 +1255,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
 
   const clear = () => {
     clearResult()
+    shisetuReset.current = true
     setKyoyano('')
     setKkokcd('')
     setKokcdLocked(false)
@@ -1488,9 +1513,9 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         }
         return one(seikyu ? (SEIKBN[seikyu.seikbn] ?? '') : '')
       case 'dtpSKseiykyb':
-        return editMode || createMode ? { value: ef.seikyb, onChange: (v) => setEf((x) => ({ ...x, seikyb: v })) } : { value: ymdInput(seikyu?.seikyb ?? 0), disabled: true }
+        return editMode || createMode ? { value: ef.seikyb, onChange: (v) => setEf((x) => ({ ...x, seikyb: v })) } : { value: orToday(ymdInput(seikyu?.seikyb ?? 0)), disabled: true }
       case 'dtpSKnouki':
-        return editMode || createMode ? { value: ef.nouki, onChange: (v) => setEf((x) => ({ ...x, nouki: v })) } : { value: ymdInput(seikyu?.nouki ?? 0), disabled: true }
+        return editMode || createMode ? { value: ef.nouki, onChange: (v) => setEf((x) => ({ ...x, nouki: v })) } : { value: orToday(ymdInput(seikyu?.nouki ?? 0)), disabled: true }
       case 'txtSKgokeir':
         return { value: dv('gokeir', seikyu?.gokeir), align: 'right' }
       case 'txtSKseigaku':
@@ -1546,7 +1571,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         case 'txtAkokkj':
           return { value: af.kokkj, readOnly: !create || af.kokcd.trim() !== '', onChange: (v) => setAf((x) => ({ ...x, kokkj: v })) }
         case 'dtpAnyuymd':
-          return { value: af.nyuymd, disabled: off, onChange: (v) => setAf((x) => ({ ...x, nyuymd: v })) }
+          return { value: off ? orToday(af.nyuymd) : af.nyuymd, disabled: off, onChange: (v) => setAf((x) => ({ ...x, nyuymd: v })) }
         case 'cmbAazkbn':
           return { value: af.azkbn, disabled: off || henkin, items: opt(combos?.azukbn), onChange: changeAzkbn }
         case 'txtAnyukin':
@@ -1574,7 +1599,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
         case 'chkAkakymd':
           return { checked: af.kakutei, disabled: off, onCheck: (v) => setAf((x) => ({ ...x, kakutei: v })) }
         case 'dtpAkakymd':
-          return { value: af.kakutei || !off ? af.kakymd : '', disabled: off, onChange: (v) => setAf((x) => ({ ...x, kakymd: v })) }
+          return { value: af.kakutei || !off ? af.kakymd : orToday(''), disabled: off, onChange: (v) => setAf((x) => ({ ...x, kakymd: v })) }
         case 'txtAnyukinno':
           return { value: af.nyukinno }
         case 'txtAhenkinymd':
@@ -1630,7 +1655,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
     }
     switch (c.n) {
       case 'dtpNnyuymd':
-        return { value: ymdInput(nyukinSel?.nyuymd ?? 0), disabled: true }
+        return { value: orToday(ymdInput(nyukinSel?.nyuymd ?? 0)), disabled: true }
       case 'cmbNnyusyu':
         return one(nyusyuOv ?? detail?.nyukin?.nyusyunm ?? '')
       case 'txtNgokkin':
@@ -1656,7 +1681,7 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
       case 'chkNkakuteiymd':
         return { checked: !!nyukinSel && nyukinSel.kakflg !== 0, disabled: true }
       case 'dtpNkakuteiymd':
-        return { value: nyukinSel && nyukinSel.kakflg !== 0 ? ymdInput(nyukinSel.kakymd) : '', disabled: true }
+        return { value: orToday(nyukinSel && nyukinSel.kakflg !== 0 ? ymdInput(nyukinSel.kakymd) : ''), disabled: true }
       case 'txtNhcnt':
         return { value: nyukinSel ? String(nyukinSel.ryoeda) : '', align: 'right' }
       case 'chkNryodatenon':
@@ -1744,7 +1769,9 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   const disabled = (n: string): boolean => {
     switch (n) {
       case 'btnShisetuYoyaku':
-        return !(Number(kyoyano) > 0)
+        return !shisetuOn
+      case 'btnClear':
+        return !clearOn
       case 'btnKread':
         return busy || inputting
       case 'btnRdelDisp':
