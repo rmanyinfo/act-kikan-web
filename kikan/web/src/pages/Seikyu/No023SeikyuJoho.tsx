@@ -419,10 +419,15 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
   // 2026/12/07 現行アプリとの見比べ：「施設予約」は、開いた直後・クリアのあと（SubSearchInfoDispSet(used)）は押せる。
   // 予約番号・顧客コードの文字が変わると（txtKyoyano/txtKkokcd_TextChanged → SubCheckShisetsuYoyaku）両方入っているときだけ押せる
   const [shisetuOn, setShisetuOn] = useState(true)
-  const shisetuReset = useRef(true)
+  // 値が変わったときだけ見る（開発の StrictMode で効果が 2 回走っても変わらないように）。クリアのあとの 1 回は押せるにする
+  const shisetuReset = useRef(false)
+  const shisetuPrev = useRef({ y: '', k: '' })
   // 2026/12/07 現行アプリとの見比べ：「クリア」は Designer で押せない（btnClear.Enabled = False）。検索すると押せる（btnKread_Click）。そのあと押せなくはしない
   const [clearOn, setClearOn] = useState(false)
   useEffect(() => {
+    const p = shisetuPrev.current
+    if (p.y === kyoyano && p.k === kkokcd) return
+    shisetuPrev.current = { y: kyoyano, k: kkokcd }
     if (shisetuReset.current) {
       shisetuReset.current = false
       setShisetuOn(true)
@@ -1255,7 +1260,9 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
 
   const clear = () => {
     clearResult()
-    shisetuReset.current = true
+    // 現行 SubDispClear → SubSearchInfoDispSet(used)：クリアのあとは押せる
+    setShisetuOn(true)
+    if (kyoyano !== '' || kkokcd !== '') shisetuReset.current = true
     setKyoyano('')
     setKkokcd('')
     setKokcdLocked(false)
