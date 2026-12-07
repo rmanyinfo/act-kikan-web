@@ -48,7 +48,9 @@ export function focusableElements(root: HTMLElement): HTMLElement[] {
  * 現行の TabStop = False（data-notab）の部品は、Tab・Enter で止まらない
  */
 function byTabIndex(list: HTMLElement[]): HTMLElement[] {
-  const keyed = list.filter((el) => !el.closest('[data-notab]'))
+  // 2026/12/07 現行アプリとの見比べ（No.13 で開いたときに予約番号に入らなかった）：TabStop = False は、その部品だけのもの。
+  // 枠（GroupBox・Panel）の TabStop = False は中の部品を止めない（WinForms と同じ）。いちばん近い data-tk（その部品自身）だけを見る
+  const keyed = list.filter((el) => !el.closest<HTMLElement>('[data-tk]')?.hasAttribute('data-notab'))
   const tk = (el: HTMLElement) => el.closest<HTMLElement>('[data-tk]')?.dataset.tk
   const slots = keyed.map((el, i) => (tk(el) !== undefined ? i : -1)).filter((i) => i >= 0)
   const sorted = slots.map((i) => keyed[i]).sort((a, b) => {
