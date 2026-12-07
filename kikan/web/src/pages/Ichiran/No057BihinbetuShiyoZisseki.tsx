@@ -103,6 +103,8 @@ export default function No057BihinbetuShiyoZisseki({ user, onClose }: { user?: L
   return (
     <>
       <KanriFrame
+        // 2026/12/07 太田さん回答 No.94「おすすめでよい」（B）：全表示・絞込・並替を出す。読んだ行の中で絞る・並べる（全期間から読み直さない）
+        hanyo
         title={TITLE}
         programId={PROGRAM}
         templates={templates}
