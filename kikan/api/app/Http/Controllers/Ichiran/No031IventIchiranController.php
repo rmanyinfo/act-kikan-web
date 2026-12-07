@@ -84,7 +84,12 @@ class No031IventIchiranController extends Controller
     /** 現行 OutPutButtons → OutPutShori（印刷・Excel・PDF） */
     public function output(Request $request): Response
     {
-        $v = $request->validate(['tpl' => ['required', 'string'], 'format' => ['required', 'in:html,xlsx'], 'rows' => ['present', 'array']]);
+        $v = $request->validate(['tpl' => ['required', 'string'], 'format' => ['required', 'in:html,xlsx'], 'rows' => ['present', 'array'],
+            // 2026/12/07 太田さん回答 No.103：Excel は 1 か月分まで。読んだときの期間（画面が送る）
+            'kikan_s' => ['sometimes', 'nullable', 'string', 'max:10'], 'kikan_e' => ['sometimes', 'nullable', 'string', 'max:10'],
+        ]);
+        // 2026/12/07 太田さん回答 No.103「Web版で出力時にひと月分毎の出力に」（古屋さん依頼「進めてください」）：Excel は 1 か月分まで
+        KanriService::excelMonth($v['format'], $v['kikan_s'] ?? null, $v['kikan_e'] ?? null);
         $path = $this->kanri->path(self::PROGRAM, $v['tpl']);
         $rows = KanriService::rows($v['rows']);
         if ($rows === []) {

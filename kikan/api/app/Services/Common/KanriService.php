@@ -52,6 +52,40 @@ class KanriService
         return "SELECT * FROM (\n{$sql}\n) AS Q WHERE {$where}{$order}";
     }
 
+    /** Excel の出力の期間の上限のメッセージ（2026/12/07 太田さん回答 No.103） */
+    public const EXCEL_MONTH_MESSAGE = "Excel の出力は 1 か月分までです。\n期間を 1 か月以内にして出力してください。";
+
+    /**
+     * Excel の出力は 1 か月分まで（2026/12/07 太田さん回答 No.103「Web版で出力時にひと月分毎の出力に」。古屋さん依頼「進めてください」）。
+     *   ・1 か月：始めの日から 1 か月後の前の日まで（11/1〜11/30、11/15〜12/14 は出せる。11/1〜12/1 は出せない）。確認事項 110
+     *   ・format が xlsx のときだけ見る（印刷・PDF・CSV は No.99 で画面ごとに相談。今は上限なし）
+     *   ・s・e は「20261101」「2026-11-01」「2026/11/01」のどれでもよい。空なら見ない
+     */
+    public static function excelMonth(string $format, mixed $s, mixed $e): void
+    {
+        if ($format !== 'xlsx') {
+            return;
+        }
+        $d = static function (mixed $v): ?\DateTimeImmutable {
+            $t = preg_replace('/\D/', '', (string) $v) ?? '';
+            if (strlen($t) !== 8) {
+                return null;
+            }
+            $x = \DateTimeImmutable::createFromFormat('!Ymd', $t);
+
+            return $x === false ? null : $x;
+        };
+        [$a, $b] = [$d($s), $d($e)];
+        if ($a === null || $b === null) {
+            return;
+        }
+        // 1 か月後の同じ日（無ければその月の末日。Excel の EDATE と同じ）の前の日まで
+        $next = $a->modify('first day of next month');
+        $next = $next->setDate((int) $next->format('Y'), (int) $next->format('m'), min((int) $a->format('d'), (int) $next->format('t')));
+        if ($b > $next->modify('-1 day')) {
+            throw new KikanMessageException('Excel出力', self::EXCEL_MONTH_MESSAGE);
+        }
+    }
     /**
      * 画面から送られた行（一覧に出ている順）。画面で付けた __i は外す
      *

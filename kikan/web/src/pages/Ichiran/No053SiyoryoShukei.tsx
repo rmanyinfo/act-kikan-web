@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import MessageDialog from '../../components/MessageDialog'
-import { downloadFile, openPrintPreview } from '../Common/download'
+import { downloadFile, excelMonthMessage, openPrintPreview } from '../Common/download'
 import KanriFrame, { toColumns, withIndex, type KanriCol, type KanriOut } from '../Common/KanriFrame'
 import type { KanriRow } from '../Common/KanriList'
 import WinDate from '../../components/WinDate'
@@ -99,6 +99,10 @@ export default function No053SiyoryoShukei({ user, onClose }: { user?: LoginUser
     const name = tpl.replace(/\.xlsx?$/, '')
     try {
       if (mode === 'excel') {
+        // 2026/12/07 太田さん回答 No.103：Excel は 1 か月分まで（サーバーでも同じに調べる）
+        // 月計は月だけを見る（同じ月だけ出せる）。日計は日付で見る
+        const ng = month ? excelMonthMessage(`${ymd(s).slice(0, 6)}01`, `${ymd(e).slice(0, 6)}01`) : excelMonthMessage(s, e)
+        if (ng) return say(ng, 'Excel出力')
         await downloadFile(`${API}/output`, { ...body, format: 'xlsx' }, `${name}.xlsx`)
         say('出力しました。')
       } else if (mode === 'csv') {

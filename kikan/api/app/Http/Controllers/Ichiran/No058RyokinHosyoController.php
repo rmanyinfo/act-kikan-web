@@ -164,7 +164,11 @@ class No058RyokinHosyoController extends Controller
             'format' => ['required', 'in:html,xlsx,csv'], 'rows' => ['present', 'array'],
             'kikan' => ['required', 'array'], 'kikan.from' => ['present', 'nullable', 'string'], 'kikan.to' => ['present', 'nullable', 'string'],
             'riyo' => ['required', 'integer'], 'hama' => ['required', 'integer'],
+            // 2026/12/07 太田さん回答 No.103：Excel は 1 か月分まで。読んだときの期間（画面が送る）
+            'kikan_s' => ['sometimes', 'nullable', 'string', 'max:10'], 'kikan_e' => ['sometimes', 'nullable', 'string', 'max:10'],
         ]);
+        // 2026/12/07 太田さん回答 No.103「Web版で出力時にひと月分毎の出力に」（古屋さん依頼「進めてください」）：Excel は 1 か月分まで
+        KanriService::excelMonth($v['format'], $v['kikan_s'] ?? null, $v['kikan_e'] ?? null);
         $rows = KanriService::rows($v['rows']);
         $from = (string) ($v['kikan']['from'] ?? '');
         $to = (string) ($v['kikan']['to'] ?? '');

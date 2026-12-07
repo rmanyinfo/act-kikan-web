@@ -97,6 +97,8 @@ class No057BihinbetuShiyoZissekiController extends Controller
             // 見出しの期間・タイトルは出力したときの画面の値（現行どおり）
             's' => ['required', 'regex:/^\d{8}$/'], 'e' => ['required', 'regex:/^\d{8}$/'], 'tkb' => ['required', 'in:0,1'],
         ]);
+        // 2026/12/07 太田さん回答 No.103「Web版で出力時にひと月分毎の出力に」（古屋さん依頼「進めてください」）：Excel は 1 か月分まで
+        KanriService::excelMonth($v['format'], $v['s'] ?? null, $v['e'] ?? null);
         $path = $this->kanri->path(self::PROGRAM, $v['tpl']);
         $rows = KanriService::rows($v['rows']);
         if ($rows === []) {

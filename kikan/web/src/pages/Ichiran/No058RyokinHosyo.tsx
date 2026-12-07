@@ -12,7 +12,7 @@ import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import layoutJson from '../../layouts/no058.json'
-import { downloadFile, openPrintPreview } from '../Common/download'
+import { downloadFile, excelMonthMessage, openPrintPreview } from '../Common/download'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 import WinDate from '../../components/WinDate'
 
@@ -108,7 +108,10 @@ export default function No058RyokinHosyo({ user, onClose }: { user?: LoginUser; 
     const name = `利用料金補償金請求明細${data.kikan.from}_${data.kikan.to}`
     try {
       if (mode === 'excel') {
-        await downloadFile(`${API}/output`, { ...body, format: 'xlsx' }, `${name}.xlsx`)
+        // 2026/12/07 太田さん回答 No.103：Excel は 1 か月分まで（サーバーでも同じに調べる）
+        const ng = excelMonthMessage(s, e)
+        if (ng) return say(ng, 'Excel出力')
+        await downloadFile(`${API}/output`, { ...body, kikan_s: s, kikan_e: e, format: 'xlsx' }, `${name}.xlsx`)
         say('Excel出力が完了しました', 'Excel出力')
       } else if (mode === 'csv') {
         await downloadFile(`${API}/output`, { ...body, format: 'csv' }, `利用料金補償金請求明細_${data.kikan.from}_${data.kikan.to}.csv`)

@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import MessageDialog from '../../components/MessageDialog'
-import { downloadFile, openPrintPreview } from '../Common/download'
+import { downloadFile, openPrintPreview, excelMonthMessage } from '../Common/download'
 import KanriFrame, { toColumns, withIndex, type KanriCol, type KanriOut } from '../Common/KanriFrame'
 import type { KanriRow } from '../Common/KanriList'
 import WinDate from '../../components/WinDate'
@@ -76,7 +76,12 @@ export default function No031IventIchiran({ user, onClose }: { user?: LoginUser;
     const body = { tpl, rows: view }
     const name = tpl.replace(/\.xlsx?$/, '')
     try {
-      if (mode === 'excel') await downloadFile(`${API}/output`, { ...body, format: 'xlsx' }, `${name}.xlsx`)
+      if (mode === 'excel') {
+          // 2026/12/07 太田さん回答 No.103：Excel は 1 か月分まで（サーバーでも同じに調べる）
+        const ng = excelMonthMessage(s, e)
+        if (ng) return say(ng, 'Excel出力')
+        await downloadFile(`${API}/output`, { ...body, kikan_s: String(s ?? ''), kikan_e: String(e ?? ''), format: 'xlsx' }, `${name}.xlsx`)
+      }
       else {
         await openPrintPreview(`${API}/output`, { ...body, format: 'html' }, true)
         // PDF はブラウザの印刷で「PDFに保存」（2026-12-01 古屋さん決定）

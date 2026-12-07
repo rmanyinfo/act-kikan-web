@@ -84,3 +84,22 @@ export async function openPrintPreview(path: string, body: unknown, print: boole
     throw e
   }
 }
+
+/**
+ * Excel の出力は 1 か月分まで（2026/12/07 太田さん回答 No.103「Web版で出力時にひと月分毎の出力に」。古屋さん依頼「進めてください」）。
+ * 始めの日から 1 か月後の同じ日（無ければその月の末日）の前の日まで。超えていればメッセージ、よければ null。
+ * サーバー（KanriService::excelMonth）も同じに調べる。s・e は「2026-11-01」「20261101」「2026/11/01」のどれでもよい
+ */
+export function excelMonthMessage(s: string | number | null | undefined, e: string | number | null | undefined): string | null {
+  const d = (v: string | number | null | undefined) => {
+    const t = String(v ?? '').replace(/\D/g, '')
+    return t.length === 8 ? new Date(Number(t.slice(0, 4)), Number(t.slice(4, 6)) - 1, Number(t.slice(6, 8))) : null
+  }
+  const a = d(s)
+  const b = d(e)
+  if (!a || !b) return null
+  const last = new Date(a.getFullYear(), a.getMonth() + 2, 0).getDate()
+  const next = new Date(a.getFullYear(), a.getMonth() + 1, Math.min(a.getDate(), last))
+  next.setDate(next.getDate() - 1)
+  return b > next ? 'Excel の出力は 1 か月分までです。\n期間を 1 か月以内にして出力してください。' : null
+}
