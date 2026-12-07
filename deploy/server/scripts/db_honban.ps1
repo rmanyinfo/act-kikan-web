@@ -144,7 +144,15 @@ try {
 
         Step '3. 復元する（数分かかります）'
         # 元の DB のユーザー名・権限は持ち込まない。持ち主は $User
-        & (Join-Path $bin 'pg_restore.exe') -h $DbHost -p $PgPort -U postgres -d $Db --no-owner --no-privileges --role=$User --exit-on-error $Dump
+        # PG12 のバックアップには「CREATE SCHEMA public」が入っていて、新しい DB には public が最初からあるので失敗する。
+        # 目次（pg_restore -l）から public スキーマとその COMMENT の行を外して入れる（2026-12-07 NASB で止まった件の直し）
+        $tocFile = Join-Path $env:TEMP ("honban_toc_{0}.txt" -f (Get-Date -Format 'yyyyMMddHHmmss'))
+        $toc = @(& (Join-Path $bin 'pg_restore.exe') -l $Dump) | Where-Object { $_ -notmatch ' SCHEMA - public | COMMENT - SCHEMA public ' }
+        [IO.File]::WriteAllLines($tocFile, [string[]]$toc, (New-Object Text.UTF8Encoding $false))
+        & (Join-Path $bin 'pg_restore.exe') -h $DbHost -p $PgPort -U postgres -d $Db --no-owner --no-privileges --role=$User --exit-on-error -L $tocFile $Dump
+        $rc = $LASTEXITCODE
+        Remove-Item $tocFile -ErrorAction SilentlyContinue
+        $global:LASTEXITCODE = $rc
         if ($LASTEXITCODE -ne 0) { Fail "復元に失敗しました。上のメッセージを確かめてください（途中まで入った $Db が残っています。もう一度このbatを実行すると名前を変えて入れ直します）" }
         $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
         $note = "本物データ $(Split-Path $Dump -Leaf) を $stamp に $who が入れた（閲覧・検証用。持ち出さない）"
