@@ -464,13 +464,14 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
       }
       case 'GroupBox':
         return (
-          <PosGroup key={c.n} {...box} box={c.n} text={caption} style={{ ...font, ...(c.bc ? { background: winColor(c.bc) } : {}) }}>
+          // 2026/12/07 現行アプリとの見比べ（No.39 の「使用日 ：」が枠の左に出ていた）：WinForms は枠の外にはみ出した部品を切って出さない。同じに切る
+          <PosGroup key={c.n} {...box} box={c.n} text={caption} style={{ ...font, ...(c.bc ? { background: winColor(c.bc) } : {}), overflow: 'hidden' }}>
             {kids(c.n).map(sub)}
           </PosGroup>
         )
       case 'Panel':
         return (
-          <Pos key={c.n} {...box} box={c.n} noFill style={{ background: winColor(c.bc), border: c.bs ? (c.bs === '3d' ? '2px inset #a0a0a0' : '1px solid #000') : undefined }}>
+          <Pos key={c.n} {...box} box={c.n} noFill style={{ background: winColor(c.bc), border: c.bs ? (c.bs === '3d' ? '2px inset #a0a0a0' : '1px solid #000') : undefined, overflow: 'hidden' }}>
             {kids(c.n).map(sub)}
           </Pos>
         )
