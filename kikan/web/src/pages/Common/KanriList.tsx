@@ -505,8 +505,11 @@ export default function KanriList({
                       dropColumn(c.key)
                     }}
                   >
-                    {c.caption}
-                    {sortMark(c.key)}
+                    {/* 2026/12/08 確認事項 112：見出しは収まらないと折り返す（2 行まで。win-theme.css の .kanri-cap） */}
+                    <span className="kanri-cap">
+                      {c.caption}
+                      {sortMark(c.key)}
+                    </span>
                     <span
                       className="kanri-resize"
                       onClick={(e) => e.stopPropagation()}

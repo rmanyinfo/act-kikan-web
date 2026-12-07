@@ -347,6 +347,29 @@ fieldset.border {
   height: 23px;
 }
 
+/* 2026/12/08 ふるやさん回答 確認事項 112「見出しだけ現行に合わせ、ボタンは灰色のままにする」：
+   現行の一覧（DataGridView）は見出しの文字が列に収まらないと折り返し（見出しの WrapMode は既定で True）、
+   見出しの高さが文字に合わせて伸びる（ColumnHeadersHeightSizeMode = AutoSize。Designer の 94 か所のうち 75 か所）。
+   前は 1 行で「…」にしていた。収まる見出しは今までどおり 1 行・高さ 23。
+   折り返しは 2 行まで（現行の見比べで見えたのは 2 行。高さを決めた一覧＝DisableResizing は 3 行目から切れる。
+   ごく狭い列（No.20 の「使用時間帯１」20px など）で見出しが何行にも伸びないように） */
+.kanri-grid th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  line-height: 15px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.kanri-grid th .kanri-cap {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
 .kanri-grid th:hover {
   background: #d9ebf9;
 }
