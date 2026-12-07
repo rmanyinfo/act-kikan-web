@@ -275,6 +275,12 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
   const fail = (e: unknown) => setMessages(e instanceof ApiError ? e.messages : [{ title: TITLE, message: String(e) }])
   const notYet = (t: string) => setMessages([{ title: TITLE, message: `「${t}」は準備中です。` }])
 
+  // 2026/12/07 現行アプリとの見比べ：現行 FormShisetuYoyaku_Shown で txtYoybn.Focus()（Designer の TabIndex 0 は「採番」だが、開くと予約番号に入る）
+  const yoybnRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    yoybnRef.current?.focus()
+  }, [])
+
   useEffect(() => {
     document.title = TITLE
     apiGet<Combos>(`${API}/combos`)
@@ -778,7 +784,7 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
     })
     switch (c.n) {
       case 'txtYoybn':
-        return { value: yoyano, readOnly: !!y, inputMode: 'numeric', maxLength: 7, onChange: (s) => setYoyano(s.replace(/[^0-9]/g, '')), onKeyDown: (e) => e.key === 'Enter' && void readYoyaku(yoyano) }
+        return { value: yoyano, inputRef: yoybnRef, readOnly: !!y, inputMode: 'numeric', maxLength: 7, onChange: (s) => setYoyano(s.replace(/[^0-9]/g, '')), onKeyDown: (e) => e.key === 'Enter' && void readYoyaku(yoyano) }
       case 'txtKokcd':
         return { value: kokcd, inputMode: 'numeric', maxLength: 6, onChange: (s) => setKokcd(s.replace(/[^0-9]/g, '')), onKeyDown: (e) => e.key === 'Enter' && void readKokyaku(kokcd) }
       case 'cmbSaiji':

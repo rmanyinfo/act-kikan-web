@@ -292,7 +292,8 @@ export default function No019CancelMatiNyuryoku({ enttim: editEnttim = '', kokcd
       case 'txtBiko':
         return { value: biko, onChange: setBiko }
       case 'cmbHeyacd':
-        return { value: heyacd, onChange: setHeyacd, items: items(heyaList), disabled: edit || sisecd === '' }
+        // 2026/12/07 現行アプリとの見比べ：現行は施設を選ぶ前も使用部屋を選べる（cmbHeyacd.Enabled を False にするのは、入力済のものを開いたときだけ）
+        return { value: heyacd, onChange: setHeyacd, items: items(heyaList), disabled: edit }
     }
     return undefined
   }
