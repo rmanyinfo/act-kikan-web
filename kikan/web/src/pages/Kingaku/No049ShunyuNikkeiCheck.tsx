@@ -516,7 +516,8 @@ export default function No049ShunyuNikkeiCheck({ onClose }: { onClose: () => voi
       <table style={{ tableLayout: 'fixed', width: 50 + IDOU_COLS.reduce((a, c) => a + c.w, 0) + 50 }}>
         <thead>
           <tr>
-            <th style={{ width: 50, cursor: 'default' }} />
+            {/* 2026/12/07 現行アプリとの見比べ：見出しは「選択」（現行 column.Name = "選択"。HeaderText が空なので Name が出る） */}
+            <th style={{ width: 50, cursor: 'default' }}>選択</th>
             {IDOU_COLS.map((c) => (
               <th key={c.key} style={{ width: c.w, cursor: 'default', textAlign: c.align }}>
                 {c.key}

@@ -137,8 +137,11 @@ const makeSdhms = () => {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${p(d.getFullYear() % 100)}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
 }
-/** 画面を開いたときの見積備考②（現行は画面の部品に入っている文字のまま。予約を読むと予約の値になる） */
-const MITU_BIKO2 = String((layout as DLayout).ctls.find((c) => c.n === 'txtMituBiko2')?.text ?? '')
+/**
+ * 画面を開いたときの見積備考②。2026/12/07 現行アプリとの見比べで直した：Designer には文字が入っているが、現行は Load の ClearAll で
+ * txtMituBiko2.Text = "" にするので、開いた直後・新規作成は空。予約を読むと予約の値になる
+ */
+const MITU_BIKO2 = ''
 
 /**
  * 読み込んだ予約（と読み込んだ顧客）から、画面の値（直す前の値）を作る。
@@ -801,7 +804,7 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
     })
   }
   const SY_COLS: [string, number, 'left' | 'center' | 'right'][] = [
-    [' ', 45, 'center'], ['枝番', 40, 'left'], ['施設名称', 150, 'left'], ['部屋名称', 210, 'left'], ['日付', 90, 'center'], ['曜日', 30, 'center'],
+    ['選択', 45, 'center'], ['枝番', 40, 'left'], ['施設名称', 150, 'left'], ['部屋名称', 210, 'left'], ['日付', 90, 'center'], ['曜日', 30, 'center'],
     ['時間帯1', 30, 'center'], ['時間帯2', 30, 'center'], ['開始時刻', 45, 'right'], ['終了時刻', 45, 'right'], ['打合', 30, 'center'], ['諸室', 30, 'center'],
     ['備品', 30, 'center'], ['雑収', 30, 'center'], ['使用料', 100, 'right'], ['メモ', 30, 'center'], ['キャン中', 30, 'center'],
   ]
@@ -880,8 +883,9 @@ export default function No016MitumoriSakusei({ yoyano: initYoyano = '', kokcd: i
             </>
           ),
           cmbRenkj: kok ? undefined : (
+            // 2026/12/07 現行アプリとの見比べ：顧客を読む前も現行はコンボ（DropDown）なので右に ▼（候補は無い）
             <input
-              className="win-input"
+              className="win-input win-combo"
               style={{ width: '100%', height: '100%' }}
               aria-label="cmbRenkj"
               value={tx('cmbRenkj')}

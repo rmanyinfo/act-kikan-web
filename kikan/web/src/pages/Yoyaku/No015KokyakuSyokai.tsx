@@ -72,7 +72,10 @@ const ALL_COLUMNS: { key: string; width: number }[] = [
 ]
 
 /** 現行 SettingKokyakuGrid：代表者は 2〜17・19〜33、連絡者は 2〜11・18〜26 の列を出す */
-function columnsFor(mode: 'dai' | 'ren'): KanriColumn[] {
+function columnsFor(mode: 'dai' | 'ren' | 'all'): KanriColumn[] {
+  // 2026/12/07 現行アプリとの見比べ：開いた直後（まだ検索していない）は、現行は Load で m_kokyaku_Read の全部の列を出したまま
+  // （SettingKokyakuGrid は検索したときだけ）。事故cd・業種コード・代表者の列も、幅は DataGridView の既定の 100 で出る
+  if (mode === 'all') return ALL_COLUMNS.map((c) => ({ key: c.key, caption: c.key, width: 100, align: c.key === '減免率' ? 'right' : undefined }))
   const show = (i: number) => (mode === 'dai' ? (i >= 2 && i <= 17) || (i >= 19 && i <= 33) : (i >= 2 && i <= 11) || (i >= 18 && i <= 26))
   return ALL_COLUMNS.map((c, i) => ({ ...c, i }))
     .filter((c) => show(c.i))
@@ -107,7 +110,7 @@ export default function No015KokyakuSyokai({ onNavigate, onClose, pick }: Props)
   const [name, setName] = useState('')
   const [tel, setTel] = useState('')
   const [rows, setRows] = useState<KanriRow[]>([])
-  const [shownMode, setShownMode] = useState<'dai' | 'ren'>('ren')
+  const [shownMode, setShownMode] = useState<'dai' | 'ren' | 'all'>('all')
   const [selected, setSelected] = useState<KanriRow | null>(null)
   const [enabled, setEnabled] = useState(false)
   const [busy, setBusy] = useState(false)
