@@ -7,7 +7,6 @@
 //   ・チェック出力：期間の日ごとに 1 ファイル（現行は選んだフォルダに保存。Web版は 2 日以上なら zip にまとめてダウンロード）
 // 2026-12-04 古屋さん依頼「お金：No.51 入金確定情報・No.52 収入確定情報」
 import { useEffect, useState } from 'react'
-import { Button } from 'react-bootstrap'
 import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import MessageDialog from '../../components/MessageDialog'
 import { downloadFile } from '../Common/download'
@@ -135,24 +134,34 @@ export default function KakuteiJoho(p: KakuteiJohoProps) {
         onMessage={(t, m) => say(m, t)}
         hide={['print', 'excel', 'pdf']}
         noSort
-        extra={
-          <Button size="sm" variant="light" className="border" style={{ width: 90, height: 22, padding: 0 }} onClick={() => void check()}>
-            チェック出力
-          </Button>
-        }
+        // 2026/12/07 現行アプリとの見比べ：右の段は現行 PanelReportButtons（505×56）の座標どおり。cmbExcel (6,6)・CSV書出 (168,4)・
+        // チェック出力（No.51 は (330,4)、No.52 は (8,28)＝選択の下）・終了 (418,4)
+        reportBox={{
+          w: 505,
+          h: 56,
+          render: ({ select, out, close, btn: b }) => (
+            <>
+              <div style={{ position: 'absolute', left: 6, top: 6 }}>{select}</div>
+              <div style={{ position: 'absolute', left: 168, top: 4 }}>{b('CSV書出', () => out('csv'))}</div>
+              <div style={{ position: 'absolute', left: p.checkKind === 1 ? 330 : 8, top: p.checkKind === 1 ? 4 : 28 }}>{b('チェック出力', () => void check(), 80)}</div>
+              <div style={{ position: 'absolute', left: 418, top: 4 }}>{b('終了', close)}</div>
+            </>
+          ),
+        }}
+        // 2026/12/07 現行アプリとの見比べ：条件は現行 PanelOther の座標どおり 2 段（上 y=4、下 y=28。見出し x=6・日付 x=95〜238・表示 x=359）
         other={
-          <>
-            <span>{p.label1}</span>
-            {date(s1, (v) => (setS1(v), setE1(v)), `${p.label1}開始`)}
-            <span>～</span>
-            {date(e1, setE1, `${p.label1}終了`)}
-            {btn('表示', () => void show(1))}
-            <span className="ms-3">{p.label2}</span>
-            {date(s2, (v) => (setS2(v), setE2(v)), `${p.label2}開始`)}
-            <span>～</span>
-            {date(e2, setE2, `${p.label2}終了`)}
-            {btn('表示', () => void show(2))}
-          </>
+          <div style={{ position: 'relative', width: 440, height: 56 }}>
+            <span style={{ position: 'absolute', left: 6, top: 9 }}>{p.label1}</span>
+            <div style={{ position: 'absolute', left: 95, top: 4 }}>{date(s1, (v) => (setS1(v), setE1(v)), `${p.label1}開始`)}</div>
+            <span style={{ position: 'absolute', left: 215, top: 9 }}>～</span>
+            <div style={{ position: 'absolute', left: 238, top: 4 }}>{date(e1, setE1, `${p.label1}終了`)}</div>
+            <div style={{ position: 'absolute', left: 359, top: 4 }}>{btn('表示', () => void show(1))}</div>
+            <span style={{ position: 'absolute', left: 6, top: 33 }}>{p.label2}</span>
+            <div style={{ position: 'absolute', left: 95, top: 28 }}>{date(s2, (v) => (setS2(v), setE2(v)), `${p.label2}開始`)}</div>
+            <span style={{ position: 'absolute', left: 215, top: 33 }}>～</span>
+            <div style={{ position: 'absolute', left: 238, top: 28 }}>{date(e2, setE2, `${p.label2}終了`)}</div>
+            <div style={{ position: 'absolute', left: 359, top: 28 }}>{btn('表示', () => void show(2))}</div>
+          </div>
         }
       />
       <MessageDialog messages={messages} onClose={setMessages} />

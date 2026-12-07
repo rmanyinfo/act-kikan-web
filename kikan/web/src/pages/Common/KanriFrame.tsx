@@ -49,6 +49,12 @@ interface Props {
    * 2026/12/07 現行アプリとの見比べで追加
    */
   afterTemplate?: ReactNode
+  /**
+   * 右の出力ボタンの段（現行 PanelReportButtons）を、現行の座標どおりに置くとき（No.51・52：505×56 の中に cmbExcel・CSV書出・チェック出力・終了）。
+   * select は帳票テンプレートの選択、out は出力、close は終了。渡すと、ふつうの並び（選択・印刷〜CSV・extra・終了）の代わりにこれを出す。
+   * 2026/12/07 現行アプリとの見比べで追加
+   */
+  reportBox?: { w: number; h: number; render: (parts: { select: ReactNode; out: (m: KanriOut) => void; close: () => void; btn: (label: string, on: () => void, w?: number) => ReactNode }) => ReactNode }
 }
 
 export default function KanriFrame(p: Props) {
@@ -72,6 +78,26 @@ export default function KanriFrame(p: Props) {
     if (pick !== p.template) p.onTemplate(pick)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.templates])
+
+  // 帳票テンプレートの選択（現行 cmbExcel）。reportBox の画面では現行の座標の所に置く
+  const templateSelect = (
+    <select
+      className="win-input"
+      style={{ width: 156, height: 22, display: p.hideTemplate ? 'none' : undefined }}
+      value={p.template}
+      aria-label="帳票テンプレート"
+      onChange={(e) => {
+        localStorage.setItem(key, e.target.value)
+        p.onTemplate(e.target.value)
+      }}
+    >
+      {p.templates.map((t) => (
+        <option key={t} value={t}>
+          {t}
+        </option>
+      ))}
+          </select>
+  )
 
   const btn = (label: string, on: () => void) => (
     <Button size="sm" variant="light" className="border" style={{ width: 75, height: 22, padding: 0 }} onClick={on}>
@@ -100,34 +126,32 @@ export default function KanriFrame(p: Props) {
         <div className={`d-flex align-items-center gap-2${p.afterTemplate ? '' : ' flex-grow-1'}`} style={{ fontSize: 12 }}>
           {p.other}
         </div>
-        <select
-          className="win-input"
-          style={{ width: 156, height: 22, display: p.hideTemplate ? 'none' : undefined }}
-          value={p.template}
-          aria-label="帳票テンプレート"
-          onChange={(e) => {
-            localStorage.setItem(key, e.target.value)
-            p.onTemplate(e.target.value)
-          }}
-        >
-          {p.templates.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
+        {p.reportBox && (
+          <div style={{ position: 'relative', width: p.reportBox.w, height: p.reportBox.h, flexShrink: 0, fontSize: 12 }}>
+            {p.reportBox.render({ select: templateSelect, out: (m) => p.onOutput(m, view.current), close: p.onClose, btn: (label, on, w) => (
+              <Button size="sm" variant="light" className="border" style={{ width: w ?? 75, height: 22, padding: 0 }} onClick={on}>
+                {label}
+              </Button>
+            ) })}
+          </div>
+        )}
+        {!p.reportBox && templateSelect}
         {p.afterTemplate && (
           <>
             {p.afterTemplate}
             <span className="flex-grow-1" />
           </>
         )}
-        {!p.hide?.includes('print') && btn('印刷', () => p.onOutput('print', view.current))}
-        {!p.hide?.includes('excel') && btn('Excel書出', () => p.onOutput('excel', view.current))}
-        {!p.hide?.includes('pdf') && btn('PDF書出', () => p.onOutput('pdf', view.current))}
-        {!p.hide?.includes('csv') && btn('CSV書出', () => p.onOutput('csv', view.current))}
-        {p.extra}
-        {btn('終了', p.onClose)}
+        {!p.reportBox && (
+          <>
+            {!p.hide?.includes('print') && btn('印刷', () => p.onOutput('print', view.current))}
+            {!p.hide?.includes('excel') && btn('Excel書出', () => p.onOutput('excel', view.current))}
+            {!p.hide?.includes('pdf') && btn('PDF書出', () => p.onOutput('pdf', view.current))}
+            {!p.hide?.includes('csv') && btn('CSV書出', () => p.onOutput('csv', view.current))}
+            {p.extra}
+            {btn('終了', p.onClose)}
+          </>
+        )}
       </div>
       {p.below && <div style={{ height: p.belowHeight ?? 0, position: 'relative', flexShrink: 0, overflowX: 'auto', overflowY: 'hidden' }}>{p.below}</div>}
       {/* 一覧は「管理帳票」のタブの中（現行 MainTabControl の TabPage1。Text は各画面で「管理帳票」） */}
