@@ -1417,7 +1417,8 @@ export default function No023SeikyuJoho({ user, yoyano: argYoyano, seino: argSei
           onChange: (v) => setEf((x) => ({ ...x, [ek]: ek === 'seitel' ? v.replace(/[\r\n]/g, '').replace(/[^0-9-]/g, '') : v.replace(/[\r\n]/g, '') })),
         }
       }
-      return { value: seikyu ? String(seikyu[ek as keyof typeof seikyu] ?? '') : '' }
+      // 2026/12/07 現行アプリとの見比べ：修正・作成のとき以外は読み取り専用（現行 SubSeikyuInfoDispSet(contents_no_used)：ReadOnly = True で灰色）
+      return { value: seikyu ? String(seikyu[ek as keyof typeof seikyu] ?? '') : '', readOnly: true }
     }
     switch (c.n) {
       // 検索
