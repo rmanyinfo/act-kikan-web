@@ -204,16 +204,24 @@ export default function No082Siyoryo({ onClose }: Props) {
   const grid = (
     <div className="kanri-grid" style={{ width: '100%', height: '100%' }}>
       <table style={{ tableLayout: 'fixed' }}>
+        {/* 2026/12/07 現行アプリとの見比べ：見出しは現行 frmMain.Designer.vb の列（btnSele「選択」60・txtSisecd「コード」70・txtHeyanm「部屋名」160） */}
+        <thead>
+          <tr>
+            <th style={{ width: 60, cursor: 'default' }}>選択</th>
+            <th style={{ width: 70, cursor: 'default' }}>コード</th>
+            <th style={{ width: 160, cursor: 'default' }}>部屋名</th>
+          </tr>
+        </thead>
         <tbody>
           {rooms.map((r) => (
             <tr key={r.heyacd} className={r.heyacd === heyacd ? 'selected' : undefined}>
-              <td style={{ width: 50 }}>
+              <td style={{ width: 60 }}>
                 <GridButton onClick={() => void select(r.heyacd)}>
                   選択
                 </GridButton>
               </td>
-              <td style={{ width: 50 }}>{r.heyacd}</td>
-              <td style={{ width: 200 }}>{r.heyanm}</td>
+              <td style={{ width: 70 }}>{r.heyacd}</td>
+              <td style={{ width: 160 }}>{r.heyanm}</td>
             </tr>
           ))}
         </tbody>
