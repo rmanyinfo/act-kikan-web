@@ -447,12 +447,14 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
         return { value: mode === 'modify' ? ymdSlash(f.entymd) : '' }
       case 'txtRewtmd':
         return { value: mode === 'modify' ? ymdSlash(f.rewtmd) : '' }
+      // 2026/12/07 現行アプリとの見比べ：非表示除く・取消済非表示・見積のみ登録 非表示は pnlDetail の中（GroupBox3 も pnlDetail の中）なので、
+      // 顧客を読む前（現行 pnlDetail.Enabled = False）は押せない
       case 'chkTDisp':
-        return { checked: hideDel, onCheck: setHideDel }
+        return { checked: hideDel, onCheck: setHideDel, disabled: locked }
       case 'chkTDispY':
-        return { checked: hideTorikeshi, onCheck: setHideTorikeshi }
+        return { checked: hideTorikeshi, onCheck: setHideTorikeshi, disabled: locked }
       case 'chkTDispYM':
-        return { checked: hideMitumori, onCheck: setHideMitumori }
+        return { checked: hideMitumori, onCheck: setHideMitumori, disabled: locked }
     }
     return undefined
   }
@@ -525,7 +527,8 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
         <thead>
           <tr>
             {/* 現行：更新日・登録日は非表示、先頭に「編集」ボタン */}
-            {[['', 50], ['No.', 40], ['氏名', 150], ['氏名カナ', 150], ['所属', 150], ['TEL', 110], ['FAX', 110], ['携帯', 110], ['メール1', 170], ['メール2', 170], ['住所No', 60], ['非表示', 50]].map(([h, w]) => (
+            {/* 2026/12/07 現行アプリとの見比べ：見出しは「編集」（現行 colBtnEdit.Name = "編集"。HeaderText が空なので Name が出る）、幅 39 */}
+            {[['編集', 39], ['No.', 40], ['氏名', 150], ['氏名カナ', 150], ['所属', 150], ['TEL', 110], ['FAX', 110], ['携帯', 110], ['メール1', 170], ['メール2', 170], ['住所No', 60], ['非表示', 50]].map(([h, w]) => (
               <th key={String(h)} style={{ width: Number(w), cursor: 'default' }}>
                 {h}
               </th>
@@ -563,7 +566,8 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
       <table style={{ tableLayout: 'fixed' }}>
         <thead>
           <tr>
-            <th style={{ width: 50, cursor: 'default' }} />
+            {/* 2026/12/07 現行アプリとの見比べ：見出しは「編集」（現行 colBtnEdit.Name = "編集"、幅 80） */}
+            <th style={{ width: 80, cursor: 'default' }}>編集</th>
             <th style={{ width: 80, cursor: 'default' }}>事故ｺｰﾄﾞ</th>
             <th style={{ width: 100, cursor: 'default' }}>登録日</th>
             <th style={{ width: 900, cursor: 'default' }}>違反内容</th>

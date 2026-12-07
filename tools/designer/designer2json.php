@@ -29,6 +29,24 @@ if ($file === null || ! is_file($file)) {
 $text = (string) file_get_contents($file);
 $text = preg_replace('/^\xEF\xBB\xBF/', '', $text);
 $lines = preg_split('/\r?\n/', $text);
+// 2026-12-07 現行アプリとの見比べ（No.14「業種：」「留意区分：」が無い）で見つけた：InitializeComponent の中で
+// 「Dim Label5 As System.Windows.Forms.Label」と宣言した部品（Me. の付かない部品）を拾っていなかった。
+// こういう部品の行は「Me.」を付けて、ほかの部品と同じに読む
+$locals = [];
+foreach ($lines as $ln) {
+    if (preg_match('/^\s*Dim (\w+) As System\.Windows\.Forms\.\w+/u', $ln, $m)) {
+        $locals[] = $m[1];
+    }
+}
+if ($locals !== []) {
+    $alt = implode('|', array_map(static fn ($x) => preg_quote($x, '/'), $locals));
+    foreach ($lines as &$ln) {
+        // 行の頭（Label5.Text = …・Label5 = New …）と Controls.Add(Label5) の中
+        $ln = preg_replace('/^(\s*)(' . $alt . ')\b(?=\s*[.=])/u', '$1Me.$2', $ln) ?? $ln;
+        $ln = preg_replace('/Controls\.Add\((' . $alt . ')\)/u', 'Controls.Add(Me.$1)', $ln) ?? $ln;
+    }
+    unset($ln);
+}
 
 $ctl = [];
 $parent = [];
