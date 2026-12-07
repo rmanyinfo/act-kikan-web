@@ -8,6 +8,7 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Settings;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -70,6 +71,9 @@ class CellReport
 
     private static bool $streamNext = false;
 
+    /** セルを置いておく場所（書き終わったページのセルを小さくする。2026/12/07 No.31 のひと月分の Excel がメモリの上限を超えていたため） */
+    private CompactCellCache $cells;
+
     /** @var \WeakMap<Spreadsheet, string>|null */
     private static ?\WeakMap $streamed = null;
 
@@ -79,7 +83,15 @@ class CellReport
             // 現行：MessageBox.Show(tmpPath & "が存在しません。")
             throw new RuntimeException(basename($templatePath) . 'が存在しません。');
         }
-        $this->book = IOFactory::load($templatePath);
+        // 2026/12/07 太田さん回答 No.103（Excel はひと月まで）：ひと月分が出るように、セルを CompactCellCache に置く（このブックだけ。ほかの Excel は今までどおり）
+        $this->cells = new CompactCellCache();
+        $prevCache = Settings::getCache();
+        Settings::setCache($this->cells);
+        try {
+            $this->book = IOFactory::load($templatePath);
+        } finally {
+            Settings::setCache($prevCache);
+        }
         foreach ($this->book->getWorksheetIterator() as $ws) {
             // 2026-12-04 値から大きく離れた書式だけのセルを外す（No.58 のテンプレートで印刷用の HTML が作れなかった）
             ReportService::dropFarCells($ws);
@@ -105,6 +117,7 @@ class CellReport
             $this->markers[$title] = $found;
             $this->markersAll[$title] = $all;
         }
+        $this->cells->compact();
         if (self::$streamNext) {
             self::$streamNext = false;
             $this->htmlPages = [];
@@ -305,6 +318,8 @@ class CellReport
         if ($this->htmlPages !== null) {
             $this->flushHtml($this->sheet);
         }
+        // 書き終わったページのセルを小さくする（2026/12/07）
+        $this->cells->compact();
         $this->sheet = null;
     }
 
