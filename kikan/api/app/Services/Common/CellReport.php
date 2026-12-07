@@ -139,6 +139,20 @@ class CellReport
         $this->filled = [];
     }
 
+    /**
+     * テンプレートの書式の文字を置き換える（ページを作る前に呼ぶ。作ったページはこの書式で出る）。
+     * 2026/12/07 太田さん回答 No.102（催物予定表の「平成」を令和に）で足した
+     */
+    public function replaceFormat(string $from, string $to): void
+    {
+        foreach ($this->book->getCellXfCollection() as $xf) {
+            $nf = $xf->getNumberFormat();
+            if (str_contains($nf->getFormatCode(), $from)) {
+                $nf->setFormatCode(str_replace($from, $to, $nf->getFormatCode()));
+            }
+        }
+    }
+
     /** 今のページにその「**名前」があるか */
     public function has(string $name): bool
     {

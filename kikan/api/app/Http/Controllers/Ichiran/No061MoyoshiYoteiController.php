@@ -130,6 +130,10 @@ class No061MoyoshiYoteiController extends Controller
     private function print(string $path, string $sheet, array $rows, string $tpl, string $ym): Spreadsheet
     {
         $x = new CellReport($path);
+        // 2026/12/07 太田さん回答 No.102「令和に修正願います」（古屋さん依頼「進めてください」）：
+        // テンプレートの年月の書式は「"平成"e"年"m"月"」（平成が決まった文字）で、2026 年 11 月が「平成8年11月」と出ていた。
+        // 現行の Excel も同じ表示だが、Web 版は元号を日付から出す書式（ggge）にする。テンプレートは触らず、出力するときに書式だけ替える
+        $x->replaceFormat('"平成"e', '[$-411]ggge');
         $dansu = $x->var('**段数', 1);
         $year = (int) substr($ym, 0, 4);
         $month = (int) substr($ym, 4, 2);
