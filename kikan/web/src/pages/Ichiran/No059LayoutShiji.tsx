@@ -115,18 +115,10 @@ export default function No059LayoutShiji({ user, onClose }: { user?: LoginUser; 
         onClose={onClose}
         onMessage={(t, m) => say(m, t)}
         noSort
-        other={
+        // 2026/12/07 現行アプリとの見比べ：現行は「表示」・担当者が PanelReportButtons（帳票テンプレートの選択のすぐ右）にある
+        afterTemplate={
           <>
-            <span>対象年月日：</span>
-            <select className="win-input" style={{ width: 100, height: 22 }} value={ymd} aria-label="対象年月日" onChange={(ev) => setYmd(ev.target.value)}>
-              {ymd === '' && <option value=""></option>}
-              {days.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-            <button type="button" className="btn btn-light btn-sm border" style={{ width: 75, height: 23, padding: 0 }} onClick={() => void show()}>
+            <button type="button" className="btn btn-light btn-sm border" style={{ width: 52, height: 23, padding: 0 }} onClick={() => void show()}>
               表示
             </button>
             {/* 現行 cmbtanto（担当者。帳票の「担当者」に書く） */}
@@ -135,6 +127,19 @@ export default function No059LayoutShiji({ user, onClose }: { user?: LoginUser; 
               {tantoList.map((t) => (
                 <option key={t} value={t}>
                   {t}
+                </option>
+              ))}
+            </select>
+          </>
+        }
+        other={
+          <>
+            <span>対象年月日：</span>
+            <select className="win-input" style={{ width: 100, height: 22 }} value={ymd} aria-label="対象年月日" onChange={(ev) => setYmd(ev.target.value)}>
+              {ymd === '' && <option value=""></option>}
+              {days.map((d) => (
+                <option key={d} value={d}>
+                  {d}
                 </option>
               ))}
             </select>

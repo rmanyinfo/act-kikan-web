@@ -108,15 +108,20 @@ export default function No046KanpuIchiran({ user, onClose }: { user?: LoginUser;
         onOutput={(m, v) => void output(m, v)}
         onClose={onClose}
         onMessage={(t, m) => say(m, t)}
+        // 2026/12/07 現行アプリとの見比べ：現行は「表示」が PanelReportButtons（帳票テンプレートの選択のすぐ右）にある
+        afterTemplate={
+          <>
+            <button type="button" className="btn btn-light btn-sm border" style={{ height: 23 }} onClick={() => void show(tpl)}>
+              表示
+            </button>
+          </>
+        }
         other={
           <>
             <span>期間指定：</span>
             {date(s, (v) => (setS(v), setE(v)), '還付発生日の開始')}
             <span>～</span>
             {date(e, setE, '還付発生日の終了')}
-            <button type="button" className="btn btn-light btn-sm border" style={{ height: 23 }} onClick={() => void show(tpl)}>
-              表示
-            </button>
           </>
         }
       />

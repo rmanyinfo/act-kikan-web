@@ -102,13 +102,20 @@ export default function No045NyukinzumigakuMisyori({ user, onClose }: { user?: L
         onOutput={(m, v) => void output(m, v)}
         onClose={onClose}
         onMessage={(t, m) => say(m, t)}
-        other={
+        // 2026/12/07 現行アプリとの見比べ：現行は「表示」が PanelReportButtons（帳票テンプレートの選択のすぐ右）にある
+        afterTemplate={
           <>
-            <span>基準日：</span>
-            <WinDate style={{ width: 120, height: 22 }} value={kijun} label="基準日" onChange={(v) => setKijun(v)} onKeyDown={(e) => e.key === 'Enter' && void show()} />
             <button type="button" className="btn btn-light btn-sm border" style={{ height: 23 }} onClick={() => void show()}>
               表示
             </button>
+          </>
+        }
+        other={
+          <>
+            {/* 2026/12/07 現行アプリとの見比べ：現行の文字は「使用終了日：」［日付］「以前」（FormNyukinzumigakuMisyoriIchiran の Label1・Label2） */}
+            <span>使用終了日：</span>
+            <WinDate style={{ width: 120, height: 22 }} value={kijun} label="使用終了日" onChange={(v) => setKijun(v)} onKeyDown={(e) => e.key === 'Enter' && void show()} />
+            <span>以前</span>
           </>
         }
       />

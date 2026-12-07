@@ -43,6 +43,12 @@ interface Props {
   /** ボタンの段の下に足す段（現行の pnlOther2 など、画面ごとに Dock = Top で足したパネル）と、その高さ。2026-12-04 No.53 施設使用料集計で追加 */
   below?: ReactNode
   belowHeight?: number
+  /**
+   * 帳票テンプレートの選択のすぐ右に置くもの（現行で「表示」が PanelReportButtons にある画面：No.45・46・47・59・61）。
+   * 渡すと、条件・テンプレートの選択・これの順に左から並べ、出力ボタンは右へ寄せる（現行 PanelReportButtons の cmbExcel・btnDisp・btnPrint の位置）。
+   * 2026/12/07 現行アプリとの見比べで追加
+   */
+  afterTemplate?: ReactNode
 }
 
 export default function KanriFrame(p: Props) {
@@ -91,7 +97,7 @@ export default function KanriFrame(p: Props) {
         >
           列固定
         </button>
-        <div className="d-flex align-items-center gap-2 flex-grow-1" style={{ fontSize: 12 }}>
+        <div className={`d-flex align-items-center gap-2${p.afterTemplate ? '' : ' flex-grow-1'}`} style={{ fontSize: 12 }}>
           {p.other}
         </div>
         <select
@@ -110,6 +116,12 @@ export default function KanriFrame(p: Props) {
             </option>
           ))}
         </select>
+        {p.afterTemplate && (
+          <>
+            {p.afterTemplate}
+            <span className="flex-grow-1" />
+          </>
+        )}
         {!p.hide?.includes('print') && btn('印刷', () => p.onOutput('print', view.current))}
         {!p.hide?.includes('excel') && btn('Excel書出', () => p.onOutput('excel', view.current))}
         {!p.hide?.includes('pdf') && btn('PDF書出', () => p.onOutput('pdf', view.current))}

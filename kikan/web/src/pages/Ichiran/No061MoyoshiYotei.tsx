@@ -111,6 +111,14 @@ export default function No061MoyoshiYotei({ user, onClose }: { user?: LoginUser;
         onClose={onClose}
         onMessage={(t, m) => say(m, t)}
         noSort
+        // 2026/12/07 現行アプリとの見比べ：現行は「表示」が PanelReportButtons（帳票テンプレートの選択のすぐ右）にある
+        afterTemplate={
+          <>
+            <button type="button" className="btn btn-light btn-sm border" style={{ width: 75, height: 23, padding: 0 }} onClick={() => void show()}>
+              表示
+            </button>
+          </>
+        }
         other={
           <>
             <span>対象年月：</span>
@@ -122,9 +130,6 @@ export default function No061MoyoshiYotei({ user, onClose }: { user?: LoginUser;
                 </option>
               ))}
             </select>
-            <button type="button" className="btn btn-light btn-sm border" style={{ width: 75, height: 23, padding: 0 }} onClick={() => void show()}>
-              表示
-            </button>
           </>
         }
       />
