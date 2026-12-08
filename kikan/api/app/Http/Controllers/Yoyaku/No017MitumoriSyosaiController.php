@@ -10,6 +10,7 @@ use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
 use App\Repositories\Yoyaku\No011ShisetuYoyakuSyosaiRepository;
 use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Yoyaku\No011\BihinService;
+use App\Services\Yoyaku\No011\SyosaiHyojiService;
 use App\Services\Yoyaku\No011\SyosaiTourokuService;
 use App\Services\Yoyaku\No011\SyoshituService;
 use App\Services\Yoyaku\No011\TaheyaKiseiService;
@@ -38,8 +39,9 @@ class No017MitumoriSyosaiController extends No011ShisetuYoyakuSyosaiController
         ZatuService $zatu,
         BihinService $bihin,
         TaheyaKiseiService $taheya,
+        SyosaiHyojiService $hyoji,
     ) {
-        parent::__construct($repo, $yoyaku, $master, $ryokin, $koshinRepo, $touroku, $syoshitu, $zatu, $bihin, $taheya);
+        parent::__construct($repo, $yoyaku, $master, $ryokin, $koshinRepo, $touroku, $syoshitu, $zatu, $bihin, $taheya, $hyoji);
         $this->forMitu();
     }
 }
