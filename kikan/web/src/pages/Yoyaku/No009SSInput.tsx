@@ -24,7 +24,7 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import layoutJson from '../../layouts/no009.json'
-import { useEnterNext } from '../Common/useEnterNext'
+import { useEnterNext } from '../../lib/useEnterNext'
 import GridButton from '../../components/GridButton'
 
 const TITLE = 'サポートサービス入力'

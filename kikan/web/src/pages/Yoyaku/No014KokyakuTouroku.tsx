@@ -27,7 +27,7 @@ import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../com
 import MessageDialog from '../../components/MessageDialog'
 import layout from '../../layouts/no014.json'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
-import { useEnterNext } from '../Common/useEnterNext'
+import { useEnterNext } from '../../lib/useEnterNext'
 import No014IhanDialog from './No014IhanDialog'
 import No014SeikyuJDialog from './No014SeikyuJDialog'
 import No014TantoDialog from './No014TantoDialog'

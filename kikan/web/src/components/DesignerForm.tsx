@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CompositionEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react'
 import { Button } from 'react-bootstrap'
 import type { Message } from '../api'
-import { focusableElements, moveFocus } from '../pages/Common/useEnterNext'
+import { focusableElements, moveFocus } from '../lib/useEnterNext'
 import { applyLimit } from './inputLimit'
 import MessageDialog from './MessageDialog'
 import { Pos, PosGroup, ptPx } from './Pos'

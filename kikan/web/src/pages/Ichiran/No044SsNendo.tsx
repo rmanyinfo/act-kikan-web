@@ -13,7 +13,7 @@ import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import layoutJson from '../../layouts/no044.json'
-import { downloadFile, openPrintPreview } from '../Common/download'
+import { downloadFile, openPrintPreview } from '../../lib/download'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 
 const TITLE = 'サポートサービス月別集計'

@@ -21,7 +21,7 @@ import DesignerForm, { keyOf, type DCtl, type DLayout, type FieldBind } from '..
 import MessageDialog from '../../components/MessageDialog'
 import { PosLabel } from '../../components/Pos'
 import layout from '../../layouts/no082.json'
-import { downloadFile } from '../Common/download'
+import { downloadFile } from '../../lib/download'
 import GridButton from '../../components/GridButton'
 
 const TITLE = '使用料金マスタ メンテナンス'

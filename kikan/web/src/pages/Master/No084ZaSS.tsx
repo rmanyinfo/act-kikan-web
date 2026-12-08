@@ -18,7 +18,7 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import layout from '../../layouts/no084.json'
-import { downloadFile } from '../Common/download'
+import { downloadFile } from '../../lib/download'
 import No084AddDialog, { type AddedRow } from './No084AddDialog'
 import GridButton from '../../components/GridButton'
 

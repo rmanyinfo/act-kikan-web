@@ -14,7 +14,7 @@ import { ApiError, type LoginUser, type Message } from '../../api'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import layoutJson from '../../layouts/no062.json'
-import { downloadFile } from '../Common/download'
+import { downloadFile } from '../../lib/download'
 import { Form062, initialState, type FormState } from './no062Form'
 
 const TITLE = '項目指定データ抽出'

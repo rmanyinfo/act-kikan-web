@@ -27,7 +27,7 @@ import No018MitumoriSyokai from './No018MitumoriSyokai'
 import No011ShisetuYoyakuSyosai from './No011ShisetuYoyakuSyosai'
 import No009SSInput from './No009SSInput'
 import no018Layout from '../../layouts/no018.json'
-import { downloadFile, openPrintPreview } from '../Common/download'
+import { downloadFile, openPrintPreview } from '../../lib/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 
 const TITLE = '見積作成'

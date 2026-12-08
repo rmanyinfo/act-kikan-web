@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import MessageDialog from '../../components/MessageDialog'
-import { downloadFile, openPrintPreview, excelMonthMessage } from '../Common/download'
+import { downloadFile, openPrintPreview, excelMonthMessage } from '../../lib/download'
 import KanriFrame, { toColumns, withIndex, type KanriCol, type KanriOut } from '../Common/KanriFrame'
 import type { KanriRow } from '../Common/KanriList'
 import WinDate from '../../components/WinDate'

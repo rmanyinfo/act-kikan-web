@@ -18,7 +18,7 @@ import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../com
 import MessageDialog from '../../components/MessageDialog'
 import layout from '../../layouts/no015.json'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
-import { useEnterNext } from '../Common/useEnterNext'
+import { useEnterNext } from '../../lib/useEnterNext'
 
 const TITLE = '顧客照会'
 const API = '/yoyaku/no015'

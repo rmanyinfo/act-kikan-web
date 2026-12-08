@@ -20,7 +20,7 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import MessageDialog from '../../components/MessageDialog'
 import { Pos, PosLabel, WinCanvas, WinColor } from '../../components/Pos'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
-import { useEnterNext } from '../Common/useEnterNext'
+import { useEnterNext } from '../../lib/useEnterNext'
 
 const TITLE = 'コードマスタ メンテナンス'
 const API = '/master/no078'

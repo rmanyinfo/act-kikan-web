@@ -16,7 +16,7 @@ import MessageDialog from '../../components/MessageDialog'
 import WinDialog from '../../components/WinDialog'
 import layoutJson from '../../layouts/no042.json'
 import printLayoutJson from '../../layouts/no042print.json'
-import { downloadFile, openPrintPreview } from '../Common/download'
+import { downloadFile, openPrintPreview } from '../../lib/download'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 
 const API = '/ichiran/no042'

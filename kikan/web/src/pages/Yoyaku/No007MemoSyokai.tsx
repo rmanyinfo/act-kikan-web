@@ -19,7 +19,7 @@ import WinDialog from '../../components/WinDialog'
 import layout from '../../layouts/no007.json'
 import no006Layout from '../../layouts/no006.json'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
-import { useEnterNext } from '../Common/useEnterNext'
+import { useEnterNext } from '../../lib/useEnterNext'
 import No006DaicyoMemo, { type MemoOpen } from './No006DaicyoMemo'
 
 const TITLE = 'メモ照会'

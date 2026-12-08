@@ -2,7 +2,7 @@
 // 現行は SaveFileDialog（保存先を選ぶ画面）でデスクトップに保存していた。
 // Web版ではブラウザのダウンロード（保存先はブラウザの設定どおり）になる。
 // 2026-12-01 古屋さん依頼「共通部品②」
-import { ApiError, type Message } from '../../api'
+import { ApiError, type Message } from '../api'
 
 function xsrfToken(): string {
   const hit = document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))

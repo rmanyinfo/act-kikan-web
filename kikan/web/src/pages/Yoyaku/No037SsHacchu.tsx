@@ -20,8 +20,8 @@ import MessageDialog from '../../components/MessageDialog'
 import WinDialog from '../../components/WinDialog'
 import layoutJson from '../../layouts/no037.json'
 import printLayoutJson from '../../layouts/no037print.json'
-import { downloadFile, openPrintPreview } from '../Common/download'
-import { useEnterNext } from '../Common/useEnterNext'
+import { downloadFile, openPrintPreview } from '../../lib/download'
+import { useEnterNext } from '../../lib/useEnterNext'
 
 const API = '/yoyaku/no037'
 const layout = layoutJson as DLayout

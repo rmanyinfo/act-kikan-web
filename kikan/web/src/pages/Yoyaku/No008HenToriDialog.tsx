@@ -17,7 +17,7 @@ import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../com
 import MessageDialog from '../../components/MessageDialog'
 import WinDialog from '../../components/WinDialog'
 import layout from '../../layouts/no008_FormHenToriMouOut.json'
-import { downloadFile, openPrintPreview } from '../Common/download'
+import { downloadFile, openPrintPreview } from '../../lib/download'
 
 export interface HtmRow {
   eda: string

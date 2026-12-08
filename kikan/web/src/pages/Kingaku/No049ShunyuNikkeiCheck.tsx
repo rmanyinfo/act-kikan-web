@@ -17,7 +17,7 @@ import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../com
 import MessageDialog from '../../components/MessageDialog'
 import { Pos } from '../../components/Pos'
 import layoutJson from '../../layouts/no049.json'
-import { downloadFile, openPrintPreview } from '../Common/download'
+import { downloadFile, openPrintPreview } from '../../lib/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 import GridButton from '../../components/GridButton'
 

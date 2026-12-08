@@ -12,7 +12,7 @@ import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import layoutJson from '../../layouts/no034.json'
-import { downloadFile, openPrintPreview } from '../Common/download'
+import { downloadFile, openPrintPreview } from '../../lib/download'
 
 const TITLE = 'Ａゾーン冷暖房指示書'
 const API = '/ichiran/no034'

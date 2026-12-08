@@ -1,7 +1,7 @@
 // コード・施設・部屋マスタの読込（API：/api/common/*）
 // 画面のコンボボックスなどで使う。読むだけ。
 // 2026-12-01 古屋さん依頼（共通部品①：コード・施設・部屋マスタの読込）
-import { apiGet } from '../../api'
+import { apiGet } from '../api'
 
 /** コードマスタ（m_code）の1行。pass は返ってこない */
 export interface CodeRow {

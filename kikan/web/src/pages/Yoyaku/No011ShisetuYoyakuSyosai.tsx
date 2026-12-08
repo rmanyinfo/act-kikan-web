@@ -37,7 +37,7 @@ import No011TaheyaKiseiDialog from './No011TaheyaKiseiDialog'
 import No006DaicyoMemo, { type SiseHeya } from './No006DaicyoMemo'
 import WinDialog from '../../components/WinDialog'
 import no006Layout from '../../layouts/no006.json'
-import { downloadFile, openPrintPreview } from '../Common/download'
+import { downloadFile, openPrintPreview } from '../../lib/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 
 const TITLE11 = '予約詳細'

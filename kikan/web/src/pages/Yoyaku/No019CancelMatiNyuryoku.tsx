@@ -19,7 +19,7 @@ import MessageDialog from '../../components/MessageDialog'
 import WinDialog from '../../components/WinDialog'
 import layout from '../../layouts/no019.json'
 import no015Layout from '../../layouts/no015.json'
-import { useEnterNext } from '../Common/useEnterNext'
+import { useEnterNext } from '../../lib/useEnterNext'
 import No015KokyakuSyokai from './No015KokyakuSyokai'
 
 const TITLE = 'キャンセル待ち入力'
