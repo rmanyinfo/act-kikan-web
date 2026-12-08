@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Repositories\Yoyaku\MitumoriSakuseiRepository;
-use App\Services\Yoyaku\MitumoriSakusei;
-use App\Services\Yoyaku\MitumoriSakuseiStop;
+use App\Repositories\Common\Yoyaku\MitumoriSakuseiRepository;
+use App\Services\Common\Yoyaku\MitumoriSakusei;
+use App\Services\Common\Yoyaku\MitumoriSakuseiStop;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 

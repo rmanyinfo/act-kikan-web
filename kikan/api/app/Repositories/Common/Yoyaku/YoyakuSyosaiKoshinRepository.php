@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Repositories\Yoyaku;
+namespace App\Repositories\Common\Yoyaku;
 
 use App\Exceptions\DbException;
 use App\Repositories\Common\BaseRepository;
@@ -11,7 +11,7 @@ use RuntimeException;
 /**
  * 予約詳細の更新（現行 f_yoyakusyosaiDAO.UpdateYoyakuSyosaiMainTrn とその中で呼ぶ DAO）の DB の読み書き
  *
- * ・SQL は現行の Resources をそのまま写した resources/sql/Yoyaku/SyosaiKoshin/*.sql を使う。
+ * ・SQL は現行の Resources をそのまま写した resources/sql/Common/Yoyaku/SyosaiKoshin/*.sql を使う。
  * ・1行まるごと読んで、変えて、まるごと書き戻す（現行の構造体と同じ。Update の SQL の :名前 を行から拾って渡す）。
  * ・すべて呼ぶ側のトランザクション（BaseRepository::transaction）の中で使う。
  * No.8 施設予約の登録（区切り4）でも使うので、画面の名前を付けずに置いた。
@@ -19,7 +19,7 @@ use RuntimeException;
  */
 class YoyakuSyosaiKoshinRepository extends BaseRepository
 {
-    private const D = 'Yoyaku/SyosaiKoshin/';
+    private const D = 'Common/Yoyaku/SyosaiKoshin/';
 
     /** 予約状況（f_yoyakujyokyo）の列（現行 YoyakuJyokyoData）。文字の列 */
     public const JYOKYO_STR = [

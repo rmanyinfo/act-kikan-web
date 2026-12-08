@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Yoyaku;
+namespace App\Services\Common\Yoyaku;
 
-use App\Repositories\Yoyaku\MitumoriSakuseiRepository;
+use App\Repositories\Common\Yoyaku\MitumoriSakuseiRepository;
 
 /**
  * 見積作成（現行 btnPrtMitumori_Click の SetMitumoriTable：No.8 施設予約・No.16 見積のみ登録）

@@ -7,9 +7,9 @@ namespace App\Http\Controllers\Yoyaku;
 use App\Exceptions\DbException;
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
-use App\Repositories\Yoyaku\MitumoriRepository;
+use App\Repositories\Yoyaku\No018MitumoriRepository;
 use App\Services\Common\ReportService;
-use App\Services\Yoyaku\MitumoriPrint;
+use App\Services\Yoyaku\No018MitumoriPrint;
 use DateTimeImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,7 +32,7 @@ class No018MitumoriSyokaiController extends Controller
 {
     private const TITLE = '見積照会';
 
-    public function __construct(private readonly MitumoriRepository $repo)
+    public function __construct(private readonly No018MitumoriRepository $repo)
     {
     }
 
@@ -151,15 +151,15 @@ class No018MitumoriSyokaiController extends Controller
         foreach ((array) $r->input('biko1', []) as $k => $v) {
             $biko1[(string) $k] = (string) $v;
         }
-        $dt = MitumoriPrint::table($rows, $biko1);
+        $dt = No018MitumoriPrint::table($rows, $biko1);
         $biko2 = (string) $r->input('biko2', '');
         $ast = (bool) $r->input('ast', false);
-        $p = new MitumoriPrint();
+        $p = new No018MitumoriPrint();
         // No.38 サポートサービス見積照会（現行 Act.SS.Yoyaku.MitumoriSyokai）の帳票の書き方（2026-12-04 古屋さん依頼「サポート：No.38 サポートサービス見積照会」）
         $p->ss = (string) $r->input('variant', '') === 'ss';
         $now = new DateTimeImmutable();
         $book = $kind === 'meisai' ? $p->meisai($dt, $biko2, $ast, $now) : $p->mitumori($dt, $biko2, $ast, $now);
-        $name = $kind === 'meisai' ? MitumoriPrint::SHEET_MEISAI : MitumoriPrint::SHEET_MITU;
+        $name = $kind === 'meisai' ? No018MitumoriPrint::SHEET_MEISAI : No018MitumoriPrint::SHEET_MITU;
 
         return $format === 'html' ? $report->htmlResponse($book, true) : $report->xlsxResponse($book, $name);
     }
@@ -176,7 +176,7 @@ class No018MitumoriSyokaiController extends Controller
             return null;
         }
         try {
-            $rows = MitumoriPrint::table($this->repo->meisai($yoybn, $mitubn));
+            $rows = No018MitumoriPrint::table($this->repo->meisai($yoybn, $mitubn));
         } catch (DbException $e) {
             $messages[] = $e->toMessage();
 

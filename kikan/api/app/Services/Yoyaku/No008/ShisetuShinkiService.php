@@ -7,12 +7,12 @@ namespace App\Services\Yoyaku\No008;
 use App\Exceptions\KikanMessageException;
 use App\Repositories\Common\RyokinMasterRepository;
 use App\Repositories\Yoyaku\No008ShisetuTourokuRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Common\Ryokin\HanteiService;
 use App\Services\Common\Ryokin\RyokinService;
 use App\Services\Common\Ryokin\SiyouryoCalc;
 use App\Services\Common\Ryokin\VbMath;
-use App\Services\Yoyaku\YoyakuJyokyoSyosaiService;
+use App\Services\Common\Yoyaku\YoyakuJyokyoSyosaiService;
 
 /**
  * No.8 施設予約の「採番」と「新規作成」（現行 FormShisetuYoyaku の btnSaiban_Click → YoyakuSaiban、btnNew_Click）

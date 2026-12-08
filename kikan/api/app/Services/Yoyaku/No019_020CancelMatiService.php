@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Yoyaku;
 
-use App\Repositories\Yoyaku\CancelMatiRepository;
+use App\Repositories\Yoyaku\No019_020CancelMatiRepository;
 use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
 
 /**
@@ -12,10 +12,10 @@ use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
  *
  * 2026-12-03 古屋さん依頼「予約の残り No.19・20 キャンセル待ち」
  */
-class CancelMatiService
+class No019_020CancelMatiService
 {
     public function __construct(
-        private readonly CancelMatiRepository $repo,
+        private readonly No019_020CancelMatiRepository $repo,
         private readonly No008ShisetuYoyakuRepository $y8,
     ) {
     }

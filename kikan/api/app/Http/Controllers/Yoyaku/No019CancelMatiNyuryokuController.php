@@ -6,8 +6,8 @@ namespace App\Http\Controllers\Yoyaku;
 
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
-use App\Repositories\Yoyaku\CancelMatiRepository;
-use App\Services\Yoyaku\CancelMatiService;
+use App\Repositories\Yoyaku\No019_020CancelMatiRepository;
+use App\Services\Yoyaku\No019_020CancelMatiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -28,7 +28,7 @@ class No019CancelMatiNyuryokuController extends Controller
 {
     private const TITLE = 'キャンセル待ち入力';
 
-    public function __construct(private readonly CancelMatiRepository $repo, private readonly CancelMatiService $svc)
+    public function __construct(private readonly No019_020CancelMatiRepository $repo, private readonly No019_020CancelMatiService $svc)
     {
     }
 
@@ -134,7 +134,7 @@ class No019CancelMatiNyuryokuController extends Controller
     /** 予約（時間帯が重なる最後の予約。予約が無い・重ならないときは null） */
     private function hit(array $v): ?array
     {
-        $hit = CancelMatiService::lastMatch($this->svc->yoyakuRows($v['siyoub'], $v['sisecd'], $v['heyacd']), $v['siyouh1'], $v['siyouh2']);
+        $hit = No019_020CancelMatiService::lastMatch($this->svc->yoyakuRows($v['siyoub'], $v['sisecd'], $v['heyacd']), $v['siyouh1'], $v['siyouh2']);
 
         return $hit === null || ($hit['ynendo'] === 0 && $hit['yrenbn'] === 0 && $hit['yoyeda'] === 0) ? null : $hit;
     }
@@ -178,7 +178,7 @@ class No019CancelMatiNyuryokuController extends Controller
         if (($v['heyacd'] ?? '') === '') {
             throw new KikanMessageException(self::TITLE, '使用部屋が選択されていません');
         }
-        [$h1, $h2] = CancelMatiService::siyouh($g, $p, $n);
+        [$h1, $h2] = No019_020CancelMatiService::siyouh($g, $p, $n);
         // 備考：現行 ClipCHG（改行を CRLF にそろえる）
         $biko = str_replace("\n", "\r\n", str_replace("\r\n", "\n", (string) ($v['biko'] ?? '')));
 

@@ -8,7 +8,7 @@ use App\Repositories\Common\MasterRepository;
 use App\Repositories\Common\RyokinMasterRepository;
 use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
 use App\Repositories\Yoyaku\No011ShisetuYoyakuSyosaiRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Yoyaku\No011\BihinService;
 use App\Services\Yoyaku\No011\SyosaiTourokuService;
 use App\Services\Yoyaku\No011\SyoshituService;

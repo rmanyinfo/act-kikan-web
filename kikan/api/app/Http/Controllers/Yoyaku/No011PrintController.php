@@ -7,7 +7,7 @@ namespace App\Http\Controllers\Yoyaku;
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
 use App\Services\Common\ReportService;
-use App\Services\Yoyaku\YoyakuPrint;
+use App\Services\Common\Yoyaku\YoyakuPrint;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 

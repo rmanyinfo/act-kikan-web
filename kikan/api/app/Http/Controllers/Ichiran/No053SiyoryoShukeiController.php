@@ -117,6 +117,8 @@ class No053SiyoryoShukeiController extends Controller
             '2' => ' AND f_yoyakukyotu.gyocd = 12',
             default => '',
         };
+        // 読む SQL（名前を組み立てるので、ファイル名を全部書いておく）：resources/sql/Ichiran/No053/
+        //   Read_All_Month.sql・Read_All_Day.sql・Read_Hall_Month.sql・Read_Hall_Day.sql・Read_NotHall_Month.sql・Read_NotHall_Day.sql
         $rows = $this->repo->read($k['sql'] . ($month ? '_Month' : '_Day'), $col, $gyo, $s, $e);
         // DB の数（numeric・bigint は PHP では文字のことがある）を数にする。年月日（「2025/04」）は文字のまま
         $rows = array_map(function ($r) {

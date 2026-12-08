@@ -13,9 +13,9 @@ use App\Repositories\Common\BaseRepository;
  * 現行は値を文字列でつないでいたが、Web版はすべてバインドで渡す。
  * 2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」
  */
-class MemoRepository extends BaseRepository
+class No006_007MemoRepository extends BaseRepository
 {
-    private const D = 'Yoyaku/Memo/';
+    private const D = 'Yoyaku/No006_007/';
 
     /** f_memo の列（書くときに使う） */
     public const COLS = ['taiymd', 'tkbn', 'sisecd', 'heyacd', 'inptim', 'inpcd', 'updtim', 'updcd',
@@ -28,6 +28,7 @@ class MemoRepository extends BaseRepository
      */
     public function codeList(string $cdsyu, string $kind): array
     {
+        // 読む SQL：code_List2.sql・code_List3.sql・code_ListA.sql（$kind で選ぶ。名前を組み立てるので全部書いておく）
         return array_map(fn ($r) => ['cd' => (string) $r['cd'], 'nihong' => (string) ($r['nihong'] ?? '')],
             $this->select($this->sql(self::D . 'code_List' . $kind), ['cdsyu' => $cdsyu]));
     }

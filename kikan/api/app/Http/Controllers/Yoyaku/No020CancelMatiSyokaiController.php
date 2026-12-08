@@ -6,10 +6,10 @@ namespace App\Http\Controllers\Yoyaku;
 
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
-use App\Repositories\Yoyaku\CancelMatiRepository;
+use App\Repositories\Yoyaku\No019_020CancelMatiRepository;
 use App\Services\Common\CellReport;
 use App\Services\Common\ReportService;
-use App\Services\Yoyaku\CancelMatiService;
+use App\Services\Yoyaku\No019_020CancelMatiService;
 use DateTimeImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,7 +32,7 @@ class No020CancelMatiSyokaiController extends Controller
     public const COLS = ['状態', '入力日時', '担当者コード', '担当者名', '予約番号', '予約枝番', '施設コード', '施設名', '部屋コード', '部屋名', '使用日',
         '使用時間帯１', '使用時間帯２', '顧客コード', '顧客名', '連絡者名漢字', '連絡者電話番号', '備考'];
 
-    public function __construct(private readonly CancelMatiRepository $repo, private readonly CancelMatiService $svc)
+    public function __construct(private readonly No019_020CancelMatiRepository $repo, private readonly No019_020CancelMatiService $svc)
     {
     }
 
@@ -154,7 +154,7 @@ class No020CancelMatiSyokaiController extends Controller
             $f = fn ($d) => preg_match('/^(\d{4})-?(\d{2})-?(\d{2})$/', (string) $d, $m) ? "{$m[1]}/{$m[2]}/{$m[3]}" : '';
             $add("(:sta <= 使用日 AND 使用日 <= :end)", ['sta' => $f($range[0]), 'end' => $f($range[1])]);
         }
-        [$h1, $h2] = CancelMatiService::siyouh($g, $p, $n);
+        [$h1, $h2] = No019_020CancelMatiService::siyouh($g, $p, $n);
         if ($h1 === 'Z') {
             $add("(使用時間帯１ = 'Z')");
         } elseif ($h1 !== '') {
@@ -176,7 +176,7 @@ class No020CancelMatiSyokaiController extends Controller
                 $o[$c] = (string) ($row[$c] ?? '');
             }
             // 現行 CheckYoyaku：その日・施設・部屋（分けた部屋・含む部屋も）に時間帯が重なる予約があれば「キャンセル待ち」、なければ「予約可能」
-            $hit = CancelMatiService::lastMatch(
+            $hit = No019_020CancelMatiService::lastMatch(
                 $this->svc->yoyakuRows((int) str_replace('/', '', $o['使用日']), $o['施設コード'], $o['部屋コード']),
                 $o['使用時間帯１'],
                 $o['使用時間帯２'],

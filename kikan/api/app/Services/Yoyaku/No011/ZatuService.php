@@ -7,9 +7,9 @@ namespace App\Services\Yoyaku\No011;
 use App\Exceptions\KikanMessageException;
 use App\Repositories\Common\RyokinMasterRepository;
 use App\Repositories\Yoyaku\No011SubRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Common\Ryokin\VbMath;
-use App\Services\Yoyaku\YoyakuSyosaiKoshinService;
+use App\Services\Common\Yoyaku\YoyakuSyosaiKoshinService;
 
 /**
  * No.11 予約詳細の子画面「雑収入一覧」（現行 FormSubZatu）

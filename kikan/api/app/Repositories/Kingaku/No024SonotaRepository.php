@@ -293,6 +293,7 @@ class No024SonotaRepository extends BaseRepository
 
     public function cyusyaDelete(int $ynendo, int $yrenbn): void
     {
+        // 読む SQL：cyusya_Del_kyotu.sql・cyusya_Del_syosai.sql・cyusya_Del_seikyu.sql・cyusya_Del_nyukin.sql（名前を組み立てるので全部書いておく）
         foreach (['kyotu', 'syosai', 'seikyu', 'nyukin'] as $t) {
             $this->execute(DbException::DELETE, $this->sql(self::D . "cyusya_Del_{$t}"), ['ynendo' => $ynendo, 'yrenbn' => $yrenbn]);
         }

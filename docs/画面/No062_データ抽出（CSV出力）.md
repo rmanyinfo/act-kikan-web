@@ -31,7 +31,7 @@
 | 種類 | 場所 |
 |---|---|
 | 画面 | `pages/Ichiran/No062CsvData.tsx`（`#/ichiran/no062`）・`layouts/no062.json`（Designer.vb から tools/designer/designer2json.php --layout で作った） |
-| チェックの連動 | `pages/Ichiran/no062Form.ts`（現行の CheckedChanged・○○Set・AllChk_○○・LastCHK などを tools/vb2ts/no062_vb2ts.php で機械的に写したもの。手で直さない） |
+| チェックの連動 | `pages/Ichiran/No062CsvDataForm.ts`（現行の CheckedChanged・○○Set・AllChk_○○・LastCHK などを tools/vb2ts/no062_vb2ts.php で機械的に写したもの。手で直さない） |
 | API | `Ichiran/No062CsvDataController`（`POST /api/ichiran/no062/csv`）・`Repositories/Ichiran/No062CsvDataRepository` |
 | CSV の作り方 | `Services/Ichiran/No062CsvData.php`（現行の ○○CSV_OutPut・Create○○Csv・YoyakuKyotu などを tools/vb2php/no062_vb2php.php で機械的に写したもの。手で直さない）・`No062CsvDataBase.php`（画面の値・DB・ファイル）・`No062Table.php`（現行の DataTable の代わり） |
 | SQL | `resources/sql/Ichiran/No062/*.sql`（現行リソースのうち使う 10 本） |
@@ -57,7 +57,7 @@
 | 日付 | 内容 | 結果 |
 |---|---|---|
 | 2026-12-04 | 読むだけ（実 DB）：1 か月・全部の項目で 8 種（顧客／詳細／サポ見積／請求入金／使用日／その他／メモ／顧客のみ）。見出しと行の列の数が同じ・ファイル名・0 件のメッセージ・項目無しのメッセージ・業種と予約段階の条件 | OK |
-| 2026-12-04 | 連動（no062Form.ts）：最初の状態・利用終了日／使用日・サポート選択でほかの枠が使えなくなる・コンボでその他／メモが使えなくなる | OK |
+| 2026-12-04 | 連動（No062CsvDataForm.ts）：最初の状態・利用終了日／使用日・サポート選択でほかの枠が使えなくなる・コンボでその他／メモが使えなくなる | OK |
 | 2026-12-04 | 画面（架空データ）：利用終了日＋予約番号で CSV（ファイル名・メッセージ）、メモで 0 件のメッセージ 2 つ | OK |
 
 ## 記録

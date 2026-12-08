@@ -2,7 +2,7 @@
 //
 // 現行のまま再現したもの：
 //   ・画面の並び・大きさは現行の Designer.vb のまま（layouts/no062.json）
-//   ・チェック（約 440 個）の連動・使える／使えないは、現行のコードを機械的に写した no062Form.ts で動かす
+//   ・チェック（約 440 個）の連動・使える／使えないは、現行のコードを機械的に写した No062CsvDataForm.ts で動かす
 //     （チェックを変えたときだけ CheckedChanged が動き、そこで別のチェックが変わると、またその CheckedChanged が動く。現行の WinForms と同じ）
 //   ・「CSV」：現行 btnCSV_Click と同じ順で出力を選ぶ（メモ → その他 → 利用終了日（顧客／詳細／サポ見積／請求入金）→ 使用日 → 顧客のみ）。
 //     CSV の中身はサーバーで現行のコードを写したもので作る。ファイル名も現行の SaveFileDialog の最初の名前
@@ -15,7 +15,7 @@ import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../com
 import MessageDialog from '../../components/MessageDialog'
 import layoutJson from '../../layouts/no062.json'
 import { downloadFile } from '../../lib/download'
-import { Form062, initialState, type FormState } from './no062Form'
+import { Form062, initialState, type FormState } from './No062CsvDataForm'
 
 const TITLE = '項目指定データ抽出'
 const API = '/ichiran/no062'

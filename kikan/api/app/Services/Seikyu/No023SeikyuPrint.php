@@ -19,7 +19,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
  *
  * 2026-12-02 古屋さん依頼「No.23 請求情報 区切り5（帳票）」
  */
-class SeikyuPrint
+class No023SeikyuPrint
 {
     private const BAR_MAX = 999999;
 

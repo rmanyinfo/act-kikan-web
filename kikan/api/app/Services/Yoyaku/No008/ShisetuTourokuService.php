@@ -8,15 +8,15 @@ use App\Exceptions\KikanMessageException;
 use App\Repositories\Common\RyokinMasterRepository;
 use App\Repositories\Yoyaku\No008ShisetuTourokuRepository;
 use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Common\Ryokin\HanteiService;
 use App\Services\Common\Ryokin\RyokinService;
 use App\Services\Common\Ryokin\SiyouryoCalc;
 use App\Services\Common\Ryokin\VbMath;
 use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
-use App\Services\Yoyaku\YoyakuJyokyoSyosaiService;
-use App\Services\Yoyaku\YoyakuSyosaiKoshinService;
+use App\Services\Common\Yoyaku\YoyakuJyokyoSyosaiService;
+use App\Services\Common\Yoyaku\YoyakuSyosaiKoshinService;
 
 /**
  * No.8 施設予約の「登録」「点検登録」「弾込登録」（現行 FormShisetuYoyaku の btnTouroku_Click・btnTenkenTouroku_Click・btnHikikomi_Click）

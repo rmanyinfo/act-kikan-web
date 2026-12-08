@@ -6,7 +6,7 @@ namespace App\Http\Controllers\Yoyaku;
 
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
-use App\Repositories\Yoyaku\MemoRepository;
+use App\Repositories\Yoyaku\No006_007MemoRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -22,7 +22,7 @@ class No007MemoSyokaiController extends Controller
 {
     private const TITLE = 'メモ照会';
 
-    public function __construct(private readonly MemoRepository $repo)
+    public function __construct(private readonly No006_007MemoRepository $repo)
     {
     }
 

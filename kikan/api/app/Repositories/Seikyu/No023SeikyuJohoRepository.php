@@ -329,6 +329,7 @@ class No023SeikyuJohoRepository extends BaseRepository
     /** 預り金の削除（現行 DeleteAzukarikin：予約共通・予約詳細・請求・入金を、予約番号で全部） */
     public function azukinDelete(int $nendo, int $renbn): void
     {
+        // 読む SQL：azukin_DeleteKyotu.sql・azukin_DeleteSyosai.sql・azukin_DeleteSeikyu.sql・azukin_DeleteNyukin.sql（名前を組み立てるので全部書いておく）
         foreach (['Kyotu', 'Syosai', 'Seikyu', 'Nyukin'] as $t) {
             $this->execute(DbException::UPDATE, $this->sql(self::D . 'azukin_Delete' . $t), ['nendo' => $nendo, 'renbn' => $renbn]);
         }

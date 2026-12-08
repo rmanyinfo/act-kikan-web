@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Yoyaku;
+namespace App\Services\Common\Yoyaku;
 
 use App\Exceptions\KikanMessageException;
-use App\Repositories\Yoyaku\YoyakuPrintRepository;
+use App\Repositories\Common\Yoyaku\YoyakuPrintRepository;
 use App\Services\Common\CellReport;
 use App\Services\Common\ReportService;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;

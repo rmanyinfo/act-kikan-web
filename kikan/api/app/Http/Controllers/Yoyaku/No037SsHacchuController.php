@@ -8,7 +8,7 @@ use App\Exceptions\DbException;
 use App\Exceptions\KikanMessageException;
 use App\Http\Controllers\Controller;
 use App\Repositories\Common\WriteDisabledException;
-use App\Repositories\Yoyaku\MitumoriSakuseiRepository;
+use App\Repositories\Common\Yoyaku\MitumoriSakuseiRepository;
 use App\Repositories\Yoyaku\No037SsHacchuRepository;
 use App\Services\Common\CellReport;
 use App\Services\Common\KanriService;

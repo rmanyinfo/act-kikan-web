@@ -12,9 +12,9 @@ use App\Repositories\Common\BaseRepository;
  * 現行は値を文字列でつないでいたが、Web版はすべてバインドで渡す。
  * 2026-12-03 古屋さん依頼「見積 No.18 見積照会」
  */
-class MitumoriRepository extends BaseRepository
+class No018MitumoriRepository extends BaseRepository
 {
-    private const D = 'Yoyaku/Mitumori/';
+    private const D = 'Yoyaku/No018/';
 
     /**
      * 見積一覧（現行 ReadShori：f_mitumori_Ichiran_Read ＋ " ORDER BY 見積番号"）

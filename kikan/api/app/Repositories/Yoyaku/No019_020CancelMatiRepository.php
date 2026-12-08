@@ -13,9 +13,9 @@ use App\Repositories\Common\BaseRepository;
  * 現行は値を文字列でつないでいたが、Web版はすべてバインドで渡す。
  * 2026-12-03 古屋さん依頼「予約の残り No.19・20 キャンセル待ち」
  */
-class CancelMatiRepository extends BaseRepository
+class No019_020CancelMatiRepository extends BaseRepository
 {
-    private const D = 'Yoyaku/CancelMati/';
+    private const D = 'Yoyaku/No019_020/';
 
     /** @return list<array<string, mixed>> */
     public function tantoCombo(): array

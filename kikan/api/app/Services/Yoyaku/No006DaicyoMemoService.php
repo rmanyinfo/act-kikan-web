@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Yoyaku;
 
 use App\Exceptions\DbException;
-use App\Repositories\Yoyaku\MemoRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Repositories\Yoyaku\No006_007MemoRepository;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
 use DateTimeImmutable;
 
 /**
@@ -17,7 +17,7 @@ use DateTimeImmutable;
  *
  * 2026-12-03 古屋さん依頼「予約の残り No.6・7 台帳メモ」
  */
-class DaicyoMemoService
+class No006DaicyoMemoService
 {
     public const ADDNEW = 1;
     public const UPDATE = 2;
@@ -25,7 +25,7 @@ class DaicyoMemoService
     public const DELETE = 4;
     public const NOWRITE = 9;
 
-    public function __construct(private readonly MemoRepository $repo, private readonly YoyakuSyosaiKoshinRepository $koshin)
+    public function __construct(private readonly No006_007MemoRepository $repo, private readonly YoyakuSyosaiKoshinRepository $koshin)
     {
     }
 

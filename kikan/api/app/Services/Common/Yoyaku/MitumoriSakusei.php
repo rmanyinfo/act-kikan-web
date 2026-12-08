@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Yoyaku;
+namespace App\Services\Common\Yoyaku;
 
 use App\Services\Common\Ryokin\VbMath;
 

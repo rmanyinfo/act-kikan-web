@@ -6,11 +6,12 @@ namespace App\Services\Yoyaku;
 
 use App\Exceptions\KikanMessageException;
 use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
-use App\Repositories\Yoyaku\YoyakuPrintRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Repositories\Common\Yoyaku\YoyakuPrintRepository;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Common\CellReport;
 use DateTimeImmutable;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use App\Services\Common\Yoyaku\YoyakuPrint;
 
 /**
  * No.8 施設予約の書類（区切り6b）
@@ -30,7 +31,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
  *
  * 2026-12-03 古屋さん依頼「No.8・No.11 区切り6（帳票）」
  */
-class YoyakuShorui
+class No008YoyakuShorui
 {
     private const T = 'templates/Yoyaku/';
 

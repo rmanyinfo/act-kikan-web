@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace App\Repositories\Yoyaku;
+namespace App\Repositories\Common\Yoyaku;
 
 use App\Exceptions\DbException;
 use App\Repositories\Common\BaseRepository;
 
 /**
- * No.8 施設予約・No.11 予約詳細の帳票で読むデータ（resources/sql/Yoyaku/Print/）
+ * No.8 施設予約・No.11 予約詳細の帳票で読むデータ（resources/sql/Common/Yoyaku/Print/）
  *
  * 2026-12-03 古屋さん依頼「No.8・No.11 区切り6（帳票）」
  */
 class YoyakuPrintRepository extends BaseRepository
 {
-    private const D = 'Yoyaku/Print/';
+    private const D = 'Common/Yoyaku/Print/';
 
     /** @return list<array<string, mixed>> 鍵使用書のデータ（現行 Read_YoyakuSyosai。取消・キャンセル・マスタ段階は出ない） */
     public function uchiawase(int $yn, int $yr, int $ye): array

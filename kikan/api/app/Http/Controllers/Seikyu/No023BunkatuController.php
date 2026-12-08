@@ -66,7 +66,7 @@ class No023BunkatuController extends Controller
                 'siyou' => (string) ($m['使用日'] ?? ''),
                 'mei1' => $mei1,
                 'mei2' => (string) ($m['名称２'] ?? ''),
-                'sise' => \App\Services\Seikyu\SeikyuPrint::strMerge($mei1, (string) ($m['名称２'] ?? ''), 15),
+                'sise' => \App\Services\Seikyu\No023SeikyuPrint::strMerge($mei1, (string) ($m['名称２'] ?? ''), 15),
                 'suryo' => (int) ($m['数量'] ?? 0),
                 'a' => (int) ($m['午前'] ?? 0),
                 'p' => (int) ($m['午後'] ?? 0),

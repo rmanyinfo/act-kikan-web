@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Yoyaku;
+namespace App\Services\Common\Yoyaku;
 
 use App\Exceptions\KikanMessageException;
 use App\Repositories\Common\RyokinMasterRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Common\Ryokin\HanteiService;
 use App\Services\Common\Ryokin\RyokinService;
 use App\Services\Common\Ryokin\SiyouryoCalc;

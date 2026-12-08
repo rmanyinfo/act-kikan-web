@@ -7,7 +7,7 @@ namespace App\Services\Yoyaku\No005;
 use App\Exceptions\KikanMessageException;
 use App\Repositories\Yoyaku\No005YoyakuAddNewRepository;
 use App\Repositories\Yoyaku\No008ShisetuTourokuRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Yoyaku\No008\ShisetuShinkiService;
 use Illuminate\Support\Facades\Log;
 use Throwable;

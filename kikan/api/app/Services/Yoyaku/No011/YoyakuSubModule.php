@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Yoyaku;
+namespace App\Services\Yoyaku\No011;
 
 /**
  * 現行 Act.Yoyaku.SubModule のうち、DB を読まない小さなもの（予約詳細の登録で使う）

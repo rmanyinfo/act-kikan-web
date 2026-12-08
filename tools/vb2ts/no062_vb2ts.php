@@ -1,6 +1,6 @@
 <?php
 // No.62 の画面の連動（チェック・使える／使えない）を VB から TS に機械的に写す。
-// 使い方: php vb2ts.php <Act.CsvData.vb> <Act.CsvData.Designer.vb> > no062Form.ts
+// 使い方: php vb2ts.php <Act.CsvData.vb> <Act.CsvData.Designer.vb> > No062CsvDataForm.ts
 [$_, $vbFile, $desFile] = $argv;
 
 $skip = ['New', 'ActCsvData_Load', 'ActCsvData_Shown', 'SettingComboBox', 'btnClose_Click', 'btnCSV_Click', 'btnCLR_Click'];

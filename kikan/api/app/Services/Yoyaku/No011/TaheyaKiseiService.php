@@ -7,8 +7,8 @@ namespace App\Services\Yoyaku\No011;
 use App\Exceptions\DbException;
 use App\Exceptions\KikanMessageException;
 use App\Repositories\Yoyaku\No011ShisetuYoyakuSyosaiRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
-use App\Services\Yoyaku\YoyakuJyokyoSyosaiService;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Services\Common\Yoyaku\YoyakuJyokyoSyosaiService;
 
 /**
  * No.11 予約詳細の子画面「他部屋規制」（現行 FormTaheyaKisei）

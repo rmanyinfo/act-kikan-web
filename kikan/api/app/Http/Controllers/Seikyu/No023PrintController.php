@@ -8,7 +8,7 @@ use App\Exceptions\DbException;
 use App\Http\Controllers\Controller;
 use App\Repositories\Common\WriteDisabledException;
 use App\Repositories\Seikyu\No023SeikyuJohoRepository;
-use App\Services\Seikyu\SeikyuPrint;
+use App\Services\Seikyu\No023SeikyuPrint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -29,8 +29,8 @@ class No023PrintController extends Controller
 {
     public function __construct(
         private readonly No023SeikyuJohoRepository $repo,
-        private readonly SeikyuPrint $print,
-        private readonly \App\Services\Seikyu\RyosyuPrint $ryosyu,
+        private readonly No023SeikyuPrint $print,
+        private readonly \App\Services\Seikyu\No023RyosyuPrint $ryosyu,
     ) {
     }
 

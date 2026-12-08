@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Yoyaku;
 
 use App\Http\Controllers\Controller;
-use App\Repositories\Yoyaku\MemoRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
-use App\Services\Yoyaku\DaicyoMemoService;
+use App\Repositories\Yoyaku\No006_007MemoRepository;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Services\Yoyaku\No006DaicyoMemoService;
 use DateTimeImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,9 +25,9 @@ use Illuminate\Http\Request;
 class No006DaicyoMemoController extends Controller
 {
     public function __construct(
-        private readonly MemoRepository $repo,
+        private readonly No006_007MemoRepository $repo,
         private readonly YoyakuSyosaiKoshinRepository $koshin,
-        private readonly DaicyoMemoService $svc,
+        private readonly No006DaicyoMemoService $svc,
     ) {
     }
 

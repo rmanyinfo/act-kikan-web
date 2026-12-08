@@ -12,7 +12,7 @@ namespace App\Http\Controllers\Kingaku;
  *
  * 2026-12-04 古屋さん依頼「お金：No.51 入金確定情報」
  */
-class No051NyukinKakuteiJohoController extends KakuteiJohoController
+class No051NyukinKakuteiJohoController extends No051_052KakuteiJohoController
 {
     protected function program(): string
     {

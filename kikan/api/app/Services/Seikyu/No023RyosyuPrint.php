@@ -22,7 +22,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
  * 書き込みできない環境（閲覧用のサーバー）では、領収書番号・発行回数は変えずに出す。
  * 2026-12-02 古屋さん依頼「No.23 請求情報 区切り5（帳票）」
  */
-class RyosyuPrint
+class No023RyosyuPrint
 {
     public function __construct(private readonly No023SeikyuJohoRepository $repo)
     {

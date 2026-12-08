@@ -6,11 +6,12 @@ namespace App\Services\Yoyaku;
 
 use App\Exceptions\KikanMessageException;
 use App\Repositories\Common\RyokinMasterRepository;
-use App\Repositories\Yoyaku\YoyakuPrintRepository;
+use App\Repositories\Common\Yoyaku\YoyakuPrintRepository;
 use App\Services\Common\CellReport;
 use App\Services\Common\Ryokin\HanteiService;
 use DateTimeImmutable;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use App\Services\Common\Yoyaku\YoyakuPrint;
 
 /**
  * No.8 施設予約の「変更取消申出」（区切り6c）：事業計画変更・取消申込書（現行 btnPrtKeikakuHT）／ご利用変更・取消申込書（現行 btnHTMout）
@@ -24,7 +25,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
  *
  * 2026-12-03 古屋さん依頼「No.8・No.11 区切り6（帳票）」
  */
-class YoyakuHenTori
+class No008YoyakuHenTori
 {
     private const T = 'templates/Yoyaku/';
 

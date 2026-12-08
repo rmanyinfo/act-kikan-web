@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * 2026-12-04 古屋さん依頼「お金：No.51 入金確定情報・No.52 収入確定情報」
  */
-abstract class KakuteiJohoController extends Controller
+abstract class No051_052KakuteiJohoController extends Controller
 {
     /** 現行のプログラムID */
     abstract protected function program(): string;

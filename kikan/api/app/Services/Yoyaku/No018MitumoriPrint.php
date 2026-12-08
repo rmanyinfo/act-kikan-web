@@ -20,7 +20,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
  *
  * 2026-12-03 古屋さん依頼「見積 No.18 見積照会」
  */
-class MitumoriPrint
+class No018MitumoriPrint
 {
     public const SHEET_MITU = 'アクトシティ浜松お見積書';
 

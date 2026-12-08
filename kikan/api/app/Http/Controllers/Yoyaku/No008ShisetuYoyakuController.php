@@ -14,12 +14,12 @@ use App\Services\Yoyaku\No008\ShisetuTourokuService;
 use App\Services\Yoyaku\No011\SyosaiForm;
 use App\Services\Yoyaku\No011\SyosaiStopException;
 use App\Services\Common\ReportService;
-use App\Services\Yoyaku\YoyakuPrint;
-use App\Repositories\Yoyaku\YoyakuPrintRepository;
-use App\Services\Yoyaku\YoyakuHenTori;
-use App\Services\Yoyaku\YoyakuShorui;
-use App\Services\Yoyaku\MitumoriSakusei;
-use App\Services\Yoyaku\MitumoriSakuseiService;
+use App\Services\Common\Yoyaku\YoyakuPrint;
+use App\Repositories\Common\Yoyaku\YoyakuPrintRepository;
+use App\Services\Yoyaku\No008YoyakuHenTori;
+use App\Services\Yoyaku\No008YoyakuShorui;
+use App\Services\Common\Yoyaku\MitumoriSakusei;
+use App\Services\Common\Yoyaku\MitumoriSakuseiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -375,7 +375,7 @@ class No008ShisetuYoyakuController extends Controller
      *   予約が無い（予約を読む前）ときは何も書かない（現行は一覧が空でループを通らない）
      * 2026-12-04 古屋さん依頼「施設予約の変更履歴とか 現行は押せるけど WEB は押せないとか違いがあるのはなぜ」（キャン中設定が Web版に無かった）
      */
-    public function canCyu(Request $request, \App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository $koshin): JsonResponse
+    public function canCyu(Request $request, \App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository $koshin): JsonResponse
     {
         $v = $request->validate([
             'yoyano' => ['nullable', 'string', 'max:10'],
@@ -420,7 +420,7 @@ class No008ShisetuYoyakuController extends Controller
                     $bun = $koshin->bunkatuheya($sise, $hey);
                     if ($bun !== null) {
                         for ($n = 1; $n <= 30; $n++) {
-                            $b = \App\Services\Yoyaku\YoyakuJyokyoSyosaiService::buncd($bun, $n);
+                            $b = \App\Services\Common\Yoyaku\YoyakuJyokyoSyosaiService::buncd($bun, $n);
                             if ($b !== '') {
                                 $koshin->kiseiSetByHeya($ymd, $sise, $b, $set);
                             }
@@ -900,10 +900,10 @@ class No008ShisetuYoyakuController extends Controller
      *   書き込み停止中（KIKAN_ALLOW_WRITE=false）は書類だけ返す。
      * 2026-12-03 古屋さん依頼「No.8・No.11 区切り6（帳票）」
      */
-    public function shoruiPrint(Request $request, YoyakuShorui $shorui, ReportService $report): Response
+    public function shoruiPrint(Request $request, No008YoyakuShorui $shorui, ReportService $report): Response
     {
         $v = $request->validate([
-            'kind' => ['required', 'in:' . implode(',', array_keys(YoyakuShorui::KINDS))],
+            'kind' => ['required', 'in:' . implode(',', array_keys(No008YoyakuShorui::KINDS))],
             'yoyano' => ['required', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/'],
             'format' => ['required', 'in:xlsx,html'], 'tanto' => ['nullable', 'string', 'max:100'],
             'yusen' => ['nullable', 'array'], 'yusen.cd' => ['nullable', 'string', 'max:10'], 'yusen.nm' => ['nullable', 'string', 'max:100'],
@@ -944,7 +944,7 @@ class No008ShisetuYoyakuController extends Controller
             [$grid] = $this->syosaiDisp($yn, $yr, (string) ($v['sdhms'] ?? ''), $this->opecd($request));
             $shorui->record($kind, $yn, $yr, $this->opecd($request), $grid, $h, $now);
         }
-        $name = YoyakuShorui::KINDS[$kind][0];
+        $name = No008YoyakuShorui::KINDS[$kind][0];
 
         return $v['format'] === 'html' ? $report->htmlResponse($book, true) : $report->xlsxResponse($book, $name);
     }
@@ -955,7 +955,7 @@ class No008ShisetuYoyakuController extends Controller
      *   現行は開く前に画面の一覧を f_yoyakuhenko に書いて読み、すぐ消していた。Web版は書かずに同じものを返す
      * 2026-12-03 古屋さん依頼「No.8・No.11 区切り6（帳票）」
      */
-    public function htmOpen(Request $request, YoyakuHenTori $ht): JsonResponse
+    public function htmOpen(Request $request, No008YoyakuHenTori $ht): JsonResponse
     {
         $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'sdhms' => ['nullable', 'string', 'regex:/^\d{12}$/']]);
         [$yn, $yr] = $this->htmNo($v['yoyano']);
@@ -965,7 +965,7 @@ class No008ShisetuYoyakuController extends Controller
     }
 
     /** 変更前の行（現行 cmbsyosaiBEF_SelectedIndexChanged）。GET /api/yoyaku/no008/htm/bef?yoyano=&ymdhms= */
-    public function htmBef(Request $request, YoyakuHenTori $ht): JsonResponse
+    public function htmBef(Request $request, No008YoyakuHenTori $ht): JsonResponse
     {
         $v = $request->validate(['yoyano' => ['required', 'string', 'max:10'], 'ymdhms' => ['required', 'string', 'regex:/^\d{14}$/']]);
         [$yn, $yr] = $this->htmNo($v['yoyano']);
@@ -978,7 +978,7 @@ class No008ShisetuYoyakuController extends Controller
      *   POST /api/yoyaku/no008/print/htm {syori(0 事業計画・1 ご利用), yoyano, format, ymdhms?(変更前), aft[], syubetu, cancel, kakunin, seikyu, htt, kigen}
      *   返信期限日が休館日・（ご利用）キャンセル料・確認書・請求書が空なら止める。出したら変更後の全部の行を f_yoyakuhenko に書く
      */
-    public function htmPrint(Request $request, YoyakuHenTori $ht, ReportService $report): Response
+    public function htmPrint(Request $request, No008YoyakuHenTori $ht, ReportService $report): Response
     {
         $v = $request->validate([
             'syori' => ['required', 'integer', 'in:0,1'], 'yoyano' => ['required', 'string', 'max:10'], 'format' => ['required', 'in:xlsx,html'],
@@ -1023,7 +1023,7 @@ class No008ShisetuYoyakuController extends Controller
         if (config('kikan.allow_write')) {
             $ht->record($syori, $yn, $yr, $this->opecd($request), $aft, $now);
         }
-        $name = YoyakuHenTori::SYORI[$syori][0];
+        $name = No008YoyakuHenTori::SYORI[$syori][0];
 
         return $v['format'] === 'html' ? $report->htmlResponse($book, true) : $report->xlsxResponse($book, $name);
     }

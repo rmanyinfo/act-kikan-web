@@ -11,7 +11,7 @@ use App\Repositories\Common\MasterRepository;
 use App\Repositories\Common\RyokinMasterRepository;
 use App\Repositories\Yoyaku\No008ShisetuYoyakuRepository;
 use App\Repositories\Yoyaku\No011ShisetuYoyakuSyosaiRepository;
-use App\Repositories\Yoyaku\YoyakuSyosaiKoshinRepository;
+use App\Repositories\Common\Yoyaku\YoyakuSyosaiKoshinRepository;
 use App\Services\Common\Ryokin\HanteiService;
 use App\Services\Yoyaku\No011\BihinIdouOpenException;
 use App\Services\Yoyaku\No011\BihinService;
@@ -169,7 +169,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
             $bun = $this->koshinRepo->bunkatuheya($sise, $hey);
             if ($bun !== null) {
                 for ($i = 1; $i <= 30; $i++) {
-                    $b = \App\Services\Yoyaku\YoyakuJyokyoSyosaiService::buncd($bun, $i);
+                    $b = \App\Services\Common\Yoyaku\YoyakuJyokyoSyosaiService::buncd($bun, $i);
                     if ($b !== '') {
                         $this->koshinRepo->kiseiSetByHeya($ymd, $sise, $b, $set);
                     }
@@ -191,7 +191,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
      *   規制マスタに無くて、はずすときは何もしない（現行どおり）
      * 2026-12-04 古屋さん依頼「今の遷移、注意とかのポップアップとかも調査して完全に移植するようにして」
      */
-    public function otoPost(Request $request, \App\Services\Yoyaku\YoyakuJyokyoSyosaiService $jyokyo, \App\Repositories\Yoyaku\No008ShisetuTourokuRepository $trepo): JsonResponse
+    public function otoPost(Request $request, \App\Services\Common\Yoyaku\YoyakuJyokyoSyosaiService $jyokyo, \App\Repositories\Yoyaku\No008ShisetuTourokuRepository $trepo): JsonResponse
     {
         $v = $request->validate([
             'yoyano' => ['required', 'string', 'max:10'], 'eda' => ['required', 'integer', 'min:0', 'max:999'], 'on' => ['required', 'boolean'],
@@ -224,7 +224,7 @@ class No011ShisetuYoyakuSyosaiController extends Controller
             $bun = $this->koshinRepo->bunkatuheya($sise, $hey);
             if ($bun !== null) {
                 for ($x = 1; $x <= 30; $x++) {
-                    $b = \App\Services\Yoyaku\YoyakuJyokyoSyosaiService::buncd($bun, $x);
+                    $b = \App\Services\Common\Yoyaku\YoyakuJyokyoSyosaiService::buncd($bun, $x);
                     if ($b !== '') {
                         $jyokyo->otoAuto($on, $ymd, $sise, $b, $yoyano, $ye, $h1, $h2, true, $hey);
                     }

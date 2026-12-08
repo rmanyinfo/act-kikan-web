@@ -2,7 +2,7 @@
 //   上：収入確定期間（使用終了日・確定済）、下：チェック期間（使用終了日）。チェック出力はチェック期間の日ごと（f_seikyu_readnikkei）
 // 2026-12-04 古屋さん依頼「お金：No.52 収入確定情報」
 import type { LoginUser } from '../../api'
-import KakuteiJoho from './KakuteiJoho'
+import KakuteiJoho from './No051_052KakuteiJoho'
 
 export default function No052SyunyuKakuteiJoho({ user, onClose }: { user?: LoginUser; onClose: () => void }) {
   return (

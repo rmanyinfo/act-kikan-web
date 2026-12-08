@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Repositories\Yoyaku;
+namespace App\Repositories\Common\Yoyaku;
 
 use App\Repositories\Common\BaseRepository;
 use App\Exceptions\DbException;
@@ -18,7 +18,7 @@ use App\Exceptions\DbException;
  */
 class MitumoriSakuseiRepository extends BaseRepository
 {
-    private const D = 'Yoyaku/MitumoriSakusei/';
+    private const D = 'Common/Yoyaku/MitumoriSakusei/';
 
     private const S = 'Common/Seikyu/';
 
