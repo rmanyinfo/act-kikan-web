@@ -1,0 +1,211 @@
+@charset "UTF-8";
+/* ===================================================================
+CSS information
+file name  : login.css
+style info : ログイン
+=================================================================== */
+body#login #gnav {
+  display: none;
+}
+
+.img_flow {
+  display: none;
+}
+@media only screen and (min-width: 641px) {
+  .img_flow {
+    text-align: center;
+    margin-bottom: 30px;
+    display: block !important;
+  }
+}
+
+.box_flow-sp {
+  background: #fff;
+}
+.box_flow-sp.btm {
+  margin-bottom: 30px;
+}
+.box_flow-sp .start {
+  margin: 0;
+  background: #00315f;
+  color: #fff;
+  font-weight: bolder;
+  border-bottom: 1px solid #fff;
+  line-height: 40px;
+  padding-left: 15px;
+  width: 100%;
+  cursor: pointer;
+  position: relative;
+}
+.box_flow-sp .start.top {
+  background: #800000;
+}
+.box_flow-sp .start i {
+  position: absolute;
+  right: 15px;
+  top: 0;
+  line-height: 45px;
+  font-size: 120%;
+  color: #fff;
+}
+.box_flow-sp .list_flow {
+  padding: 10px;
+}
+.box_flow-sp .list_flow li {
+  margin-top: 10px;
+  border: 4px solid #800000;
+  -moz-border-radius: 7px;
+  -webkit-border-radius: 7px;
+  border-radius: 7px;
+  padding: 10px;
+}
+.box_flow-sp .list_flow li:first-child {
+  margin-top: 0;
+}
+.box_flow-sp .list_flow li.blue {
+  border: 4px solid #00315f;
+}
+.box_flow-sp .list_flow li.blue p.no {
+  color: #00315f;
+}
+.box_flow-sp .list_flow li p.no {
+  font-weight: bold;
+  font-size: 1.1em;
+  margin-bottom: 5px;
+  color: #800000;
+}
+.box_flow-sp .list_flow li p span {
+  color: #FF4000;
+  font-weight: bold;
+}
+@media only screen and (min-width: 641px) {
+  .box_flow-sp {
+    display: none !important;
+  }
+}
+
+#con_note {
+  border: 4px solid #800000;
+  -moz-border-radius: 7px;
+  -webkit-border-radius: 7px;
+  border-radius: 7px;
+  padding: 15px;
+  margin-bottom: 30px;
+}
+#con_note h3 {
+  text-align: center;
+  margin-bottom: 10px;
+  font-size: 1.2em;
+}
+@media only screen and (min-width: 641px) {
+  #con_note {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  #con_note h3 {
+    width: 20%;
+    margin: 0;
+  }
+  #con_note .text {
+    width: 80%;
+    padding-left: 15px;
+  }
+}
+
+#con_login {
+  margin-bottom: 30px;
+}
+#con_login p {
+  margin-bottom: 15px;
+}
+#con_login table {
+  border-top: 1px solid #e1e1e1;
+  border-right: 1px solid #e1e1e1;
+  border-spacing: 0;
+  margin-bottom: 20px;
+  width: 100%;
+}
+#con_login table th {
+  background-color: #f0f1e9;
+}
+#con_login table th, #con_login table td {
+  border-bottom: 1px solid #e1e1e1;
+  border-left: 1px solid #e1e1e1;
+  padding: 5px;
+}
+#con_login table td input[type="text"],
+#con_login table td input[type="password"] {
+  border: 1px solid #ccc;
+  width: 100%;
+}
+#con_login .btn-area {
+  width: 220px;
+  margin: 0 auto;
+}
+#con_login .btn-area input {
+  width: 100%;
+  line-height: 40px;
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: bold;
+  background-color: #0D5094;
+  border: 0;
+  cursor: pointer;
+}
+@media only screen and (min-width: 641px) {
+  #con_login table tbody th {
+    width: 20%;
+  }
+  #con_login table tbody td {
+    width: 80%;
+    text-align: left;
+  }
+  #con_login table tbody td input[type="text"],
+  #con_login table tbody td input[type="password"] {
+    border: 1px solid #ccc;
+    width: 50%;
+  }
+}
+
+#con_loginhelp dl {
+  margin-bottom: 15px;
+}
+#con_loginhelp dl dt {
+  text-align: center;
+  margin-bottom: 5px;
+}
+#con_loginhelp dl dt span {
+  color: #FF4000;
+  font-weight: bold;
+}
+#con_loginhelp dl dd a {
+  display: block;
+  width: 200px;
+  margin: 0 auto;
+  padding: 5px 0;
+  color: #FFFFFF;
+  font-weight: bold;
+  text-align: center;
+  text-decoration: none;
+  background-color: #666666;
+}
+@media only screen and (min-width: 641px) {
+  #con_loginhelp dl {
+    text-align: center;
+  }
+  #con_loginhelp dl dt, #con_loginhelp dl dd {
+    display: inline-block;
+    text-align: left;
+  }
+  #con_loginhelp dl dt {
+    margin-bottom: 0;
+  }
+  #con_loginhelp dl dd a {
+    width: 100px;
+  }
+  #con_loginhelp dl dd a:hover {
+    filter: progid:DXImageTransform.Microsoft.Alpha(Opacity=80);
+    opacity: 0.8;
+  }
+}

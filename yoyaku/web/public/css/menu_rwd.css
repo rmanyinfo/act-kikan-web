@@ -1,0 +1,65 @@
+@charset "UTF-8";
+/* ===================================================================
+CSS information
+file name  : menu.css
+style info : メニュー
+=================================================================== */
+#nav_menu ul li {
+  border-bottom: 1px dotted #ccc;
+  position: relative;
+}
+#nav_menu ul li:first-child {
+  border-top: 1px dotted #ccc;
+}
+#nav_menu ul li:after {
+  content: "\f0da";
+  font-family: "Fontawesome";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  margin-top: -.5em;
+  line-height: 1;
+}
+#nav_menu ul li a {
+  display: block;
+  overflow: hidden;
+  padding: 15px 10px;
+}
+#nav_menu ul li a .ic {
+  float: left;
+  max-width: 75px;
+  width: 20%;
+}
+#nav_menu ul li a .detail {
+  float: left;
+  width: 80%;
+  padding-left: 15px;
+}
+#nav_menu ul li a .detail .name {
+  font-size: 1.1em;
+  margin-bottom: 10px;
+  color: #333;
+}
+#nav_menu ul li a .detail .txt {
+  font-size: .9em;
+}
+#nav_menu ul li a .detail .txt span {
+  font-weight: bold;
+}
+@media only screen and (min-width: 641px) {
+  #nav_menu {
+    width: 80%;
+    margin: 0 auto;
+  }
+}
+@media only screen and (min-width: 1025px) {
+  #nav_menu a:hover {
+    filter: progid:DXImageTransform.Microsoft.Alpha(Opacity=80);
+    opacity: 0.8;
+  }
+}
+
+.memo {
+  margin-top: 20px;
+  font-size: small;
+}

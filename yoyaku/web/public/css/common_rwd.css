@@ -1,0 +1,499 @@
+@charset "UTF-8";
+/* ===================================================================
+CSS information
+
+ file name  : common.css
+ style info : 基本・共通設定
+=================================================================== */
+/* -----------------------------------------------------------
+  基本設定、リンクカラーなど
+----------------------------------------------------------- */
+html {
+  overflow-y: scroll;
+}
+
+body, div, dl, dt, dd, ul, ol, li, h1, h2, h3, h4, h5, h6, pre, form, fieldset, input, textarea, p, blockquote, th, td {
+  margin: 0;
+  padding: 0;
+}
+
+address, caption, cite, code, dfn, em, strong, th, var {
+  font-style: normal;
+}
+
+table {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+caption, th {
+  text-align: left;
+}
+
+q:before, q:after {
+  content: '';
+}
+
+object, embed {
+  vertical-align: top;
+}
+
+hr, legend {
+  display: none;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-size: 100%;
+}
+
+img, abbr, acronym, fieldset {
+  border: 0;
+}
+
+li {
+  list-style-type: none;
+}
+
+sup {
+  vertical-align: super;
+  font-size: 0.5em;
+}
+
+img {
+  vertical-align: top;
+}
+
+i {
+  font-style: normal;
+}
+
+html {
+  font-size: .9em;
+  line-height: 1.5;
+}
+
+body {
+  color: #313131;
+  background: #fff url("../images/common/img_body_bg.gif") 0 0 repeat-x;
+  -webkit-text-size-adjust: none;
+}
+body a {
+  color: #4b4b4b;
+  text-decoration: underline;
+}
+.mouse body a:hover, .touch body a.touchstart {
+  text-decoration: none;
+  color: #646464;
+}
+body img {
+  max-width: 100%;
+  -webkit-touch-callout: none;
+}
+
+body, pre, input, textarea, select {
+  font-family: "ヒラギノ角ゴ Pro W3","Hiragino Kaku Gothic Pro","メイリオ",Meiryo,sans-serif;
+}
+
+input, select, textarea {
+  font-size: 100%;
+}
+
+* {
+  -moz-box-sizing: border-box;
+  -webkit-box-sizing: border-box;
+  box-sizing: border-box;
+}
+
+input[type="button"],
+input[type="text"],
+input[type="submit"] {
+  -webkit-appearance: none;
+  border-radius: 0;
+}
+
+/* -----------------------------------------------------------
+  header
+----------------------------------------------------------- */
+#header .inner h1 {
+  padding-top: 48px;
+  text-align: center;
+}
+#header .inner #gnav {
+  border-bottom: 1px solid #ccc;
+}
+#header .inner #gnav ul {
+  overflow: hidden;
+}
+#header .inner #gnav ul li {
+  width: 50%;
+  float: left;
+  background-color: #eeeeee;
+  *zoom: 1;
+  filter: progid:DXImageTransform.Microsoft.gradient(gradientType=0, startColorstr='#FFEEEEEE', endColorstr='#FFEEEEEE');
+  background-image: url('data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4gPHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJncmFkIiBncmFkaWVudFVuaXRzPSJvYmplY3RCb3VuZGluZ0JveCIgeDE9IjAuNSIgeTE9IjAuMCIgeDI9IjAuNSIgeTI9IjEuMCI+PHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI2VlZWVlZSIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI2VlZWVlZSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjZ3JhZCkiIC8+PC9zdmc+IA==');
+  background-size: 100%;
+  background-image: -webkit-gradient(linear, 50% 0%, 50% 100%, color-stop(0%, #eeeeee), color-stop(100%, #eeeeee));
+  background-image: -moz-linear-gradient(top, #eeeeee 0%, #eeeeee 100%);
+  background-image: -webkit-linear-gradient(top, #eeeeee 0%, #eeeeee 100%);
+  background-image: linear-gradient(to bottom, #eeeeee 0%, #eeeeee 100%);
+}
+#header .inner #gnav ul li:first-child {
+  border-right: 1px solid #ccc;
+}
+#header .inner #gnav ul li a {
+  display: block;
+  text-align: center;
+  line-height: 40px;
+  text-decoration: none;
+  font-size: 1.2em;
+}
+#header .inner #gnav ul li a span:before {
+  font-family: "Fontawesome";
+  margin-right: 5px;
+}
+#header .inner #gnav ul li.nav_menu a span:before {
+  content: "\f0c9";
+  color: #2acbff;
+}
+#header .inner #gnav ul li.nav_logout a span:before {
+  content: "\f08b";
+  color: #fe9b01;
+}
+@media only screen and (min-width: 641px) {
+  #header {
+    max-width: 810px;
+    margin: 0 auto;
+  }
+  #header .inner {
+    overflow: hidden;
+    padding-right: 15px;
+  }
+  #header .inner h1 {
+    float: left;
+  }
+  #header .inner #gnav {
+    float: right;
+    border-bottom: none;
+    padding-top: 35px;
+  }
+  #header .inner #gnav ul li {
+    width: 52px;
+    height: 52px;
+    overflow: hidden;
+    background: none;
+  }
+  #header .inner #gnav ul li:first-child {
+    margin-right: 10px;
+    border-right: none;
+  }
+  #header .inner #gnav ul li a {
+    padding-top: 52px;
+    height: 0;
+    overflow: hidden;
+    line-height: 1;
+  }
+  #header .inner #gnav ul li.nav_menu a {
+    background: url(../images/admin/menu_btn.jpg) 0 0 no-repeat;
+  }
+  #header .inner #gnav ul li.nav_logout a {
+    background: url(../images/admin/logout_btn.jpg) 0 0 no-repeat;
+  }
+  #header .inner #gnav ul li.nav_close a {
+    background: url(../images/admin/close_btn.jpg) 0 0 no-repeat;
+  }
+}
+@media only screen and (min-width: 1025px) {
+  #header .inner #gnav ul li a:hover {
+    filter: progid:DXImageTransform.Microsoft.Alpha(Opacity=80);
+    opacity: 0.8;
+  }
+}
+
+/* -----------------------------------------------------------
+  #contents
+----------------------------------------------------------- */
+#contents {
+  padding-bottom: 30px;
+  border-bottom: 5px solid #0c529a;
+}
+#contents h2 {
+  text-align: center;
+  margin-bottom: 20px;
+}
+#contents .inner {
+  padding: 0 15px;
+}
+@media only screen and (min-width: 641px) {
+  #contents {
+    padding: 15px 0 30px;
+  }
+  #contents .inner {
+    max-width: 810px;
+    margin: 0 auto;
+  }
+}
+
+/* -----------------------------------------------------------
+  汎用パーツ
+----------------------------------------------------------- */
+.st_basic {
+  background: url(../images/common/img_h2_brown_l.jpg) 0 0 repeat-y;
+  color: #c27317;
+  padding: 10px 10px 10px 20px;
+  margin-bottom: 20px;
+  line-height: 1;
+  position: relative;
+}
+.st_basic:before {
+  content: "";
+  background: #c27317;
+  width: 5px;
+  height: 70%;
+  display: block;
+  position: absolute;
+  top: 5px;
+  left: 5px;
+}
+@media only screen and (min-width: 641px) {
+  .st_basic {
+    width: 100%;
+    margin: 0 auto 20px;
+  }
+}
+.st_basic.blue {
+  color: #0B4E92;
+}
+.st_basic.blue:before {
+  background: #0B4E92;
+}
+
+#btn_send ul {
+  text-align: center;
+}
+#btn_send ul li {
+  display: inline-block;
+  width: 80%;
+  margin-bottom: 10px;
+}
+#btn_send ul li a,
+#btn_send ul li input {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  padding: 10px 5px;
+  color: #FFFFFF;
+  font-size: 18px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: bold;
+  background-color: #800000;
+  border: 0;
+  cursor: pointer;
+}
+#btn_send ul li a:hover,
+#btn_send ul li input:hover {
+  filter: progid:DXImageTransform.Microsoft.Alpha(Opacity=80);
+  opacity: 0.8;
+}
+@media only screen and (min-width: 641px) {
+  #btn_send ul li {
+    margin: 0 2px;
+    width: 30%;
+  }
+}
+
+.notes {
+  margin-bottom: 20px;
+  font-size: .9em;
+}
+.notes li {
+  color: #FF4000;
+}
+
+.txt_intro {
+  margin-bottom: 30px;
+  font-size: .9em;
+}
+.txt_intro span {
+  color: #ff0000;
+}
+@media only screen and (min-width: 641px) {
+  .txt_intro {
+    font-size: 1em;
+    margin-bottom: 50px;
+  }
+}
+
+/* -----------------------------------------------------------
+  table
+----------------------------------------------------------- */
+table {
+  border-top: 1px solid #e1e1e1;
+  border-right: 1px solid #e1e1e1;
+  border-spacing: 0;
+  margin: 0 auto;
+  width: 100%;
+}
+table.tbl_list tr:nth-child(2n+1) {
+  background: #faedde;
+}
+table th {
+  background-color: #f0f1e9;
+}
+table th, table td {
+  border-bottom: 1px solid #e1e1e1;
+  border-left: 1px solid #e1e1e1;
+  text-align: center;
+  padding: 5px;
+  font-size: .9em;
+}
+table td input[type="text"],
+table td input[type="password"] {
+  border: 1px solid #ccc;
+}
+@media only screen and (min-width: 641px) {
+  table th, table td {
+    font-size: 1em;
+  }
+}
+@media only screen and (max-width: 737px) {
+  table.rwd {
+    width: 100%;
+    display: block;
+    position: relative;
+  }
+  table.rwd thead {
+    display: block;
+    float: left;
+    border-right: 5px solid #e1e1e1;
+  }
+  table.rwd thead th {
+    display: block;
+  }
+  table.rwd tbody {
+    display: block;
+    position: relative;
+    width: auto;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  table.rwd tbody td {
+    display: block;
+  }
+  table.rwd tbody tr {
+    display: inline-block;
+  }
+  table.rwd th:not(:last-child), table.rwd td:not(:last-child) {
+    border-bottom: none;
+  }
+}
+
+/* -----------------------------------------------------------
+  .con_form
+----------------------------------------------------------- */
+.con_form {
+  margin-bottom: 20px;
+  position: relative;
+}
+.con_form .date {
+  text-align: left;
+  font-size: .9em;
+  margin-bottom: 10px;
+}
+.con_form .txt_notice {
+  margin-bottom: 10px;
+  position: relative;
+}
+.con_form .txt_notice:after {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  line-height: 1;
+  margin-top: -.5em;
+  z-index: 1;
+  font-size: 1.4em;
+  color: #fff;
+  content: "\f0a6";
+  font-family: 'FontAwesome';
+  animation: right_icon 1s ease 0s infinite normal none running;
+}
+.con_form .txt_notice span {
+  display: block;
+  font-size: .9em;
+  color: #fff;
+  letter-spacing: -.5px;
+  background: #763F3C;
+  line-height: 1;
+  padding: 10px;
+  -moz-border-radius: 7px;
+  -webkit-border-radius: 7px;
+  border-radius: 7px;
+}
+.con_form .scroll {
+  overflow: auto;
+  white-space: nowrap;
+}
+.con_form .scroll::-webkit-scrollbar {
+  height: 5px;
+}
+.con_form .scroll::-webkit-scrollbar-track {
+  background: #F1F1F1;
+}
+.con_form .scroll::-webkit-scrollbar-thumb {
+  background: #BCBCBC;
+}
+@media only screen and (min-width: 641px) {
+  .con_form.rwd:after {
+    display: none !important;
+  }
+  .con_form .txt_notice {
+    display: none;
+  }
+}
+
+@keyframes right_icon {
+  0% {
+    right: 10px;
+  }
+  50% {
+    right: 5px;
+  }
+  100% {
+    right: 10px;
+  }
+}
+/* -----------------------------------------------------------
+  #footer
+----------------------------------------------------------- */
+#footer {
+  border-top: 1px dotted #ccc;
+  padding-top: 30px;
+}
+#footer .img_f {
+  text-align: center;
+  margin-bottom: 15px;
+}
+#footer address {
+  text-align: center;
+  margin-bottom: 15px;
+  font-size: .8em;
+}
+#footer #copyright {
+  text-align: center;
+  font-size: .8em;
+}
+@media only screen and (min-width: 641px) {
+  #footer {
+    text-align: center;
+  }
+  #footer .img_f,
+  #footer address {
+    display: inline-block;
+    vertical-align: top;
+    margin-bottom: 20px;
+  }
+  #footer address {
+    text-align: left;
+    padding-left: 15px;
+  }
+}

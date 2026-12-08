@@ -1,0 +1,1294 @@
+@charset "UTF-8";
+/* ===================================================================
+CSS information
+file name  : reservation.css
+style info :
+=================================================================== */
+/*
+  .con_date
+------------------------ */
+.con_date {
+  margin-bottom: 30px;
+}
+.con_date .date-box {
+  background: #F0F1E9;
+  border: 1px solid #E1E1E1;
+  padding: 10px;
+  display: inline-block;
+}
+
+.con_date .date-box-white {
+  background: none;
+  border: none;
+  padding: 10px;
+  display: inline-block;
+}
+/*
+  .con_date_facility
+------------------------ */
+.con_date_facility {
+  width: max-content;
+  display: contents;
+}
+.con_date_facility .date-box-white {
+  background: none;
+  border: none;
+  padding: 10px;
+  display: inline-block;
+}
+
+.con_date_facility .date-box-right {
+  background: #f0f1e9;
+  display: inline-flex;
+  float: right;
+  border: none;
+  padding: 10px;
+  margin: 10px;
+}
+
+
+.con_date_calendar {
+  width: max-content;
+  display: inline;
+}
+.con_date_calendar .date-box-white {
+  background: none;
+  border: none;
+  padding: 10px;
+  display: inline-block;
+}
+
+.con_date_calendar .date-box-right {
+  background: #f0f1e9;
+  display: block;
+  float: right;
+  border: none;
+  padding: 10px;
+  margin: 10px;
+}
+
+.con_date_calendar .date-box-right table {
+  border: none;
+}
+.con_date_calendar .date-box-right table th{
+  width: 34px;
+  border: none;
+  background: none;
+}
+.con_date_calendar .date-box-right table td {
+  background: white;
+  border: 5px solid #f0f1e9;
+  cursor: pointer;
+}
+
+.con_date_calendar .date-box-right table td.show:hover {
+  background: #ffc38b;
+}
+
+.con_date_calendar .date-box-right .arrow {
+  cursor: pointer;
+  color: #c27317;
+}
+
+.con_date_calendar .date-box-right .mark {
+  color: #c27317;
+}
+
+.con_date_calendar .date-box-right .hide {
+  background: #f0f1e9;
+  cursor: default;
+}
+
+.con_date_calendar .date-box-right .holiday {
+  background: #ffbdb2;
+}
+
+.con_date_calendar .date-box-right .closing {
+  background: #9eb3d6;
+}
+
+
+
+.con_date_calendar .date-box-right .choice {
+  background: #9a3436;
+  color: #ffffff;
+  font-weight: bolder;
+}
+
+.show div.apn {
+  width: 145px;
+  transform: translateX(-115px);
+}
+.show div.apn td {
+  color: #000000;
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+.show div.apn td:hover {
+  background: #ffc38b;
+}
+
+
+
+
+/*
+  .con_select
+------------------------ */
+.con_select {
+  border: 1px solid #E1E1E1;
+  padding: 10px;
+  margin-bottom: 20px;
+}
+.con_select .txt_red {
+  color: #FF4000;
+  margin-bottom: 10px;
+}
+.con_select .lnk_reset {
+  margin-bottom: 10px;
+  text-align: right;
+}
+.con_select h3 {
+  background: #F0F1E9;
+  padding: 10px;
+}
+.con_select h4 {
+  margin-bottom: 10px;
+}
+.con_select ul {
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+.con_select ul li {
+  float: left;
+  width: 50%;
+  padding: 5px;
+  font-size: .9em;
+  letter-spacing: -.5px;
+}
+.con_select .btn_red {
+  width: 250px;
+  display: block;
+  margin: 0 auto;
+  padding: 15px 5px;
+  color: #FFFFFF;
+  font-size: 18px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: bold;
+  background-color: #800000;
+  border: 0;
+  cursor: pointer;
+}
+.con_select .btn_red:hover {
+  filter: progid:DXImageTransform.Microsoft.Alpha(Opacity=80);
+  opacity: 0.8;
+}
+@media only screen and (min-width: 641px) {
+  .con_select {
+    margin-bottom: 20px;
+  }
+  .con_select .txt_red {
+    float: left;
+  }
+  .con_select .lnk_reset {
+    float: right;
+  }
+  .con_select h3 {
+    clear: both;
+  }
+  .con_select ul li {
+    width: auto;
+    float: none;
+    display: inline-block;
+    vertical-align: top;
+  }
+}
+
+/*---------------------------------------------
+ 予約�
+レ�
+�
+��
+----------------------------------------------*/
+.box_condition {
+  margin-bottom: 20px;
+  border: 1px solid #E1E1E1;
+}
+.box_condition h3 {
+  margin-bottom: 5px;
+  background-color: #F0F1E9;
+  padding: 5px;
+}
+.box_condition ul#group-list {
+  padding: 5px 10px;
+}
+.box_condition ul#group-list li {
+  line-height: 1.5;
+  text-align: left;
+  font-size: .9em;
+}
+.box_condition ul#group-list li span {
+  color: #BF7318;
+  font-weight: bold;
+}
+
+.tbl-week {
+  margin-bottom: 20px;
+}
+
+table.calendar-titel th {
+  color: #BD7418;
+  font-size: 1.4em;
+}
+
+table.tbl-week {
+  width: 100%;
+  margin-bottom: 7px;
+  border-top: none;
+  border-right: none;
+}
+table.tbl-week th, table.tbl-week td {
+  padding: 0;
+}
+table.tbl-week th {
+  width: 12%;
+  min-width: 30px;
+  text-align: center;
+  border: 1px solid #E1E1E1;
+}
+table.tbl-week td {
+  width: 12%;
+  text-align: center;
+  border: 1px solid #E1E1E1;
+}
+table.tbl-week td.room-name {
+  width: 15%;
+  white-space: nowrap;
+  padding: 7px 5px 6px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+table.tbl-week-in, table.tbl-room-state {
+  width: 100%;
+  margin: 0;
+  border-top: none;
+  border-right: none;
+}
+table.tbl-week-in th, table.tbl-week-in td {
+  font-size: 10px;
+  font-weight: bold;
+  text-align: center;
+  border: none;
+  min-width: 50px;
+}
+table.tbl-room-state th, table.tbl-room-state td {
+  width: 33.33333%;
+  padding: 7px 0;
+  line-height: 1;
+  text-align: center;
+  vertical-align: middle;
+  border: none;
+}
+table.tbl-week-in td strong {
+  font-size: 12px;
+  line-height: 18px;
+}
+table.tbl-week-in td.col01, table.tbl-week-in td.col02, table.tbl-week-in
+td.col03 {
+  border-top: 1px solid #E1E1E1;
+  border-right: 1px solid #E1E1E1;
+}
+table.tbl-room-state td.col01, table.tbl-room-state td.col02,
+table.tbl-room-state td.col03 {
+  border-right: 1px solid #E1E1E1;
+}
+table.tbl-week-in td.col03, table.tbl-room-state td.col03 {
+  border-right: none;
+}
+@media only screen and (min-width: 641px) {
+  table.tbl-week-in th, table.tbl-week-in td {
+    min-width: 0;
+  }
+}
+
+.col-sun {
+  background-color: #F9EDED;
+}
+.col-sun strong {
+  color: #952323;
+}
+
+.col-sat {
+  background-color: #E6EDF8;
+}
+.col-sat strong {
+  color: #283671;
+}
+
+.schedule-box {
+  margin-bottom: 15px;
+}
+
+/*---------------------------------------------
+ 予約カレ
+�ダー
+r2
+----------------------------------------------*/
+#st_day {
+  color: #BD7418;
+  font-size: 1.2em;
+  text-align: center;
+  margin-bottom: 20px;
+  padding: 10px 0;
+  border-top: 5px solid #000;
+  border-bottom: 1px solid #000;
+  background: #F0F1E9;
+}
+@media only screen and (min-width: 641px) {
+  #st_day {
+    font-size: 1.4em;
+    padding: 15px 0;
+    margin-bottom: 30px;
+  }
+}
+
+.con_wrapper .stickem-container {
+  position: relative;
+}
+.con_wrapper .stickit {
+  position: fixed;
+  top: 0;
+  left: 15px;
+  width: 92%;
+}
+.con_wrapper .st_name {
+  margin-bottom: 15px;
+  font-size: 1.2em;
+  padding: 15px 20px;
+  line-height: 1;
+  background:
+url('data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmL
+TgiPz4gPHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Z
+yI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJncmFkIiBncmFkaWVudFVuaXRzPSJvYmplY3RCb
+3VuZGluZ0JveCIgeDE9IjAuNSIgeTE9IjAuMCIgeDI9IjAuNSIgeTI9IjEuMCI+PHN0b3Agb2Zmc
+2V0PSIwJSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb
+2xvcj0iI2ZmZGZiNiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHg9IjAiIHk9IjAiI
+HdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjZ3JhZCkiIC8+PC9zdmc+IA=='
+);
+  background: -webkit-gradient(linear, 50% 0%, 50% 100%, color-stop(0%,
+#ffffff), color-stop(100%, #ffdfb6));
+  background: -moz-linear-gradient(#ffffff, #ffdfb6);
+  background: -webkit-linear-gradient(#ffffff, #ffdfb6);
+  background: linear-gradient(#ffffff, #ffdfb6);
+  *zoom: 1;
+  filter: progid:DXImageTransform.Microsoft.gradient(gradientType=0,
+startColorstr='#FFFFFFFF', endColorstr='#FFFFDFB6');
+  border: 2px solid #ffdfb6;
+  text-align: center;
+}
+.con_wrapper .con_inner {
+  margin-bottom: 30px;
+  border-top: 1px solid #d1d1d1;
+  border-left: 1px solid #d1d1d1;
+  border-right: 1px solid #d1d1d1;
+  overflow: hidden;
+  background: #F0F1E9;
+}
+.con_wrapper .con_inner .box_header {
+  float: left;
+  border-right: 1px solid #d1d1d1;
+  border-bottom: 1px solid #d1d1d1;
+  width: 20%;
+  padding-top: 30px;
+}
+.con_wrapper .con_inner .box_header div {
+  text-align: center;
+  font-weight: bold;
+  background: #faedde;
+  border-top: 1px solid #d1d1d1;
+  font-size: .8em;
+  line-height: 30px;
+}
+.con_wrapper .con_inner .box_header div.sun {
+  background: #F9EDED;
+  color: #952323;
+}
+.con_wrapper .con_inner .box_header div.sat {
+  background: #E6EDF8;
+  color: #283671;
+}
+.con_wrapper .con_inner .box_body {
+  float: right;
+  width: 80%;
+}
+.con_wrapper .con_inner .box_body .box_timearea ul,
+.con_wrapper .con_inner .box_body .box_check ul {
+  overflow: hidden;
+  border-bottom: 1px solid #d1d1d1;
+  display: none;
+}
+.con_wrapper .con_inner .box_body .box_timearea ul:first-child,
+.con_wrapper .con_inner .box_body .box_check ul:first-child {
+  display: block;
+}
+.con_wrapper .con_inner .box_body .box_timearea ul li,
+.con_wrapper .con_inner .box_body .box_check ul li {
+  width: 33.33333%;
+  float: left;
+  text-align: center;
+  line-height: 30px;
+  border-left: 1px solid #d1d1d1;
+  font-size: .9em;
+}
+.con_wrapper .con_inner .box_body .box_timearea ul li:first-child,
+.con_wrapper .con_inner .box_body .box_check ul li:first-child {
+  border-left: none;
+}
+.con_wrapper .con_inner .box_body .box_timearea ul li {
+  font-weight: bold;
+}
+.con_wrapper .con_inner .box_body .box_check div {
+  line-height: 30px;
+  background: #fff;
+}
+.con_wrapper .nav_list {
+  margin-bottom: 30px;
+  text-align: center;
+}
+.con_wrapper .nav_list li {
+  display: inline-block;
+  font-size: 2em;
+  line-height: 1;
+  margin: 0 10px;
+}
+@media only screen and (min-width: 641px) {
+  .con_wrapper .stickem-container {
+    position: static !important;
+  }
+  .con_wrapper .stickit {
+    position: static !important;
+    width: 100%;
+  }
+  .con_wrapper .con_inner .box_header {
+    width: auto;
+    float: none;
+    overflow: hidden;
+    padding-top: 0;
+    border-right: none;
+  }
+  .con_wrapper .con_inner .box_header div {
+    width: 14.28571%;
+    float: left;
+    border-top: none;
+    border-left: 1px solid #d1d1d1;
+    font-size: 1em;
+  }
+  .con_wrapper .con_inner .box_header div:first-child {
+    border-left: none;
+  }
+  .con_wrapper .con_inner .box_body {
+    float: none;
+    width: 100%;
+    overflow: hidden;
+  }
+  .con_wrapper .con_inner .box_body .box_timearea {
+    overflow: hidden;
+  }
+  .con_wrapper .con_inner .box_body .box_timearea ul {
+    width: 14.28571%;
+    float: left;
+    display: block;
+    border-left: 1px solid #d1d1d1;
+  }
+  .con_wrapper .con_inner .box_body .box_timearea ul:first-child {
+    border-left: none;
+  }
+  .con_wrapper .con_inner .box_body .box_timearea ul li {
+    font-weight: normal;
+  }
+  .con_wrapper .con_inner .box_body .box_check div {
+    width: 14.28571%;
+    float: left;
+    border-left: 1px solid #d1d1d1;
+  }
+  .con_wrapper .con_inner .box_body .box_check div:first-child {
+    border-left: none;
+  }
+  .con_wrapper .con_inner .box_body .box_check div ul li {
+    line-height: 1;
+    height: 40px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+}
+@media only screen and (min-width: 1025px) {
+  .con_wrapper .st_name a:hover {
+    text-decoration: none;
+  }
+}
+
+#btn_send {
+  margin-top: 50px;
+}
+@media only screen and (min-width: 641px) {
+  #btn_send {
+    margin-top: 0;
+  }
+}
+
+/*---------------------------------------------
+ 予約カレ
+�ダー
+r3
+----------------------------------------------*/
+.box_table {
+  width: 100%;
+  margin-bottom: 50px;
+  overflow: hidden;
+  border: 1px solid #d1d1d1;
+  background: #F0F1E9;
+}
+.box_table .box_head {
+  float: left;
+  border-right: 1px solid #d1d1d1;
+  width: 20%;
+  padding-top: 30px;
+  overflow: hidden;
+}
+.box_table .box_head div {
+  text-align: center;
+  font-weight: bold;
+  background: #faedde;
+  border-top: 1px solid #d1d1d1;
+}
+.box_table .box_head div.sun {
+  background: #F9EDED;
+  color: #952323;
+}
+.box_table .box_head div.sat {
+  background: #E6EDF8;
+  color: #283671;
+}
+.box_table .box_head div ul {
+  overflow: hidden;
+  border-top: 1px solid #d1d1d1;
+}
+.box_table .box_head div ul li {
+  width: 33.33333%;
+  float: left;
+  text-align: center;
+  line-height: 30px;
+  border-left: 1px solid #d1d1d1;
+  font-size: .9em;
+}
+.box_table .box_head div ul li:first-child {
+  border-left: none;
+}
+.box_table .box_body .tr ul {
+  overflow: hidden;
+  border-bottom: 1px solid #d1d1d1;
+}
+.box_table .box_body .tr ul.time {
+  display: none;
+}
+.box_table .box_body .tr ul.time:first-child {
+  display: block;
+}
+.box_table .box_body .tr ul li {
+  width: 33.33333%;
+  float: left;
+  text-align: center;
+  line-height: 30px;
+  border-left: 1px solid #d1d1d1;
+  font-size: .9em;
+}
+.box_table .box_body .tr ul li:first-child {
+  border-left: none;
+}
+.box_table .box_body .tr .name {
+  text-align: center;
+  padding: 0 10px;
+}
+
+/*---------------------------------------------
+ ご利用
+�容�
+���
+��
+----------------------------------------------*/
+table {
+  margin-bottom: 20px;
+}
+table th {
+  width: 25%;
+}
+table.detail th {
+  width: auto;
+}
+table.detail th span {
+  color: #FF0000;
+}
+table.detail td {
+  padding: 8px 3px;
+}
+table.detail td p {
+  padding-top: 5px;
+}
+table.detail td span {
+  color: #FF0000;
+}
+table.detail td input[type=button] {
+  padding: 20px 10px;
+  color: #FFF;
+  font-size: 15px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: bold;
+  background-color: #800000;
+  border: 0;
+  cursor: pointer;
+}
+table.detail td .action_name {
+  margin-right: 20px;
+}
+table.detail td.last {
+  text-align: left;
+}
+@media only screen and (min-width: 641px) {
+  table th br {
+    display: none;
+  }
+  table.detail th, table.detail td {
+    font-size: .9em;
+  }
+}
+
+table.clientele {
+  width: 100%;
+}
+table.clientele th, table.clientele td {
+  padding: 8px;
+  letter-spacing: 0.1em;
+  border-top: 1px dashed #CCCCCC;
+  border-bottom: 1px dashed #CCCCCC;
+  width: 100%;
+  float: left;
+  text-align: left !important;
+}
+table.clientele td span {
+  color: #FF4000;
+  font-weight: normal;
+  line-height: 22px;
+}
+table.clientele td input {
+  padding-left: 2px;
+}
+@media only screen and (min-width: 641px) {
+  table.clientele th, table.clientele td {
+    float: none;
+  }
+  table.clientele th {
+    width: 30%;
+    text-align: right;
+  }
+}
+
+.txt_send {
+  color: #FF4000;
+  margin-bottom: 20px;
+}
+
+/*--------------------------------------------
+ご利用内�
+��細設�
+Ver2
+--------------------------------------------*/
+.con_form .box_detail {
+  margin-bottom: 50px;
+}
+.con_form .box_detail .box_date {
+  background: #F0F1E9;
+  border-top: 5px solid #000;
+  border-bottom: 1px dashed #000;
+  padding: 10px;
+  overflow: hidden;
+}
+.con_form .box_detail .box_date .txt_num,
+.con_form .box_detail .box_date .txt_date,
+.con_form .box_detail .box_date .txt_day {
+  line-height: 30px;
+  font-weight: bold;
+  float: left;
+}
+.con_form .box_detail .box_date .txt_date.blue,
+.con_form .box_detail .box_date .txt_day.blue {
+  color: #0000FF;
+}
+.con_form .box_detail .box_date .txt_date.red,
+.con_form .box_detail .box_date .txt_day.red {
+  color: #FF0000;
+}
+.con_form .box_detail .box_date .txt_num {
+  background: #fff;
+  border: 1px solid #999;
+  width: 30px;
+  text-align: center;
+  margin-right: 10px;
+}
+.con_form .box_detail .box_date .txt_date {
+  line-height: 30px;
+  font-size: 1em;
+  margin-right: 10px;
+}
+.con_form .box_detail .box_date .txt_day {
+  font-size: 1em;
+  float: right;
+}
+.con_form .box_detail .txt_name {
+  padding: 10px;
+  font-weight: bold;
+  background: #F0F1E9;
+  border-bottom: 1px solid #000;
+}
+.con_form .box_detail .box_inner {
+  padding: 10px 0 0;
+}
+.con_form .box_detail .box_inner dl {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px dashed #999;
+}
+.con_form .box_detail .box_inner dl dt {
+  font-weight: bold;
+  margin-bottom: 7px;
+  font-size: 1em;
+  font-weight: normal;
+}
+.con_form .box_detail .box_inner dl dt span {
+  font-weight: bold;
+  color: #ff0000;
+  margin-left: 5px;
+}
+.con_form .box_detail .box_inner dl dd label {
+  cursor: pointer;
+}
+.con_form .box_detail .box_inner dl dd select {
+  padding: 5px;
+  cursor: pointer;
+  margin-right: 5px;
+}
+.con_form .box_detail .box_inner dl dd input[type="text"] {
+  border: 1px solid #999;
+  padding: 5px;
+  width: 100%;
+}
+.con_form .box_detail .box_inner dl dd input[type="checkbox"] {
+  margin-right: 5px;
+}
+.con_form .box_detail .box_inner dl dd input[type=button] {
+  width: 100%;
+  line-height: 30px;
+  color: #FFF;
+  text-align: center;
+  font-weight: bold;
+  background-color: #800000;
+  border: 0;
+  cursor: pointer;
+}
+.con_form .box_detail .box_inner dl dd input[type=button].complete {
+  background: #008000;
+}
+
+.con_form .box_detail .box_inner dl dd input.ename {
+  width: 100%;
+}
+
+.con_form .box_option {
+  margin-bottom: 30px;
+  border: 1px solid #dadada;
+}
+
+
+.con_form .box_option span.shouldInput{
+  color: #FF4000;
+  font-weight: bolder;
+}
+
+.con_form .box_option dl.meeting {
+  border-bottom: 1px solid #dadada;
+}
+
+.con_form .box_option dl.meeting span{
+  color: #FF4000;
+}
+
+.con_form .box_option dl dt {
+  background: #F0F1E9;
+  border-bottom: 1px solid #dadada;
+  padding: 10px;
+  line-height: 30px;
+  font-size: 1em;
+  font-weight: bold;
+}
+.con_form .box_option dl dd {
+  padding: 10px;
+}
+.con_form .box_option dl dd select {
+  padding: 5px;
+  width: 100%;
+}
+.con_form .box_option dl dd ul {
+  overflow: hidden;
+}
+.con_form .box_option dl dd ul li {
+  float: left;
+  margin-right: 10px;
+}
+.con_form .box_option dl dd ul li label {
+  cursor: pointer;
+}
+.con_form .box_chk {
+  text-align: center;
+  margin-bottom: 30px;
+}
+.con_form .box_chk label {
+  display: block;
+  cursor: pointer;
+  margin-bottom: 10px;
+  font-weight: bold;
+  font-size: 1.1em;
+  letter-spacing: -.5px;
+}
+.con_form .box_chk label input {
+  margin-right: 5px;
+}
+.con_form .box_chk p a {
+  color: #ff0000;
+}
+
+.con_form .box_chk span {
+  color: #ff0000;
+}
+@media only screen and (min-width: 641px) {
+  .con_form {
+    margin-bottom: 50px;
+  }
+  .con_form .box_detail {
+    margin-bottom: 50px;
+  }
+  .con_form .box_detail .box_date {
+    padding: 20px 15px;
+  }
+  .con_form .box_detail .box_date .txt_num {
+    margin-right: 15px;
+  }
+  .con_form .box_detail .box_date .txt_date {
+    font-size: 1.4em;
+  }
+  .con_form .box_detail .box_date .txt_day {
+    font-size: 1.4em;
+  }
+  .con_form .box_detail .txt_name {
+    padding: 15px;
+    font-size: 1.2em;
+  }
+  .con_form .box_detail .box_inner {
+    padding: 20px 0 0;
+  }
+  .con_form .box_detail .box_inner dl {
+    overflow: hidden;
+    padding: 0 15px 20px;
+    margin-bottom: 20px;
+  }
+  .con_form .box_detail .box_inner dl:last-child {
+    margin-bottom: none;
+  }
+  .con_form .box_detail .box_inner dl dt, .con_form .box_detail .box_inner
+dl dd {
+    float: left;
+  }
+  .con_form .box_detail .box_inner dl dt {
+    width: 20%;
+    margin: 0;
+    font-size: 1.1em;
+    line-height: 30px;
+  }
+  .con_form .box_detail .box_inner dl dd {
+    width: 80%;
+    font-size: 1.1em;
+  }
+  .con_form .box_detail .box_inner dl dd select {
+    font-size: 1em;
+  }
+  .con_form .box_detail .box_inner dl dd input[type=button] {
+    width: 40%;
+  }
+  .con_form .box_option {
+    overflow: hidden;
+    margin-bottom: 30px;
+  }
+  .con_form .box_option dl {
+    float: left;
+    width: 50%;
+  }
+  .con_form .box_option dl.meeting {
+    border-bottom: none;
+    border-right: 1px solid #dadada;
+  }
+  .con_form .box_option dl dt {
+    font-size: 1.2em;
+  }
+  .con_form .box_option dl dd select {
+    font-size: 1.1em;
+    cursor: pointer;
+    padding: 8px;
+  }
+  .con_form .box_option dl dd ul li {
+    font-size: 1.1em;
+    margin-right: 20px;
+    line-height: 40px;
+  }
+  .con_form .box_chk {
+    margin-bottom: 50px;
+  }
+  .con_form .box_chk label {
+    margin-bottom: 15px;
+    font-size: 1.2em;
+    letter-spacing: 0;
+  }
+  .con_form .box_chk p a:hover {
+    text-decoration: none;
+  }
+}
+@media only screen and (min-width: 1025px) {
+  .con_form .box_chk label {
+    font-size: 1.4em;
+    line-height: 1;
+  }
+}
+
+/*---------------------------------------------
+ 備�
+�
+��
+----------------------------------------------*/
+.chk_kubun {
+  margin-bottom: 15px;
+}
+.chk_kubun span {
+  display: block;
+  color: red;
+}
+.chk_kubun span label {
+  display: block;
+  cursor: pointer;
+}
+@media only screen and (min-width: 641px) {
+  .chk_kubun span {
+    display: inline-block;
+    margin-left: 10px;
+  }
+}
+
+table.detail-item tr.top {
+  border-top: 4px solid #77AACC;
+}
+table.detail-item tr th {
+  font-size: 1.2em;
+}
+table.detail-item tr td {
+  float: left;
+  width: 100%;
+  text-align: left;
+  vertical-align: middle;
+  border-right: 1px solid #e1e1e1;
+  padding: 10px;
+}
+table.detail-item tr td.chk {
+  padding: 10px 10px 10px 30px;
+  position: relative;
+}
+table.detail-item tr td.chk input[type="checkbox"] {
+  position: absolute;
+  left: 10px;
+  top: 15px;
+  line-height: 1;
+}
+table.detail-item tr td.chk input[type="checkbox"].sta {
+  position: static;
+}
+table.detail-item tr td .box_inner {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #e1e1e1;
+}
+table.detail-item tr td .box_inner .box_in {
+  padding: 10px 0;
+}
+table.detail-item tr td .box_inner .box_in span {
+  color: blue;
+  padding: 10px 0;
+}
+table.detail-item tr td .box_inner .box_in ul li {
+  padding: 5px;
+}
+table.detail-item tr td .box_inner .box_in ul li span {
+  display: inline-block;
+  width: 60px;
+}
+table.detail-item tr td .box_inner .box_mikestand {
+  position: relative;
+  overflow: visible !important;
+}
+table.detail-item tr td .box_inner .box_mikestand .wlmic {
+  position: absolute;
+  left: 190px;
+  top: -1.5em;
+}
+table.detail-item tr td label {
+  display: inline-block;
+  cursor: pointer;
+}
+table.detail-item tr td input {
+  margin-right: 5px;
+}
+table.detail-item tr td h4 {
+  font-size: 1.2em;
+}
+table.detail-item tr td h4.red {
+  color: #ff0000;
+}
+table.detail-item tr td select {
+  margin-left: 5px;
+}
+table.detail-item tr td span {
+  /*font-size: .9em;*/
+  color: #ff0000;
+  display: block;
+  padding-top: 5px;
+}
+
+table.detail-item tr td span.inline {
+  display: inline;
+  padding: 0;
+  margin-left: 10px;
+  color: #313131;
+}
+
+table.detail-item tr td span.blue {
+  color: blue;
+}
+@media only screen and (min-width: 641px) {
+  table.detail-item tr td {
+    padding: 10px;
+    float: none;
+    width: auto;
+  }
+  table.detail-item tr td.chk {
+    padding: 15px 15px 15px 30px;
+  }
+  table.detail-item tr td.chk input[type="checkbox"] {
+    top: 20px;
+  }
+  table.detail-item tr td .box_inner .box_in span {
+    font-size: 1em;
+  }
+  table.detail-item tr td .box_inner .box_in span.mikecable {
+    padding: 0;
+    border-top: none;
+  }
+  table.detail-item tr td .box_inner .box_in ul {
+    overflow: hidden;
+  }
+  table.detail-item tr td .box_inner .box_in ul li {
+    float: left;
+    width: 33.33333%;
+  }
+  table.detail-item tr td .box_inner .box_in .box_mikestand .wlmic {
+    position: absolute;
+    left: 220px;
+    top: -1.5em;
+  }
+  table.detail-item tr td .box_inner .box_in .box_mikestand .innerchk {
+    display: flex;
+    justify-content: left;
+    align-items: left;
+  }
+  table.detail-item tr td span {
+    display: inline-block;
+    padding: 0;
+    margin-left: 10px;
+  }
+  table.detail-item tr td span.inline {
+    display: inline;
+    padding: 0;
+    margin-left: 10px;
+    color: #313131;
+  }
+
+  .con_form .box_detail .box_inner dl dd input.ename {
+    width: 70%;
+  }
+}
+
+.txt_notice {
+  margin-bottom: 20px;
+}
+
+/*---------------------------------------------
+ 予約請
+----------------------------------------------*/
+table.completion {
+  width: 100%;
+  margin-bottom: 30px;
+}
+table.completion td {
+  padding: 8px 10px;
+  font-weight: bold;
+  text-align: center;
+  vertical-align: middle;
+  line-height: 18px;
+  border-top: 2px solid #E1E1E1;
+  border-bottom: 2px solid #E1E1E1;
+  white-space: nowrap;
+}
+
+.link-area {
+  text-align: center;
+}
+.link-area ul li {
+  margin-bottom: 10px;
+}
+.link-area a, .link-area input {
+  display: inline-block;
+  width: 250px;
+  padding: 15px 5px;
+  color: #FFFFFF;
+  text-align: center;
+  text-decoration: none;
+  font-weight: bold;
+  background-color: #800000;
+  border: 0;
+}
+
+.txt_thanks {
+  margin-bottom: 40px;
+}
+.txt_thanks span {
+  color: #ff0000;
+  font-weight: bold;
+}
+
+.vacant-table{
+  margin-top: 20px;
+}
+
+.vacant-table td{
+  text-align: left;
+  border: 1px solid #000;
+}
+
+.link:hover {
+  background: #cbebfc;
+  cursor: pointer;
+}
+
+@media only screen and (max-width: 713px) {
+  .disp-from-713 {
+    display: none;
+  }
+}
+
+@media only screen and (min-width: 714px) {
+  .disp-from-427 {
+    display: none;
+  }
+}
+
+@media only screen and (max-width: 427px) {
+  .disp-from-427 {
+    display: none;
+  }
+}
+
+@media only screen and (min-width: 428px) {
+  .disp-from-250 {
+    display: none;
+  }
+}
+
+
+/*---------------------------------------------
+ カレンダーから検索
+----------------------------------------------*/
+table.calendar-bookedCd {
+  /*margin-top: 20px;*/
+  font-size: smaller;
+  min-width: 712px;
+}
+
+/*table.calendar-bookedCd tr:hover {*/
+/*  background-color: lightcyan !important;*/
+/*}*/
+
+table.calendar-bookedCd tr th:first-child{
+  width: 19%;
+}
+table.calendar-bookedCd tr th:last-child{
+  width: 5%;
+}
+
+table.calendar-bookedCd tr th{
+  width: 9.5%;
+}
+
+table.calendar-bookedCd tr td.tb-head {
+  background-color: #f0f1e9;
+}
+
+table.calendar-bookedCd tr td.remove:hover {
+  cursor: pointer;
+  background-color: #ffdcdc;
+}
+
+.tablesorter-default td {
+  vertical-align: middle !important;
+}
+
+.tablesorter-default tbody>tr:hover>td{
+  background-color:lightcyan !important;
+}
+
+.tablesorter-default th, .tablesorter-default thead td {
+  background-color:#f0f1e9 !important;
+}
+
+a.right-side-anchor {
+  float: right;
+  background: #9a3436;
+  color: #ffffff;
+  font-weight: bolder;
+  text-decoration: none;
+  padding: 5px 15px;
+  border-radius: 5px;
+  position: fixed;
+  right: 20px;
+  bottom: 60px;
+  z-index: 1;
+}
+
+a.right-side-anchor-for-web {
+  float: right;
+  background: rgb(194, 115, 23);
+  color: #ffffff;
+  font-weight: bolder;
+  text-decoration: none;
+  padding: 5px 15px;
+  border-radius: 5px;
+  position: fixed;
+  right: 20px;
+  bottom: 97px;
+  z-index: 1;
+}

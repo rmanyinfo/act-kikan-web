@@ -32,6 +32,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // また、顧客備考は「読込のときの値」と DB の値を完全一致で比べるので、空白を取ると比較がずれる
             // 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」
             fn (\Illuminate\Http\Request $r) => $r->is('api/yoyaku/no014/*'),
+            // Web予約：現行は入力の前後を取るかどうかを項目ごとに決めていた（ID・カナ・メールは trim、新しいパスワードは取らない）。
+            // コントローラで現行どおりに扱うので、Laravel 標準の空白取りはかけない
+            // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（ログイン・パスワード）」
+            fn (\Illuminate\Http\Request $r) => $r->is('api/webyoyaku/*'),
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

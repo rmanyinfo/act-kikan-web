@@ -1,0 +1,67 @@
+@charset "UTF-8";
+/* ===================================================================
+CSS information
+file name  : reminder.css
+style info : パスワード再設定
+----------------------------------------------------------------------
+=================================================================*/
+#gnav {
+  display: none;
+}
+
+.txt {
+  margin-bottom: 20px;
+}
+
+/*****************************************
+ * reminder-list
+ *****************************************/
+table {
+  border-top: 1px solid #e1e1e1;
+  border-right: 1px solid #e1e1e1;
+  border-spacing: 0;
+  margin-bottom: 20px;
+  width: 100%;
+}
+table th, table td {
+  border-bottom: 1px solid #e1e1e1;
+  border-left: 1px solid #e1e1e1;
+  padding: 5px;
+  float: left;
+  width: 100%;
+  text-align: left;
+}
+table td input[type="text"] {
+  width: 100%;
+  border: 1px solid #ccc;
+}
+@media only screen and (min-width: 641px) {
+  table th, table td {
+    float: none;
+    width: auto;
+  }
+  table th {
+    width: 30%;
+  }
+  table td {
+    text-align: left;
+  }
+  table td input[type="text"] {
+    width: auto;
+  }
+}
+
+.btn-area {
+  width: 220px;
+  margin: 0 auto;
+}
+.btn-area input {
+  width: 100%;
+  line-height: 40px;
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: bold;
+  background-color: #0D5094;
+  border: 0;
+  cursor: pointer;
+}

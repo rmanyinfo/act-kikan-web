@@ -1,0 +1,97 @@
+@charset "UTF-8";
+/* ===================================================================
+CSS information
+file name  : status.css
+style info : 予約状況確認
+=================================================================== */
+
+ul {
+  /*padding-left: 16px;*/
+}
+
+ul li {
+  list-style-type: initial;
+}
+.con_name {
+  margin-bottom: 30px;
+}
+.con_name .name {
+  font-size: 1.2em;
+  margin-bottom: 10px;
+  font-weight: bold;
+}
+.con_name .btn_back a {
+  line-height: 1;
+  display: inline-block;
+  padding: 10px;
+  text-decoration: none;
+  background: #ff4000;
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+}
+@media only screen and (min-width: 641px) {
+  .con_name {
+    width: 90%;
+    margin: 0 auto 30px;
+    overflow: hidden;
+  }
+  .con_name .name {
+    float: left;
+    margin-bottom: 0;
+  }
+  .con_name .btn_back {
+    float: right;
+  }
+  .con_name .btn_back a {
+    padding: 5px 20px;
+  }
+}
+
+.btn_cancel_on {
+  background-color: #ff4000;
+  border: 1px solid #ff4000;
+  color: white;
+  cursor: pointer;
+  font-size: 11.5px;
+}
+
+.btn_cancel_off {
+  background-color: #fdc7b6;
+  border: 1px solid #ff4000;
+  color: #ff4000;
+  cursor: pointer;
+  font-size: 11.5px;
+}
+
+@media only screen and (max-width: 737px) {
+  table.rwd tbody tr {
+    display: table-cell;
+  }
+}
+
+
+div.check-for {
+  text-align: center;
+  font-size: 1.1rem;
+  margin: 10px 0px;
+}
+div.check-for input{
+  margin-right: 10px;
+}
+
+div.header-line {
+  margin-bottom: 20px;
+}
+
+#btn_send {
+  margin-bottom: 20px;
+}
+@media only screen and (min-width: 641px) {
+  #btn_send ul li {
+    margin: 0 2px;
+    width: 28%;
+  }
+
+}
+

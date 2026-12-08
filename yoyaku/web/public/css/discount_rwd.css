@@ -1,0 +1,384 @@
+@charset "UTF-8";
+/* ===================================================================
+CSS information
+file name  : discount.css
+style info : 直前割引予約のお申込み
+=================================================================== */
+/* 詳細設定
+-----------------------------*/
+table {
+  margin-bottom: 20px;
+}
+table th {
+  width: 25%;
+}
+table.detail thead th {
+  width: auto;
+}
+table.detail td {
+  padding: 8px 3px;
+}
+table.detail td p {
+  padding-top: 5px;
+}
+table.detail td span {
+  color: #bf7318;
+}
+table.detail td input[type=button] {
+  padding: 95% 15px;
+  color: #FFF;
+  font-size: 15px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: bold;
+  background-color: #800000;
+  border: 0;
+  cursor: pointer;
+}
+table.detail td select.action_name {
+  float: left;
+  width: auto;
+}
+@media only screen and (min-width: 641px) {
+  table th br {
+    display: none;
+  }
+  table.detail th, table.detail td {
+    font-size: .9em;
+  }
+
+  table.detail-item tr td {
+    padding: 10px;
+    float: none;
+    width: auto;
+  }
+}
+
+table.clientele {
+  width: 100%;
+}
+table.clientele th, table.clientele td {
+  padding: 8px;
+  letter-spacing: 0.1em;
+  border-top: 1px dashed #CCCCCC;
+  border-bottom: 1px dashed #CCCCCC;
+  width: 100%;
+  float: left;
+  text-align: left !important;
+}
+table.clientele td span {
+  color: #FF4000;
+  font-weight: normal;
+  line-height: 22px;
+}
+table.clientele td input {
+  padding-left: 2px;
+}
+@media only screen and (min-width: 641px) {
+  table.clientele th, table.clientele td {
+    float: none;
+  }
+  table.clientele th {
+    width: 30%;
+    text-align: right;
+  }
+}
+
+.txt_send {
+  color: #FF4000;
+  margin-bottom: 20px;
+}
+
+/* 備品登録
+-----------------------------*/
+.chk_kubun {
+  margin-bottom: 15px;
+}
+.chk_kubun span {
+  display: block;
+  color: red;
+}
+.chk_kubun span label {
+  display: block;
+  cursor: pointer;
+}
+@media only screen and (min-width: 641px) {
+  .chk_kubun span {
+    display: inline-block;
+    margin-left: 10px;
+  }
+}
+
+table.detail-item tr.top {
+  border-top: 4px solid #77AACC;
+}
+table.detail-item tr th {
+  font-size: 1.2em;
+}
+
+table.detail-item tr td {
+  float: left;
+  width: 100%;
+  text-align: left;
+  vertical-align: middle;
+  border-right: 1px solid #e1e1e1;
+  padding: 10px;
+}
+
+table.detail-item tr td label {
+  display: inline-block;
+  cursor: pointer;
+}
+table.detail-item tr td input {
+  margin-right: 5px;
+}
+
+table.detail-item tr td h4 {
+  font-size: 1.2em;
+}
+
+table.detail-item tr td span {
+  /*font-size: .9em;*/
+  display: inline-block;
+  padding: 0;
+  margin-left: 10px;
+  color: #ff0000;
+}
+
+
+.txt_notice {
+  margin-bottom: 20px;
+}
+
+/* 予約申請完了
+-----------------------------*/
+table.completion {
+  width: 100%;
+  margin-bottom: 30px;
+}
+table.completion td {
+  padding: 8px 10px;
+  font-weight: bold;
+  text-align: center;
+  vertical-align: middle;
+  line-height: 18px;
+  border-top: 2px solid #E1E1E1;
+  border-bottom: 2px solid #E1E1E1;
+  white-space: nowrap;
+}
+
+.link-area {
+  text-align: center;
+}
+.link-area ul li {
+  margin-bottom: 10px;
+}
+.link-area a, .link-area input {
+  display: inline-block;
+  width: 250px;
+  padding: 15px 5px;
+  color: #FFFFFF;
+  text-align: center;
+  text-decoration: none;
+  font-weight: bold;
+  background-color: #800000;
+  border: 0;
+}
+
+.txt_thanks {
+  margin-bottom: 40px;
+}
+
+/*--------------------------------------------
+詳細設定 Ver2
+--------------------------------------------*/
+.con_form .box_detail {
+  margin-bottom: 50px;
+}
+.con_form .box_detail .box_date {
+  background: #F0F1E9;
+  border-top: 5px solid #000;
+  border-bottom: 1px solid #000;
+  padding: 10px;
+  overflow: hidden;
+}
+.con_form .box_detail .box_date .txt_num,
+.con_form .box_detail .box_date .txt_date,
+.con_form .box_detail .box_date .txt_day {
+  line-height: 30px;
+  font-weight: bold;
+  float: left;
+}
+.con_form .box_detail .box_date .txt_date.blue,
+.con_form .box_detail .box_date .txt_day.blue {
+  color: #0000FF;
+}
+.con_form .box_detail .box_date .txt_date.red,
+.con_form .box_detail .box_date .txt_day.red {
+  color: #FF0000;
+}
+.con_form .box_detail .box_date .txt_num {
+  background: #fff;
+  border: 1px solid #999;
+  width: 30px;
+  text-align: center;
+  margin-right: 10px;
+}
+.con_form .box_detail .box_date .txt_date {
+  line-height: 30px;
+  font-size: 1em;
+  margin-right: 10px;
+}
+.con_form .box_detail .box_date .txt_day {
+  font-size: 1em;
+  float: right;
+}
+.con_form .box_detail .box_inner {
+  padding: 10px 0 0;
+}
+.con_form .box_detail .box_inner dl {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px dashed #999;
+}
+.con_form .box_detail .box_inner dl dt {
+  font-weight: bold;
+  margin-bottom: 7px;
+  font-size: 1em;
+  font-weight: normal;
+}
+.con_form .box_detail .box_inner dl dt span {
+  font-weight: bold;
+  color: #ff0000;
+  margin-left: 5px;
+}
+.con_form .box_detail .box_inner dl dd label {
+  cursor: pointer;
+}
+.con_form .box_detail .box_inner dl dd select {
+  padding: 5px;
+  cursor: pointer;
+  margin-right: 5px;
+}
+.con_form .box_detail .box_inner dl dd input[type="text"] {
+  border: 1px solid #999;
+  padding: 5px;
+  width: 100%;
+}
+.con_form .box_detail .box_inner dl dd input[type="checkbox"] {
+  margin-right: 5px;
+}
+.con_form .box_option {
+  margin-bottom: 50px;
+  border: 1px solid #dadada;
+}
+.con_form .box_option dl.item {
+  border-bottom: 1px solid #dadada;
+}
+.con_form .box_option dl dt {
+  background: #F0F1E9;
+  border-bottom: 1px solid #dadada;
+  padding: 10px;
+  line-height: 30px;
+  font-size: 1em;
+  font-weight: bold;
+}
+.con_form .box_option dl dd {
+  padding: 10px;
+}
+.con_form .box_option dl dd select {
+  padding: 5px;
+  width: 100%;
+}
+.con_form .box_option dl dd input[type=button] {
+  width: 100%;
+  color: #FFF;
+  line-height: 40px;
+  text-align: center;
+  font-weight: bold;
+  background-color: #800000;
+  border: 0;
+  cursor: pointer;
+}
+.con_form .box_option dl dd input[type=button].complete {
+  background: #008000;
+}
+
+.con_form .box_detail .box_inner dl dd input.ename {
+  width: 100%;
+}
+
+.red {
+  color: red;
+}
+
+@media only screen and (min-width: 641px) {
+  .con_form .box_detail {
+    margin-bottom: 50px;
+  }
+  .con_form .box_detail .box_date {
+    padding: 20px 15px;
+  }
+  .con_form .box_detail .box_date .txt_num {
+    margin-right: 15px;
+  }
+  .con_form .box_detail .box_date .txt_date {
+    font-size: 1.4em;
+  }
+  .con_form .box_detail .box_date .txt_day {
+    font-size: 1.4em;
+  }
+  .con_form .box_detail .box_inner {
+    padding: 20px 0 0;
+  }
+  .con_form .box_detail .box_inner dl {
+    overflow: hidden;
+    padding: 0 15px 20px;
+    margin-bottom: 20px;
+  }
+  .con_form .box_detail .box_inner dl:last-child {
+    margin-bottom: none;
+  }
+  .con_form .box_detail .box_inner dl dt, .con_form .box_detail .box_inner dl dd {
+    float: left;
+  }
+  .con_form .box_detail .box_inner dl dt {
+    width: 20%;
+    margin: 0;
+    font-size: 1.1em;
+    line-height: 30px;
+  }
+  .con_form .box_detail .box_inner dl dd {
+    width: 80%;
+    font-size: 1.1em;
+  }
+  .con_form .box_detail .box_inner dl dd select {
+    font-size: 1em;
+  }
+  .con_form .box_option {
+    overflow: hidden;
+  }
+  .con_form .box_option dl {
+    float: left;
+    width: 50%;
+  }
+  .con_form .box_option dl.item {
+    border-bottom: none;
+    border-right: 1px solid #dadada;
+  }
+  .con_form .box_option dl dt {
+    font-size: 1.2em;
+  }
+  .con_form .box_option dl dd select {
+    font-size: 1.1em;
+    cursor: pointer;
+    padding: 8px;
+  }
+  .con_form .box_option dl dd input[type=button] {
+    font-size: 1.2em;
+  }
+
+  .con_form .box_detail .box_inner dl dd input.ename {
+    width: 70%;
+  }
+}

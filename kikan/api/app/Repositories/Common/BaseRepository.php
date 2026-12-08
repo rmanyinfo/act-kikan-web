@@ -29,6 +29,27 @@ use Throwable;
 abstract class BaseRepository
 {
     /**
+     * つなぐ DB（config/database.php の接続名）。null は既定（基幹 DB）。
+     * Web予約の Repository は 'pgsql_web' にする（App\Repositories\WebYoyaku\WebBaseRepository）。
+     * 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（土台）」
+     */
+    protected ?string $connection = null;
+
+    /** この Repository がつなぐ DB */
+    protected function db(): \Illuminate\Database\Connection
+    {
+        return DB::connection($this->connection);
+    }
+
+    /**
+     * 書き込みを許すか。基幹は KIKAN_ALLOW_WRITE。Web予約は WEBYOYAKU_ALLOW_WRITE（WebBaseRepository で上書き）。
+     * 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（土台）」
+     */
+    protected function allowWrite(): bool
+    {
+        return (bool) config('kikan.allow_write');
+    }
+    /**
      * SQL ファイルを読む
      *
      * @param string $name resources/sql からの相対パス（拡張子なし）。例：'Common/m_code_ReadList'
@@ -52,7 +73,7 @@ abstract class BaseRepository
      */
     protected function select(string $sql, array $params = []): array
     {
-        $rows = $this->run(DbException::READ, fn () => DB::select($sql, $params));
+        $rows = $this->run(DbException::READ, fn () => $this->db()->select($sql, $params));
 
         return array_map(static fn ($r) => (array) $r, $rows);
     }
@@ -82,11 +103,11 @@ abstract class BaseRepository
      */
     protected function execute(string $kind, string $sql, array $params = []): int
     {
-        if (! config('kikan.allow_write')) {
+        if (! $this->allowWrite()) {
             throw new WriteDisabledException();
         }
 
-        return $this->run($kind, fn () => DB::affectingStatement($sql, $params));
+        return $this->run($kind, fn () => $this->db()->affectingStatement($sql, $params));
     }
 
     /**
@@ -102,14 +123,14 @@ abstract class BaseRepository
      */
     protected function transaction(string $kind, callable $fn): mixed
     {
-        if (! config('kikan.allow_write')) {
+        if (! $this->allowWrite()) {
             throw new WriteDisabledException();
         }
 
-        return DB::transaction(function () use ($kind, $fn) {
+        return $this->db()->transaction(function () use ($kind, $fn) {
             // 現行は IsolationLevel.Serializable で開いていた（外側のトランザクションの中で呼ばれたときは、外側に合わせる）
-            if (DB::transactionLevel() === 1) {
-                $this->run($kind, fn () => DB::statement('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE'));
+            if ($this->db()->transactionLevel() === 1) {
+                $this->run($kind, fn () => $this->db()->statement('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE'));
             }
 
             return $fn();
