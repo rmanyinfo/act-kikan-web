@@ -57,4 +57,4 @@ bat から呼ぶ ps1 は `kikan\scripts\`・`deploy\release.ps1`・`tools\` に�
 
 ## 使っていないもの
 
-- `deploy\unused\サーバー起動.bat`（PHP の組み込みサーバーで配信する方式。Apache に載せる方式に替えたので使わない）
+- `サーバー起動.bat`（PHP の組み込みサーバーで配信する方式。Apache に載せる方式に替えたので使わない。2026-12-08 ファイル構成の見直しで `deploy\unused\` から `_to_delete\` へ移した。Git には入れていない）
