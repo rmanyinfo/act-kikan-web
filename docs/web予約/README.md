@@ -42,7 +42,7 @@ Web予約（現行 `htdocs_responsive`、PHP＋Smarty）を React＋TS と Larav
 |---|---|
 | `tools/webyoyaku_bihin/` | 備品入力の表（`No114BihinForms.ts`）を現行のテンプレートから作る道具 |
 | `docs/web予約/画面/` | 画面ごとの移行メモ（読んだ現行のソース・現行どおりにした所・変えた所・確かめたこと） |
-| `docs/web予約/バッチ/` | 基幹⇔Web予約の連携バッチ（No.90〜93）と直前割引予約管理（No.21）のまとめ、Laravel コマンド化の案 |
+| `docs/web予約/バッチ/` | 基幹⇔Web予約の連携バッチ（No.90〜93）と直前割引予約管理（No.21）のまとめと、Laravel コマンド（2026-12-09 作成。本番の切り替え手順もここ） |
 | `docs/web予約/Web予約_棚卸し_20261208.md` | 現行の画面の棚卸し |
 | `docs/web予約/htdocs_ssl_responsive差分.md` | 現行の 2 つの版の違い |
 

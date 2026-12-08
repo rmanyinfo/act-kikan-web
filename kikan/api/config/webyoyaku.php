@@ -37,4 +37,14 @@ return [
     // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（空き室・検索）」
     'holyday_dir' => (string) env('WEBYOYAKU_HOLYDAY_DIR', ''),
 
+    // 連携バッチ（No.90〜93。php artisan webyoyaku:no090-res-update など）の設定
+    // 2026-12-09 ふるやさん了承（12/8 の案 docs/web予約/バッチ/README.md）「連携バッチ5本を Laravel コマンドにする」
+    //
+    // No.90 の「予約システム緊急連絡」メールの宛先（現行 resupdateproc.ini の ml1。プリンターのメール印刷あて）。
+    // 仮決め：空なら研修交流センター申込の印刷あて（WEBYOYAKU_ADMIN_PRINT_EMAIL）と同じにする（同じでよいかは要確認）。
+    'batch_mail_to' => (string) env('WEBYOYAKU_BATCH_MAIL_TO', env('WEBYOYAKU_ADMIN_PRINT_EMAIL', '')),
+    // routes/console.php のスケジュール（schedule:run）にバッチを載せるか。既定は false（載せない）。
+    // 現行の exe（タスクスケジューラ）と両方が動くと二重に登録されるので、切り替えの日に現行のタスクを止めてから true にする。
+    'batch_schedule' => (bool) env('WEBYOYAKU_BATCH_SCHEDULE', false),
+
 ];
