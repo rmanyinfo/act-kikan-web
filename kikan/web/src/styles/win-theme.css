@@ -20,7 +20,7 @@
   --win-window: #fff;
   --win-text: #000;
   /* 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：現行を動かしている Windows 11 の見た目の色にした。
-     この PC（Windows 11）で WinForms の部品を描いて色を測った値（docs/見た目の差分_20261204.md「3 回目」）。前は Windows 10 の色だった */
+     この PC（Windows 11）で WinForms の部品を描いて色を測った値（docs/記録/見た目の差分_20261204.md「3 回目」）。前は Windows 10 の色だった */
   --win-input-border: #abadb3; /* TextBox（Fixed3D）の枠。ReadOnly・使えないときも同じ */
   --win-input-border-dd: #8d8d8d; /* ComboBox（DropDown）・DateTimePicker の枠 */
   --win-btn: #fdfdfd; /* ボタン（UseVisualStyleBackColor）：ほぼ白 */

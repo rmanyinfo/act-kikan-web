@@ -26,6 +26,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class No060GekkanRiyoYoyakuController extends Controller
 {
+    // このフォルダの中を一覧で読む（KanriService）。いまあるのは sql と templates の
+    // Kanri/Act.Zuizi.GekkanRiyoYoyaku/月間利用予定表(A3)・月間利用予定表(A4)
     public const PROGRAM = 'Act.Zuizi.GekkanRiyoYoyaku';
 
     /** get_data.sql の列（数の列は num）。時間帯（4 つめ）は現行で一覧に出さない（Columns(3).Visible = False） */
