@@ -9,7 +9,7 @@
 //   ・CSV は「参照」でパソコンのファイルを選ぶ（現行と同じ）。中身はサーバーに送って読む（サーバーには置かない）
 // 2026-12-04 古屋さん依頼「お金：No.50 残高チェック表」
 import { useEffect, useRef, useState } from 'react'
-import { ApiError, type Message } from '../../api'
+import { ApiError, apiSend, type Message } from '../../api'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import { Pos } from '../../components/Pos'
@@ -38,13 +38,42 @@ const empty = (pri = false): Side => ({ file: '', text: '', sta: '', end: '', re
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** 現行 CDate(…).ToString("yyyy/MM/dd")（2024/4/1・2024-04-01・2024年4月1日）。読めなければ null */
+/** 和暦の元号 → 元年の西暦（現行 CDate は日本のカルチャで「令和4年4月1日」「平成31年3月31日」も読む） */
+const ERAS: [RegExp, number][] = [
+  [/^(令和|令|R)/i, 2019],
+  [/^(平成|平|H)/i, 1989],
+  [/^(昭和|昭|S)/i, 1926],
+  [/^(大正|大|T)/i, 1912],
+  [/^(明治|明|M)/i, 1868],
+]
+
+/**
+ * 現行 CDate(…).ToString("yyyy/MM/dd")。読めなければ null
+ *   西暦：2024/4/1・2024-04-01・2024.4.1・2024年4月1日
+ *   和暦：令和4年4月1日・令和元年5月1日・R4/4/1・H31.3.31（2026-12-08 太田さんの社内サーバーでの動作検証：会計の CSV の
+ *         データ期間が「令和◯年◯月◯日」で、前は「前受金CSVのデータ期間が読めません」で止まっていた）
+ *   全角の数字も読む
+ */
 function slashOf(v: string): string | null {
-  const m = /^\s*(\d{4})\s*[/\-年.]\s*(\d{1,2})\s*[/\-月.]\s*(\d{1,2})\s*日?\s*$/.exec(v)
+  let s = v.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim()
+  let base: number | null = null
+  for (const [re, y] of ERAS) {
+    const m = re.exec(s)
+    if (m) {
+      base = y
+      s = s.slice(m[0].length).trim()
+      break
+    }
+  }
+  const m = /^(\d{1,4}|元)\s*[/\-年.]\s*(\d{1,2})\s*[/\-月.]\s*(\d{1,2})\s*日?$/.exec(s)
   if (!m) return null
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  const n = m[1] === '元' ? 1 : Number(m[1])
+  // 元号なしの 2 桁の年は .NET の既定（TwoDigitYearMax 2049）と同じく 00〜49 → 20xx、50〜99 → 19xx
+  if (base === null && m[1].length !== 4 && m[1].length !== 2) return null
+  const year = base !== null ? base + n - 1 : m[1].length === 2 ? (n < 50 ? 2000 + n : 1900 + n) : n
+  const d = new Date(year, Number(m[2]) - 1, Number(m[3]))
   if (d.getMonth() !== Number(m[2]) - 1) return null
-  return `${m[1]}/${pad(Number(m[2]))}/${pad(Number(m[3]))}`
+  return `${year}/${pad(Number(m[2]))}/${pad(Number(m[3]))}`
 }
 
 const lines = (text: string) => {
@@ -79,6 +108,8 @@ export default function No050ZandakaCheck({ onClose }: { onClose: () => void }) 
   const say = (message: string) => setMessages((m) => [...m, { title: TITLE, message }])
   const [sides, setSides] = useState<Record<Kind, Side>>({ 1: empty(), 2: empty(), 3: empty() })
   const [busy, setBusy] = useState<Kind | null>(null)
+  /** 作っている間の進み具合（現行 ProgressBarN の代わり） */
+  const [progress, setProgress] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const [picking, setPicking] = useState<Kind>(1)
 
@@ -113,20 +144,53 @@ export default function No050ZandakaCheck({ onClose }: { onClose: () => void }) 
     put(k, { ready: true })
   }
 
-  /** 現行 btnChkOutN_Click → PrintCheckReport */
+  /**
+   * 現行 btnChkOutN_Click → PrintCheckReport
+   * 2026-12-08 太田さんの社内サーバーでの動作検証「1 年分は数分かかる」：1 回で 1 年分を作るとサーバーの待ち時間（120 秒。延ばさない）を
+   * 超えるため、月ごとにサーバーを呼んで SQL を読み（prefetch）、最後にまとめて渡してチェック表を作る（中身は 1 回で作るのと同じ）。
+   * 作っている間は「◯月分を読んでいます（n／12）」を出す（現行は進み具合の棒）
+   */
   const out = async (k: Kind) => {
     const s = sides[k]
-    const body = { kind: k, csv: s.text, sta: s.sta, format: s.pri ? 'html' : 'xlsx' }
     setBusy(k)
     try {
+      const end = [s.end, endOf(s.text, s.sta, k)].filter((d) => d !== '').sort().pop() ?? s.sta
+      const months: { from: string | null; to: string | null; label: string }[] = []
+      let y = Number(s.sta.slice(0, 4))
+      let m = Number(s.sta.slice(5, 7))
+      const last = end.slice(0, 7)
+      for (;;) {
+        const ym = `${y}/${pad(m)}`
+        const lastDay = new Date(y, m, 0).getDate()
+        months.push({ from: months.length === 0 ? null : `${y}${pad(m)}01`, to: `${y}${pad(m)}${pad(lastDay)}`, label: `${m}月分` })
+        if (ym >= last || months.length >= 24) break
+        m++
+        if (m > 12) {
+          m = 1
+          y++
+        }
+      }
+      // 最後の月は終わりを決めない（CSV の日付がデータ期間より後でも読む）
+      months[months.length - 1].to = null
+      const results: Record<string, unknown> = {}
+      for (let i = 0; i < months.length; i++) {
+        setProgress(`${months[i].label}を読んでいます（${i + 1}／${months.length}）`)
+        const r = await apiSend<{ results: Record<string, unknown> }>('POST', `${API}/prefetch`, {
+          kind: k, csv: s.text, sta: s.sta, from: months[i].from, to: months[i].to,
+        })
+        Object.assign(results, r.results)
+      }
+      setProgress('チェック表を作っています')
+      const body = { kind: k, csv: s.text, sta: s.sta, format: s.pri ? 'html' : 'xlsx', results: JSON.stringify(results) }
       if (s.pri) await openPrintPreview(`${API}/check`, body, true)
       else await downloadFile(`${API}/check`, body, `${NAMES[k]}残高チェック表.xlsx`)
-      const end = endOf(s.text, s.sta, k)
-      if (end !== '') put(k, { end })
+      const lastDay = endOf(s.text, s.sta, k)
+      if (lastDay !== '') put(k, { end: lastDay })
     } catch (e) {
       fail(e)
     } finally {
       setBusy(null)
+      setProgress('')
     }
   }
 
@@ -182,7 +246,7 @@ export default function No050ZandakaCheck({ onClose }: { onClose: () => void }) 
         {KINDS.map((k) =>
           busy === k ? (
             <Pos key={k} x={491 + 15 + 63} y={276 + [33, 124, 215][k - 1] + 60} w={316} h={18} noFill style={{ fontSize: 12, color: '#2e8b57' }}>
-              <span>作成中です。1 年分は数分かかります…</span>
+              <span>作成中です。{progress}…</span>
             </Pos>
           ) : null,
         )}

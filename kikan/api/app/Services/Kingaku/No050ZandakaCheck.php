@@ -57,7 +57,43 @@ class No050ZandakaCheck
      * @param string $text CSV の中身（Shift_JIS を読んだ文字）
      * @param string $sta  データ期間の始め（現行 txtStaymdN の文字。yyyy/MM/dd）
      */
-    public function run(int $kind, string $text, string $sta, string $login): Spreadsheet
+    public function run(int $kind, string $text, string $sta, string $login, ?array $replay = null): Spreadsheet
+    {
+        $this->window = null;
+        $this->replay = $replay;
+        $zenzan = $this->walk($kind, $text, $sta);
+        $zanYoy = $this->recalc($kind, $zenzan);
+
+        return $this->print($kind, $zenzan, $zanYoy, $login);
+    }
+
+    /**
+     * 1 年分を分けて読む（月ごと）：from〜to（yyyyMMdd。null は端まで）の日の SQL だけを読み、その結果を返す。
+     * 全部の月の結果をまとめて run の $replay に渡すと、DB を読まずに同じチェック表ができる。
+     *
+     * 2026-12-08 太田さんの社内サーバーでの動作検証「1 年分は数分かかる」：現行と同じく 1 日ずつ SQL を読むので、
+     * 架空データの 1 年分で約 260 秒かかり、サーバーの待ち時間（120 秒。延ばさない＝確認事項 103・99）を超える。
+     * 読み方（どの日にどの SQL を読むか）は CSV だけで決まり、SQL の結果では変わらない。
+     * そこで、期間の外の日の SQL は読まずに空として最後まで同じ手順を通し、期間の中の日の SQL の結果だけを集める。
+     *
+     * @return array<string, mixed> SQL の名前と値 → 結果
+     */
+    public function prefetch(int $kind, string $text, string $sta, ?string $from, ?string $to): array
+    {
+        $this->window = [$from ?? '00000000', $to ?? '99999999'];
+        $this->replay = null;
+        $this->rec = [];
+        try {
+            $this->walk($kind, $text, $sta);
+        } finally {
+            $this->window = null;
+        }
+
+        return $this->rec;
+    }
+
+    /** CSV を読み、予約側を並べる（現行 btnChkOutN_Click の、残高の計算と帳票の前まで）。返すのは期首残高 */
+    private function walk(int $kind, string $text, string $sta): int
     {
         $zenzan = $this->readCsv($text, $sta);
         $this->staYY = substr($sta, 0, 4);
@@ -70,9 +106,67 @@ class No050ZandakaCheck
             2 => $this->kind2($sta),
             default => $this->kind3(),
         };
-        $zanYoy = $this->recalc($kind, $zenzan);
 
-        return $this->print($kind, $zenzan, $zanYoy, $login);
+        return $zenzan;
+    }
+
+    /** SQL の結果のうち、このクラスが使う列（分けて読むときに送り返す量を小さくする） */
+    private const USE = ['請求番号', '還付金', '前受金', '未収金', 'S手数料', 'S料金', '料金返金', '料金入金', 'S精算'];
+
+    /** 日付の値の名前（どの日の SQL か） */
+    private const DAY_VARS = ['syuymd', 'nyuymd', 'kanymd', 'nymd', 'kakymd', 'sihymd'];
+
+    /** @var array{0:string,1:string}|null 分けて読むときの期間 */
+    private ?array $window = null;
+
+    /** @var array<string, mixed>|null 分けて読んだ結果（run で使う） */
+    private ?array $replay = null;
+
+    /** @var array<string, mixed> 分けて読んだ結果（prefetch で集める） */
+    private array $rec = [];
+
+    /**
+     * SQL を読む（現行 DBUtil.LoadDataTable）。分けて読むときは期間の中の日だけ読み、まとめて作るときは読んだ結果を使う
+     *
+     * @param array<string, string> $vars
+     * @param string|null $day どの日の SQL か（日付の値が無い SQL。省くと値の中の日付）
+     * @return list<array<string, mixed>>
+     */
+    private function q(string $name, array $vars, ?string $day = null): array
+    {
+        $key = $name . '|' . json_encode($vars, JSON_UNESCAPED_UNICODE);
+        if ($this->replay !== null && array_key_exists($key, $this->replay)) {
+            $v = $this->replay[$key];
+            if ($v === '__error') {
+                throw new \RuntimeException("{$name} を読めませんでした");
+            }
+
+            return is_array($v) ? array_values($v) : [];
+        }
+        if ($this->window !== null) {
+            if ($day === null) {
+                foreach (self::DAY_VARS as $k) {
+                    if (isset($vars[$k])) {
+                        $day = (string) $vars[$k];
+                        break;
+                    }
+                }
+            }
+            if ($day !== null && ($day < $this->window[0] || $day > $this->window[1])) {
+                return [];
+            }
+            try {
+                $rs = $this->repo->q($name, $vars);
+            } catch (\Throwable $e) {
+                $this->rec[$key] = '__error';
+                throw $e;
+            }
+            $this->rec[$key] = array_map(fn ($r) => array_intersect_key($r, array_flip(self::USE)), $rs);
+
+            return $rs;
+        }
+
+        return $this->repo->q($name, $vars);
     }
 
     /** @return list<array<string, string|null>> テスト用 */
@@ -139,7 +233,7 @@ class No050ZandakaCheck
             }
             if (self::s($c['会計借方']) !== '0') {
                 if (str_contains(self::s($c['摘要']), '還付')) {
-                    $rs = $this->repo->q('maeuke_kanpu', ['kanpno' => self::after(self::s($c['摘要']), '還付')]);
+                    $rs = $this->q('maeuke_kanpu', ['kanpno' => self::after(self::s($c['摘要']), '還付')], self::s($c['年月日']));
                     if ($rs !== [] && self::s($rs[0]['還付金'] ?? null) !== '') {
                         $c['予約収入'] = self::fmt(self::cint($rs[0]['還付金']));
                     } else {
@@ -147,7 +241,7 @@ class No050ZandakaCheck
                     }
                     $c['予約入金'] = '0';
                 } else {
-                    $rs = $this->repo->q('misyu_yoyakukakutei', ['syuymd' => self::s($c['年月日'])]);
+                    $rs = $this->q('misyu_yoyakukakutei', ['syuymd' => self::s($c['年月日'])]);
                     $c['予約収入'] = $rs !== [] ? self::fmt(self::sum($rs, '前受金')) : '0';
                     $c['予約入金'] = '0';
                 }
@@ -156,7 +250,7 @@ class No050ZandakaCheck
                 }
             }
             if (self::s($c['会計貸方']) !== '0') {
-                $rs = $this->repo->q('maeuke_nyuget', ['nyuymd' => self::s($c['年月日'])]);
+                $rs = $this->q('maeuke_nyuget', ['nyuymd' => self::s($c['年月日'])]);
                 $c['予約入金'] = $rs !== [] ? self::fmt(self::sum($rs, '前受金')) : '0';
                 $c['予約収入'] = '0';
                 if (self::s($c['会計貸方']) !== self::s($c['予約入金'])) {
@@ -185,7 +279,7 @@ class No050ZandakaCheck
                     if ($ymd === self::s($c2['年月日']) && self::s($c2['識別']) === '2') {
                         $this->copy($k++);
                     } else {
-                        $rs = $this->repo->q('misyu_yoyakukakutei', ['syuymd' => $ymd]);
+                        $rs = $this->q('misyu_yoyakukakutei', ['syuymd' => $ymd]);
                         $sum = self::sum($rs, '前受金');
                         if ($rs !== [] && $sum !== 0) {
                             $this->add($ymd, '2', '*施設利用料金収入' . $d->format('n/j'), self::fmt($sum), '0', '●');
@@ -199,7 +293,7 @@ class No050ZandakaCheck
                     if ($ymd === self::s($c2['年月日']) && self::s($c2['識別']) === '1') {
                         $this->copy($k++);
                     } else {
-                        $rs = $this->repo->q('maeuke_nyuget', ['nyuymd' => $ymd]);
+                        $rs = $this->q('maeuke_nyuget', ['nyuymd' => $ymd]);
                         if ($rs !== []) {
                             $this->add($ymd, '1', '*利用料金入金' . $d->format('n/j'), '0', self::fmt(self::sum($rs, '前受金')), '');
                         }
@@ -225,11 +319,11 @@ class No050ZandakaCheck
     private function kanpu(DateTimeImmutable $d): void
     {
         $ymd = $d->format('Ymd');
-        foreach ($this->repo->q('maeuke_kanget', ['kanymd' => $ymd]) as $t) {
+        foreach ($this->q('maeuke_kanget', ['kanymd' => $ymd]) as $t) {
             $no = self::s($t['請求番号'] ?? null);
-            $rs = $this->repo->q('maeuke_kanpu', ['kanpno' => $no]);
+            $rs = $this->q('maeuke_kanpu', ['kanpno' => $no], $ymd);
             if (count($rs) > 1) {
-                $rs = $this->repo->q('maeuke_kanpu_EX', ['nymd' => $ymd, 'kanpno' => $no]);
+                $rs = $this->q('maeuke_kanpu_EX', ['nymd' => $ymd, 'kanpno' => $no]);
             }
             foreach ($rs as $t2) {
                 $this->add($ymd, '3', '*利用料金還付' . self::s($t2['請求番号'] ?? null), self::fmt(self::cint($t2['還付金'] ?? null)), '0', '●');
@@ -286,7 +380,7 @@ class No050ZandakaCheck
                 continue;
             }
             if (self::s($c['会計借方']) !== '0') {
-                $rs = $this->repo->q('misyu_yoyakukakutei', ['syuymd' => self::s($c['年月日'])]);
+                $rs = $this->q('misyu_yoyakukakutei', ['syuymd' => self::s($c['年月日'])]);
                 $c['予約収入'] = $rs !== [] ? self::fmt(self::sum($rs, '未収金')) : '0';
                 $c['予約入金'] = '0';
                 if (self::s($c['会計借方']) !== self::s($c['予約収入'])) {
@@ -301,7 +395,7 @@ class No050ZandakaCheck
                     $c['予約収入'] = '0';
                     $c['チェック'] = '';
                 } else {
-                    $rs = $this->repo->q('maeuke_nyuget', ['nyuymd' => self::s($c['年月日'])]);
+                    $rs = $this->q('maeuke_nyuget', ['nyuymd' => self::s($c['年月日'])]);
                     $c['予約入金'] = $rs !== [] ? self::fmt(self::sum($rs, '未収金')) : '0';
                     $c['予約収入'] = '0';
                     if (self::s($c['会計貸方']) !== self::s($c['予約入金'])) {
@@ -331,7 +425,7 @@ class No050ZandakaCheck
                     if ($ymd === self::s($c2['年月日']) && self::s($c2['識別']) === '2') {
                         $this->copy($k++);
                     } else {
-                        $rs = $this->repo->q('misyu_yoyakukakutei', ['syuymd' => $ymd]);
+                        $rs = $this->q('misyu_yoyakukakutei', ['syuymd' => $ymd]);
                         if ($rs !== []) {
                             $this->add($ymd, '2', '*施設利用料金収入' . $d->format('n/j'), self::fmt(self::sum($rs, '未収金')), '0', '');
                         }
@@ -342,7 +436,7 @@ class No050ZandakaCheck
                     if ($ymd === self::s($c2['年月日']) && self::s($c2['識別']) === '1') {
                         $this->copy($k++);
                     } else {
-                        $rs = $this->repo->q('maeuke_nyuget', ['nyuymd' => $ymd]);
+                        $rs = $this->q('maeuke_nyuget', ['nyuymd' => $ymd]);
                         if ($rs !== []) {
                             $this->add($ymd, '1', '*利用料金入金' . $d->format('n/j'), '0', self::fmt(self::sum($rs, '未収金')), '');
                         }
@@ -583,7 +677,7 @@ class No050ZandakaCheck
     private function one(string $name, array $vars, string $col): int
     {
         try {
-            $rs = $this->repo->q($name, $vars);
+            $rs = $this->q($name, $vars);
         } catch (\Throwable) {
             return 0;
         }

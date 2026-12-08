@@ -340,6 +340,7 @@ Route::prefix('kingaku')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::get('/no049/list', [$sc, 'list']);
     Route::post('/no049/nikkei', [$sc, 'nikkei']);
     // No.50 残高チェック表（2026-12-04 古屋さん依頼「お金：No.50 残高チェック表」）
+    Route::post('/no050/prefetch', [\App\Http\Controllers\Kingaku\No050ZandakaCheckController::class, 'prefetch']);
     Route::post('/no050/check', [\App\Http\Controllers\Kingaku\No050ZandakaCheckController::class, 'check']);
 });
 
