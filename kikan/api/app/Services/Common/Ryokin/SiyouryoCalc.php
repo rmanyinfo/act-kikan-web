@@ -352,6 +352,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 664 INIT_SEC ─────────────
+    // 出力と作業用の値を空にする（呼ぶたびに）。WK1_WKEITAI(1)～(3) は現行どおり空にしない
     private function INIT_SEC(): void
     {
         $this->OUTKJTAI1 = $this->OUTKJTAI2 = $this->OUTKJTAI3 = '';
@@ -399,6 +400,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 789 PARACHK_SEC ─────────────
+    // 入力のチェック（主室区分・時刻の形など）。おかしければ RET = 1 で止める
     private function PARACHK_SEC(): void
     {
         if ($this->INSYUKBN !== 0 && $this->INSYUKBN !== 1) {
@@ -469,6 +471,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 1090 SYUSITU_SEC ─────────────
+    // 主室の計算の流れ：準備（SYUSITU_INT_SEC）→ 形態の判定（HANTEI_SEC）→ 時間帯ごとの計算（KEISAN2_SEC）
     private function SYUSITU_SEC(): void
     {
         $this->SYUSITU_INT_SEC();
@@ -521,6 +524,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 1174 SYUSITU_INT_SEC ─────────────
+    // 主室の準備：予約段階ごとの時間のチェック、形態別の料金率の表、率（複合・減免・営利・土日祝・リハ単独）を決める（料金計算.md 3-3）
     private function SYUSITU_INT_SEC(): void
     {
         if (! in_array($this->INDANKAI, ['1', '2', '3', '4', '5', '6', 'A', '9', 'M', 'H'], true)) {
@@ -649,6 +653,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 1504 INITIALIZE_TB1_RYORITU ─────────────
+    // 形態別の料金率の表（TB1_〜）を空にする
     private function INITIALIZE_TB1_RYORITU(): void
     {
         foreach (range(1, 7) as $k) {
@@ -662,6 +667,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 1561 HANTEI_SEC ─────────────
+    // 形態の判定：帯（午前・午後・夜間）ごとに、かかっている形態のいちばん高い率を WK1_KEITAI(1〜3) に入れる
     private function HANTEI_SEC(): void
     {
         $this->WK1_HKEITAI = 0;
@@ -734,6 +740,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 1702 HANTEI_SUB_SEC ─────────────
+    // 1 つの形態の時間（WK1_STAT〜WK1_ENDT）が、どの帯にかかるかを調べる
     private function HANTEI_SUB_SEC(): void
     {
         $S = $this->WK1_STAT;
@@ -778,6 +785,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 1747 KEISAN2_SEC ─────────────
+    // 使う時間帯（A・P・N・AP・PN・Z）で、下の KEISAN2_○_SEC を呼ぶ
     private function KEISAN2_SEC(): void
     {
         match ($this->WK1_SIYOUH) {
@@ -812,6 +820,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 1785 KEISAN2_A_SEC ─────────────
+    // 午前（A）：終了が午前の終わりより後なら「午前＋延長」と「午前＋午後」の安い方（＊部屋は午前＋延長）。P・N・AP・PN・Z も同じ考え方（料金計算.md 9 章）
     private function KEISAN2_A_SEC(): void
     {
         $AEND = $this->t('aend');
@@ -1223,6 +1232,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 2782 ZEN_SEC ─────────────
+    // 全日（Z）の形態：午前・午後・夜間の形態率のいちばん高いものを WK1_KEITAI(4) と FG_ZKEITAI にする
     private function ZEN_SEC(): void
     {
         $this->WK1_KEITAI[4] = 0;
@@ -1240,6 +1250,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 2809～2887 延長時間 ─────────────
+    // 延長の時間（分）を出す。1：開始が 9:00 より前の分（前延長）
     private function ENJKN_1_SEC(): void
     {
         if ($this->INSTAT < 900) {
@@ -1251,6 +1262,7 @@ final class SiyouryoCalc
         }
     }
 
+    // 2：終了が夜間の終わり（運用条件）より後の分
     private function ENJKN_2_SEC(): void
     {
         // 2026-07-24：22:00 の決め打ちから運用条件の夜間終了へ
@@ -1263,6 +1275,7 @@ final class SiyouryoCalc
         }
     }
 
+    // 3：開始が時間帯の始まり（WK2_STAT）より前の分
     private function ENJKN_3_SEC(): void
     {
         if ($this->INSTAT < $this->WK2_STAT) {
@@ -1274,6 +1287,7 @@ final class SiyouryoCalc
         }
     }
 
+    // 4：終了が時間帯の終わり（WK2_ENDT）より後の分（後延長）
     private function ENJKN_4_SEC(): void
     {
         if ($this->INENDT > $this->WK2_ENDT) {
@@ -1285,6 +1299,7 @@ final class SiyouryoCalc
         }
     }
 
+    // 5：開始から終了までの分
     private function ENJKN_5_SEC(): void
     {
         $this->setWK1_HM($this->INENDT);
@@ -1295,6 +1310,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 2893 KEISAN_A_SEC / 2937 KEISAN_P_SEC / 2980 KEISAN_N_SEC（帯1つ） ─────────────
+    // 帯 1 つの基本料・基準料（料金計算.md 3-4 の式）
     private function keisanOne(int $n): void
     {
         $G = $this->WK1_GENMRI;
@@ -1343,17 +1359,20 @@ final class SiyouryoCalc
         return VbMath::cint(floor(VbMath::cint(floor(self::cf($this->WK1_RYO[$n] * $this->WK1_ERITU * $this->WK1_KRITU * $this->WK1_RIHAT / self::WK3_WARISU) * self::P) / self::P) * $this->WK1_GENMRI / 100));
     }
 
+    // 帯 n の基準料（形態率・複合率まで掛けて 10 円未満切り捨て）
     private function kjr(int $n): int
     {
         return VbMath::cint(floor(VbMath::cint(floor(self::cf($this->WK1_RYO[$n] * $this->WK1_KEITAI[$n] * $this->WK1_ERITU * $this->WK1_HUKUGO * $this->WK1_KRITU * $this->WK1_RIHAT / self::WK5_WARISU) * self::P) / self::P) * $this->WK1_GENMRI / 100));
     }
 
+    // 帯 n の市負担（基準料 × 市負担率 / 100 の切り上げ）
     private function sftnBand(int $n): int
     {
         return VbMath::cint(ceil(VbMath::cint(floor(VbMath::cint(floor(VbMath::cint($this->WK1_RYO[$n] * $this->WK1_KEITAI[$n] * $this->WK1_ERITU * $this->WK1_HUKUGO * $this->WK1_KRITU * $this->WK1_RIHAT / self::WK5_WARISU) * self::P) / self::P) * $this->WK1_GENMRI / 100)) * $this->INSFTNRI / 100));
     }
 
     /** @param list<int> $bands */
+    // 複数の帯（AP・PN・APN）：帯ごとに出して減免を掛け、足す
     private function keisanMulti(array $bands): void
     {
         $sk = 0;
@@ -1394,6 +1413,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 3212 JTAISET_SEC ─────────────
+    // 形態ごとに、使った時間帯の印（OUTH・J・R・T・S の JTAI）を付ける
     private function JTAISET_SEC(): void
     {
         match ($this->WK1_KEICD) {
@@ -1409,6 +1429,7 @@ final class SiyouryoCalc
     }
 
     // ───────────── VB 3237 SYOSITU_SEC（諸室） ─────────────
+    // 諸室：開始時刻がどの帯にあるかで PATAN1〜4 を選び、最後に減免を掛ける
     private function SYOSITU_SEC(): void
     {
         $ASTA = $this->t('asta');
@@ -1443,6 +1464,7 @@ final class SiyouryoCalc
         return self::cf($base + VbMath::cint($this->en($jkn)));
     }
 
+    // 諸室：開始が午前の始まり以前
     private function PATAN1_SEC(): void
     {
         $ASTA = $this->t('asta');
@@ -1524,6 +1546,7 @@ final class SiyouryoCalc
         }
     }
 
+    // 諸室：開始が午前の途中
     private function PATAN2_SEC(): void
     {
         $ASTA = $this->t('asta');
@@ -1630,6 +1653,7 @@ final class SiyouryoCalc
         }
     }
 
+    // 諸室：開始が午後の途中（午前の終わり以後）
     private function PATAN3_SEC(): void
     {
         $AEND = $this->t('aend');
@@ -1694,6 +1718,7 @@ final class SiyouryoCalc
         }
     }
 
+    // 諸室：開始が夜間の途中（午後の終わり以後）
     private function PATAN4_SEC(): void
     {
         $PEND = $this->t('pend');

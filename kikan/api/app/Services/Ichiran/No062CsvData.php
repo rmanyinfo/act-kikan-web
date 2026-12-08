@@ -14,7 +14,10 @@ namespace App\Services\Ichiran;
  */
 final class No062CsvData extends No062CsvDataBase
 {
-    /** 現行 EndCSV_K_OutPut */
+    /**
+     * 現行 EndCSV_K_OutPut：「利用終了日」で、予約共通＋顧客の列を出す（…利用終了日顧客データ出力.csv）
+     * SQL のひな形（resources/sql）に選んだ列を入れ、画面の条件で WHERE を作って読み、Create○○ で CSV にする
+     */
     public function EndCSV_K_OutPut(): void
     {
         $sfdFileName = '';
@@ -82,7 +85,10 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 EndCSV_SK_OutPut */
+    /**
+     * 現行 EndCSV_SK_OutPut：「利用終了日」で、予約共通＋予約詳細＋顧客の列を出す（…利用終了日詳細顧客データ出力.csv）
+     * SQL のひな形（resources/sql）に選んだ列を入れ、画面の条件で WHERE を作って読み、Create○○ で CSV にする
+     */
     public function EndCSV_SK_OutPut(): void
     {
         $sfdFileName = '';
@@ -204,7 +210,10 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 EndCSV_SMK_OutPut */
+    /**
+     * 現行 EndCSV_SMK_OutPut：「利用終了日」で、予約共通＋サポートサービス＋見積＋顧客の列を出す（…利用終了日サポ見積データ出力.csv）
+     * SQL のひな形（resources/sql）に選んだ列を入れ、画面の条件で WHERE を作って読み、Create○○ で CSV にする
+     */
     public function EndCSV_SMK_OutPut(): void
     {
         $sfdFileName = '';
@@ -288,7 +297,10 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 EndCSV_SNK_OutPut */
+    /**
+     * 現行 EndCSV_SNK_OutPut：「利用終了日」で、予約共通＋請求＋入金＋顧客の列を出す（…利用終了日請求入金データ出力.csv）
+     * SQL のひな形（resources/sql）に選んだ列を入れ、画面の条件で WHERE を作って読み、Create○○ で CSV にする
+     */
     public function EndCSV_SNK_OutPut(): void
     {
         $sfdFileName = '';
@@ -365,7 +377,10 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 SiyoCSV_OutPut */
+    /**
+     * 現行 SiyoCSV_OutPut：「使用日」で、予約共通＋予約詳細＋顧客の列を出す（…使用日データ出力.csv。中身は CreateCsv_SK と同じ作り方）
+     * SQL のひな形（resources/sql）に選んだ列を入れ、画面の条件で WHERE を作って読み、Create○○ で CSV にする
+     */
     public function SiyoCSV_OutPut(): void
     {
         $sfdFileName = '';
@@ -488,7 +503,10 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 SonoCSV_OutPut */
+    /**
+     * 現行 SonoCSV_OutPut：その他使用料を「使用日」で出す（…その他データ出力.csv）
+     * SQL のひな形（resources/sql）に選んだ列を入れ、画面の条件で WHERE を作って読み、Create○○ で CSV にする
+     */
     public function SonoCSV_OutPut(): void
     {
         $sfdFileName = '';
@@ -513,7 +531,10 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 MemoCSV_OutPut */
+    /**
+     * 現行 MemoCSV_OutPut：メモを「対象日」で出す（…メモデータ出力.csv）
+     * SQL のひな形（resources/sql）に選んだ列を入れ、画面の条件で WHERE を作って読み、Create○○ で CSV にする
+     */
     public function MemoCSV_OutPut(): void
     {
         $sfdFileName = '';
@@ -543,7 +564,10 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 KokCSV_OutPut */
+    /**
+     * 現行 KokCSV_OutPut：顧客だけを出す（yyyyMMdd顧客のみデータ出力.csv）
+     * SQL のひな形（resources/sql）に選んだ列を入れ、画面の条件で WHERE を作って読み、Create○○ で CSV にする
+     */
     public function KokCSV_OutPut(): void
     {
         $sfdFileName = '';
@@ -575,13 +599,17 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 CreateEndCsv_K：CSV の中身を作って書く */
+    /**
+     * 現行 CreateEndCsv_K：CSV の中身を作って書く
+     * 前半で見出し行（選んだ列の名前）、後半で読んだ行ごとのデータ行を作る。列の順は画面の枠の順（区切りのコメント）
+     */
     private function CreateEndCsv_K(string $fileName, No062Table $workTable): bool
     {
         $strWhere = '';
         $strCsv = '';
         $strCsv = '';
         $strCsv .= '" "';
+        // 施設予約＞予約共通（chkYKyo○○）の列
         if ($this->c('chkYKyo01') === true) {
             $strCsv .= ',"' . '開始日' . '"';
         }
@@ -627,6 +655,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYKyo15') === true) {
             $strCsv .= ',"' . 'WEB申込番号' . '"';
         }
+        // 施設予約＞予約顧客情報（chkYKok○○）の列
         if ($this->c('chkYKok01') === true) {
             $strCsv .= ',"' . '業種' . '"';
         }
@@ -690,6 +719,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYKok21') === true) {
             $strCsv .= ',"' . '市負担可否' . '"';
         }
+        // 施設予約＞処理状況（chkYSyo○○）の列
         if ($this->c('chkYSyo01') === true) {
             $strCsv .= ',"' . '登録日' . '"';
         }
@@ -735,6 +765,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSyo15') === true) {
             $strCsv .= ',"' . 'キャン中' . '"';
         }
+        // 施設予約＞料金情報（chkYRyo○○）の列
         if ($this->c('chkYRyo01') === true) {
             $strCsv .= ',"' . '市負担適用' . '"';
         }
@@ -756,6 +787,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYRyo07') === true) {
             $strCsv .= ',"' . '入金済額' . '"';
         }
+        // 施設予約＞使用料情報（chkYSiyo○○）の列
         if ($this->c('chkYSiyo01') === true) {
             $strCsv .= ',"' . '施設基準使用料' . '"';
         }
@@ -807,6 +839,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSiyo17') === true) {
             $strCsv .= ',"' . '市負担額' . '"';
         }
+        // 施設予約＞その他（chkYSono○○）の列
         if ($this->c('chkYSono01') === true) {
             $strCsv .= ',"' . '予約備考' . '"';
         }
@@ -816,6 +849,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSono03') === true) {
             $strCsv .= ',"' . '請求備考' . '"';
         }
+        // 顧客情報（chkKok○○）の列
         if ($this->c('chkKok01') === true) {
             $strCsv .= ',"' . '顧客業種' . '"';
         }
@@ -894,6 +928,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkKok26') === true) {
             $strCsv .= ',"' . '顧客違反内容' . '"';
         }
+        // 顧客情報＞担当者情報（chkKokTan○○）の列
         if ($this->c('chkKokTan01') === true) {
             $strCsv .= ',"' . '顧客No' . '"';
         }
@@ -923,9 +958,11 @@ final class No062CsvData extends No062CsvDataBase
         }
         $strCsv = $this->remove($strCsv, 4) . "\r\n";
         $strCsvBW = '';
+        // ここからデータ行：読んだ行ごとに、見出しと同じ順で選んだ列の値を並べる
         for ($rowCnt = 0; $rowCnt <= $workTable->count() - 1; $rowCnt++) {
             $strCsvW = '';
             $strCsvW .= '"' . $workTable->item($rowCnt, 'DMY') . '"';
+            // 施設予約＞予約共通（chkYKyo○○）の列
             if ($this->c('chkYKyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '開始日') . '"';
             }
@@ -971,6 +1008,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYKyo15') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'WEB申込番号') . '"';
             }
+            // 施設予約＞予約顧客情報（chkYKok○○）の列
             if ($this->c('chkYKok01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '業種') . '"';
             }
@@ -1034,6 +1072,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYKok21') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担可否') . '"';
             }
+            // 施設予約＞処理状況（chkYSyo○○）の列
             if ($this->c('chkYSyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '登録日') . '"';
             }
@@ -1079,6 +1118,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSyo15') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'キャン中') . '"';
             }
+            // 施設予約＞料金情報（chkYRyo○○）の列
             if ($this->c('chkYRyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担適用') . '"';
             }
@@ -1100,6 +1140,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYRyo07') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '入金済額') . '"';
             }
+            // 施設予約＞使用料情報（chkYSiyo○○）の列
             if ($this->c('chkYSiyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '施設基準使用料') . '"';
             }
@@ -1151,6 +1192,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSiyo17') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担額') . '"';
             }
+            // 施設予約＞その他（chkYSono○○）の列
             if ($this->c('chkYSono01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '予約備考') . '"';
             }
@@ -1160,6 +1202,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSono03') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '請求備考') . '"';
             }
+            // 顧客情報（chkKok○○）の列
             if ($this->c('chkKok01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客業種') . '"';
             }
@@ -1238,6 +1281,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkKok26') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客違反内容') . '"';
             }
+            // 顧客情報＞担当者情報（chkKokTan○○）の列
             if ($this->c('chkKokTan01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客No') . '"';
             }
@@ -1274,13 +1318,17 @@ final class No062CsvData extends No062CsvDataBase
         return true;
     }
 
-    /** 現行 CreateEndCsv_SMK：CSV の中身を作って書く */
+    /**
+     * 現行 CreateEndCsv_SMK：CSV の中身を作って書く
+     * 前半で見出し行（選んだ列の名前）、後半で読んだ行ごとのデータ行を作る。列の順は画面の枠の順（区切りのコメント）
+     */
     private function CreateEndCsv_SMK(string $fileName, No062Table $workTable): bool
     {
         $strWhere = '';
         $strCsv = '';
         $strCsv = '';
         $strCsv .= '" "';
+        // 施設予約＞予約共通（chkYKyo○○）の列
         if ($this->c('chkYKyo01') === true) {
             $strCsv .= ',"' . '開始日' . '"';
         }
@@ -1326,6 +1374,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYKyo15') === true) {
             $strCsv .= ',"' . 'WEB申込番号' . '"';
         }
+        // 施設予約＞予約顧客情報（chkYKok○○）の列
         if ($this->c('chkYKok01') === true) {
             $strCsv .= ',"' . '業種' . '"';
         }
@@ -1389,6 +1438,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYKok21') === true) {
             $strCsv .= ',"' . '市負担可否' . '"';
         }
+        // 施設予約＞処理状況（chkYSyo○○）の列
         if ($this->c('chkYSyo01') === true) {
             $strCsv .= ',"' . '登録日' . '"';
         }
@@ -1434,6 +1484,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSyo15') === true) {
             $strCsv .= ',"' . 'キャン中' . '"';
         }
+        // 施設予約＞料金情報（chkYRyo○○）の列
         if ($this->c('chkYRyo01') === true) {
             $strCsv .= ',"' . '市負担適用' . '"';
         }
@@ -1455,6 +1506,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYRyo07') === true) {
             $strCsv .= ',"' . '入金済額' . '"';
         }
+        // 施設予約＞使用料情報（chkYSiyo○○）の列
         if ($this->c('chkYSiyo01') === true) {
             $strCsv .= ',"' . '施設基準使用料' . '"';
         }
@@ -1506,6 +1558,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSiyo17') === true) {
             $strCsv .= ',"' . '市負担額' . '"';
         }
+        // 施設予約＞その他（chkYSono○○）の列
         if ($this->c('chkYSono01') === true) {
             $strCsv .= ',"' . '予約備考' . '"';
         }
@@ -1515,6 +1568,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSono03') === true) {
             $strCsv .= ',"' . '請求備考' . '"';
         }
+        // サポートサービス情報（chkSup○○）の列
         if ($this->c('chkSup01') === true) {
             $strCsv .= ',"' . 'サポート顧客コード' . '"';
         }
@@ -1632,6 +1686,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSup39') === true) {
             $strCsv .= ',"' . 'サポート支払日' . '"';
         }
+        // 見積情報（chkMitu○○）の列
         if ($this->c('chkMitu01') === true) {
             $strCsv .= ',"' . '見積番号' . '"';
         }
@@ -1668,6 +1723,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkMitu12') === true) {
             $strCsv .= ',"' . '見積種類' . '"';
         }
+        // 見積情報＞見積明細情報（chkMituMei○○）の列
         if ($this->c('chkMituMei01') === true) {
             $strCsv .= ',"' . '見積使用日' . '"';
         }
@@ -1704,6 +1760,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkMituMei12') === true) {
             $strCsv .= ',"' . '見積サポート手数料' . '"';
         }
+        // 顧客情報（chkKok○○）の列
         if ($this->c('chkKok01') === true) {
             $strCsv .= ',"' . '顧客業種' . '"';
         }
@@ -1782,6 +1839,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkKok26') === true) {
             $strCsv .= ',"' . '顧客違反内容' . '"';
         }
+        // 顧客情報＞担当者情報（chkKokTan○○）の列
         if ($this->c('chkKokTan01') === true) {
             $strCsv .= ',"' . '顧客No' . '"';
         }
@@ -1811,9 +1869,11 @@ final class No062CsvData extends No062CsvDataBase
         }
         $strCsv = $this->remove($strCsv, 4) . "\r\n";
         $strCsvBW = '';
+        // ここからデータ行：読んだ行ごとに、見出しと同じ順で選んだ列の値を並べる
         for ($rowCnt = 0; $rowCnt <= $workTable->count() - 1; $rowCnt++) {
             $strCsvW = '';
             $strCsvW .= '"' . $workTable->item($rowCnt, 'DMY') . '"';
+            // 施設予約＞予約共通（chkYKyo○○）の列
             if ($this->c('chkYKyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '開始日') . '"';
             }
@@ -1859,6 +1919,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYKyo15') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'WEB申込番号') . '"';
             }
+            // 施設予約＞予約顧客情報（chkYKok○○）の列
             if ($this->c('chkYKok01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '業種') . '"';
             }
@@ -1922,6 +1983,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYKok21') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担可否') . '"';
             }
+            // 施設予約＞処理状況（chkYSyo○○）の列
             if ($this->c('chkYSyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '登録日') . '"';
             }
@@ -1967,6 +2029,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSyo15') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'キャン中') . '"';
             }
+            // 施設予約＞料金情報（chkYRyo○○）の列
             if ($this->c('chkYRyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担適用') . '"';
             }
@@ -1988,6 +2051,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYRyo07') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '入金済額') . '"';
             }
+            // 施設予約＞使用料情報（chkYSiyo○○）の列
             if ($this->c('chkYSiyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '施設基準使用料') . '"';
             }
@@ -2039,6 +2103,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSiyo17') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担額') . '"';
             }
+            // 施設予約＞その他（chkYSono○○）の列
             if ($this->c('chkYSono01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '予約備考') . '"';
             }
@@ -2048,6 +2113,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSono03') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '請求備考') . '"';
             }
+            // サポートサービス情報（chkSup○○）の列
             if ($this->c('chkSup01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'サポート顧客コード') . '"';
             }
@@ -2165,6 +2231,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSup39') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'サポート支払日') . '"';
             }
+            // 見積情報（chkMitu○○）の列
             if ($this->c('chkMitu01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '見積番号') . '"';
             }
@@ -2201,6 +2268,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkMitu12') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '見積種類') . '"';
             }
+            // 見積情報＞見積明細情報（chkMituMei○○）の列
             if ($this->c('chkMituMei01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '見積使用日') . '"';
             }
@@ -2237,6 +2305,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkMituMei12') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '見積サポート手数料') . '"';
             }
+            // 顧客情報（chkKok○○）の列
             if ($this->c('chkKok01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客業種') . '"';
             }
@@ -2315,6 +2384,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkKok26') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客違反内容') . '"';
             }
+            // 顧客情報＞担当者情報（chkKokTan○○）の列
             if ($this->c('chkKokTan01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客No') . '"';
             }
@@ -2351,13 +2421,17 @@ final class No062CsvData extends No062CsvDataBase
         return true;
     }
 
-    /** 現行 CreateEndCsv_SNK：CSV の中身を作って書く */
+    /**
+     * 現行 CreateEndCsv_SNK：CSV の中身を作って書く
+     * 前半で見出し行（選んだ列の名前）、後半で読んだ行ごとのデータ行を作る。列の順は画面の枠の順（区切りのコメント）
+     */
     private function CreateEndCsv_SNK(string $fileName, No062Table $workTable): bool
     {
         $strWhere = '';
         $strCsv = '';
         $strCsv = '';
         $strCsv .= '" "';
+        // 施設予約＞予約共通（chkYKyo○○）の列
         if ($this->c('chkYKyo01') === true) {
             $strCsv .= ',"' . '開始日' . '"';
         }
@@ -2403,6 +2477,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYKyo15') === true) {
             $strCsv .= ',"' . 'WEB申込番号' . '"';
         }
+        // 施設予約＞予約顧客情報（chkYKok○○）の列
         if ($this->c('chkYKok01') === true) {
             $strCsv .= ',"' . '業種' . '"';
         }
@@ -2466,6 +2541,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYKok21') === true) {
             $strCsv .= ',"' . '市負担可否' . '"';
         }
+        // 施設予約＞処理状況（chkYSyo○○）の列
         if ($this->c('chkYSyo01') === true) {
             $strCsv .= ',"' . '登録日' . '"';
         }
@@ -2511,6 +2587,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSyo15') === true) {
             $strCsv .= ',"' . 'キャン中' . '"';
         }
+        // 施設予約＞料金情報（chkYRyo○○）の列
         if ($this->c('chkYRyo01') === true) {
             $strCsv .= ',"' . '市負担適用' . '"';
         }
@@ -2532,6 +2609,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYRyo07') === true) {
             $strCsv .= ',"' . '入金済額' . '"';
         }
+        // 施設予約＞使用料情報（chkYSiyo○○）の列
         if ($this->c('chkYSiyo01') === true) {
             $strCsv .= ',"' . '施設基準使用料' . '"';
         }
@@ -2583,6 +2661,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSiyo17') === true) {
             $strCsv .= ',"' . '市負担額' . '"';
         }
+        // 施設予約＞その他（chkYSono○○）の列
         if ($this->c('chkYSono01') === true) {
             $strCsv .= ',"' . '予約備考' . '"';
         }
@@ -2592,6 +2671,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSono03') === true) {
             $strCsv .= ',"' . '請求備考' . '"';
         }
+        // 請求情報（chkSei○○）の列
         if ($this->c('chkSei01') === true) {
             $strCsv .= ',"' . '請求番号枝番' . '"';
         }
@@ -2673,6 +2753,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSei27') === true) {
             $strCsv .= ',"' . 'うち消費税額' . '"';
         }
+        // 請求情報＞請求明細情報（chkSeiMei○○）の列
         if ($this->c('chkSeiMei01') === true) {
             $strCsv .= ',"' . '請求明細使用日' . '"';
         }
@@ -2721,6 +2802,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSeiMei16') === true) {
             $strCsv .= ',"' . '請求明細ペナルティ区分' . '"';
         }
+        // 入金情報（chkNyu○○）の列
         if ($this->c('chkNyu01') === true) {
             $strCsv .= ',"' . '入金番号' . '"';
         }
@@ -2769,6 +2851,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkNyu16') === true) {
             $strCsv .= ',"' . '入金うち消費税額' . '"';
         }
+        // 顧客情報（chkKok○○）の列
         if ($this->c('chkKok01') === true) {
             $strCsv .= ',"' . '顧客業種' . '"';
         }
@@ -2847,6 +2930,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkKok26') === true) {
             $strCsv .= ',"' . '顧客違反内容' . '"';
         }
+        // 顧客情報＞担当者情報（chkKokTan○○）の列
         if ($this->c('chkKokTan01') === true) {
             $strCsv .= ',"' . '顧客No' . '"';
         }
@@ -2876,9 +2960,11 @@ final class No062CsvData extends No062CsvDataBase
         }
         $strCsv = $this->remove($strCsv, 4) . "\r\n";
         $strCsvBW = '';
+        // ここからデータ行：読んだ行ごとに、見出しと同じ順で選んだ列の値を並べる
         for ($rowCnt = 0; $rowCnt <= $workTable->count() - 1; $rowCnt++) {
             $strCsvW = '';
             $strCsvW .= '"' . $workTable->item($rowCnt, 'DMY') . '"';
+            // 施設予約＞予約共通（chkYKyo○○）の列
             if ($this->c('chkYKyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '開始日') . '"';
             }
@@ -2924,6 +3010,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYKyo15') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'WEB申込番号') . '"';
             }
+            // 施設予約＞予約顧客情報（chkYKok○○）の列
             if ($this->c('chkYKok01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '業種') . '"';
             }
@@ -2987,6 +3074,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYKok21') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担可否') . '"';
             }
+            // 施設予約＞処理状況（chkYSyo○○）の列
             if ($this->c('chkYSyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '登録日') . '"';
             }
@@ -3032,6 +3120,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSyo15') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'キャン中') . '"';
             }
+            // 施設予約＞料金情報（chkYRyo○○）の列
             if ($this->c('chkYRyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担適用') . '"';
             }
@@ -3053,6 +3142,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYRyo07') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '入金済額') . '"';
             }
+            // 施設予約＞使用料情報（chkYSiyo○○）の列
             if ($this->c('chkYSiyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '施設基準使用料') . '"';
             }
@@ -3104,6 +3194,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSiyo17') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担額') . '"';
             }
+            // 施設予約＞その他（chkYSono○○）の列
             if ($this->c('chkYSono01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '予約備考') . '"';
             }
@@ -3113,6 +3204,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSono03') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '請求備考') . '"';
             }
+            // 請求情報（chkSei○○）の列
             if ($this->c('chkSei01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '請求番号枝番') . '"';
             }
@@ -3194,6 +3286,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSei27') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'うち消費税額') . '"';
             }
+            // 請求情報＞請求明細情報（chkSeiMei○○）の列
             if ($this->c('chkSeiMei01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '請求明細使用日') . '"';
             }
@@ -3242,6 +3335,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSeiMei16') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '請求明細ペナルティ区分') . '"';
             }
+            // 入金情報（chkNyu○○）の列
             if ($this->c('chkNyu01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '入金番号') . '"';
             }
@@ -3290,6 +3384,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkNyu16') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '入金うち消費税額') . '"';
             }
+            // 顧客情報（chkKok○○）の列
             if ($this->c('chkKok01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客業種') . '"';
             }
@@ -3368,6 +3463,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkKok26') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客違反内容') . '"';
             }
+            // 顧客情報＞担当者情報（chkKokTan○○）の列
             if ($this->c('chkKokTan01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客No') . '"';
             }
@@ -3404,13 +3500,17 @@ final class No062CsvData extends No062CsvDataBase
         return true;
     }
 
-    /** 現行 CreateCsv_SK：CSV の中身を作って書く */
+    /**
+     * 現行 CreateCsv_SK：CSV の中身を作って書く
+     * 前半で見出し行（選んだ列の名前）、後半で読んだ行ごとのデータ行を作る。列の順は画面の枠の順（区切りのコメント）
+     */
     private function CreateCsv_SK(string $fileName, No062Table $workTable): bool
     {
         $strWhere = '';
         $strCsv = '';
         $strCsv = '';
         $strCsv .= '" "';
+        // 施設予約＞予約共通（chkYKyo○○）の列
         if ($this->c('chkYKyo01') === true) {
             $strCsv .= ',"' . '開始日' . '"';
         }
@@ -3456,6 +3556,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYKyo15') === true) {
             $strCsv .= ',"' . 'WEB申込番号' . '"';
         }
+        // 施設予約＞予約顧客情報（chkYKok○○）の列
         if ($this->c('chkYKok01') === true) {
             $strCsv .= ',"' . '業種' . '"';
         }
@@ -3519,6 +3620,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYKok21') === true) {
             $strCsv .= ',"' . '市負担可否' . '"';
         }
+        // 施設予約＞処理状況（chkYSyo○○）の列
         if ($this->c('chkYSyo01') === true) {
             $strCsv .= ',"' . '登録日' . '"';
         }
@@ -3564,6 +3666,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSyo15') === true) {
             $strCsv .= ',"' . 'キャン中' . '"';
         }
+        // 施設予約＞料金情報（chkYRyo○○）の列
         if ($this->c('chkYRyo01') === true) {
             $strCsv .= ',"' . '市負担適用' . '"';
         }
@@ -3585,6 +3688,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYRyo07') === true) {
             $strCsv .= ',"' . '入金済額' . '"';
         }
+        // 施設予約＞使用料情報（chkYSiyo○○）の列
         if ($this->c('chkYSiyo01') === true) {
             $strCsv .= ',"' . '施設基準使用料' . '"';
         }
@@ -3636,6 +3740,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSiyo17') === true) {
             $strCsv .= ',"' . '市負担額' . '"';
         }
+        // 施設予約＞その他（chkYSono○○）の列
         if ($this->c('chkYSono01') === true) {
             $strCsv .= ',"' . '予約備考' . '"';
         }
@@ -3645,6 +3750,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkYSono03') === true) {
             $strCsv .= ',"' . '請求備考' . '"';
         }
+        // 予約詳細＞詳細基本情報（chkSyoKihon○○）の列
         if ($this->c('chkSyoKihon01') === true) {
             $strCsv .= ',"' . '予約番号枝番' . '"';
         }
@@ -3675,6 +3781,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSyoKihon10') === true) {
             $strCsv .= ',"' . '回線工事' . '"';
         }
+        // 予約詳細＞時間情報（chkSyoTime○○）の列
         if ($this->c('chkSyoTime01') === true) {
             $strCsv .= ',"' . '時間帯1' . '"';
         }
@@ -3729,6 +3836,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSyoTime18') === true) {
             $strCsv .= ',"' . '退館' . '"';
         }
+        // 予約詳細＞時間情報（本番）（chkSyoTimeH○○）の列
         if ($this->c('chkSyoTimeH101') === true) {
             $strCsv .= ',"' . '本番1リハ時間帯' . '"';
         }
@@ -3828,6 +3936,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSyoTimeH311') === true) {
             $strCsv .= ',"' . '本番3使用人数' . '"';
         }
+        // 予約詳細＞料金情報（chkSyoRyo○○）の列
         if ($this->c('chkSyoRyo01') === true) {
             $strCsv .= ',"' . '詳細減免率' . '"';
         }
@@ -3855,6 +3964,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSyoRyo09') === true) {
             $strCsv .= ',"' . '調整有2' . '"';
         }
+        // 予約詳細＞予約使用料情報（chkSyoSiyoR○○）の列
         if ($this->c('chkSyoSiyoR01') === true) {
             $strCsv .= ',"' . '施設使用料' . '"';
         }
@@ -3912,6 +4022,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSyoSiyoR19') === true) {
             $strCsv .= ',"' . '費用種別2' . '"';
         }
+        // 予約詳細＞詳細使用料（chkSyoSyoSiyoR○○）の列
         if ($this->c('chkSyoSyoSiyoR01') === true) {
             $strCsv .= ',"' . '詳細施設基準使用料' . '"';
         }
@@ -3936,6 +4047,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSyoSyoSiyoR08') === true) {
             $strCsv .= ',"' . '電話料' . '"';
         }
+        // 予約詳細＞諸室情報（chkSyoSyoS○○）の列
         if ($this->c('chkSyoSyoS01') === true) {
             $strCsv .= ',"' . '諸室施設名' . '"';
         }
@@ -3951,6 +4063,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSyoSyoS05') === true) {
             $strCsv .= ',"' . '諸室使用料' . '"';
         }
+        // 予約詳細＞備品情報（chkSyoBihin○○）の列
         if ($this->c('chkSyoBihin01') === true) {
             $strCsv .= ',"' . '所有種別' . '"';
         }
@@ -4020,6 +4133,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSyoBihin23') === true) {
             $strCsv .= ',"' . '備品備品使用料' . '"';
         }
+        // 予約詳細＞打合せ情報（chkSyoUchi○○）の列
         if ($this->c('chkSyoUchi01') === true) {
             $strCsv .= ',"' . '催事名表示有無' . '"';
         }
@@ -4092,6 +4206,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkSyoUchi24') === true) {
             $strCsv .= ',"' . '打合せ備考' . '"';
         }
+        // 顧客情報（chkKok○○）の列
         if ($this->c('chkKok01') === true) {
             $strCsv .= ',"' . '顧客業種' . '"';
         }
@@ -4170,6 +4285,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkKok26') === true) {
             $strCsv .= ',"' . '顧客違反内容' . '"';
         }
+        // 顧客情報＞担当者情報（chkKokTan○○）の列
         if ($this->c('chkKokTan01') === true) {
             $strCsv .= ',"' . '顧客No' . '"';
         }
@@ -4199,9 +4315,11 @@ final class No062CsvData extends No062CsvDataBase
         }
         $strCsv = $this->remove($strCsv, 4) . "\r\n";
         $strCsvBW = '';
+        // ここからデータ行：読んだ行ごとに、見出しと同じ順で選んだ列の値を並べる
         for ($rowCnt = 0; $rowCnt <= $workTable->count() - 1; $rowCnt++) {
             $strCsvW = '';
             $strCsvW .= '"' . $workTable->item($rowCnt, 'DMY') . '"';
+            // 施設予約＞予約共通（chkYKyo○○）の列
             if ($this->c('chkYKyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '開始日') . '"';
             }
@@ -4247,6 +4365,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYKyo15') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'WEB申込番号') . '"';
             }
+            // 施設予約＞予約顧客情報（chkYKok○○）の列
             if ($this->c('chkYKok01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '業種') . '"';
             }
@@ -4310,6 +4429,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYKok21') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担可否') . '"';
             }
+            // 施設予約＞処理状況（chkYSyo○○）の列
             if ($this->c('chkYSyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '登録日') . '"';
             }
@@ -4355,6 +4475,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSyo15') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'キャン中') . '"';
             }
+            // 施設予約＞料金情報（chkYRyo○○）の列
             if ($this->c('chkYRyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担適用') . '"';
             }
@@ -4376,6 +4497,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYRyo07') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '入金済額') . '"';
             }
+            // 施設予約＞使用料情報（chkYSiyo○○）の列
             if ($this->c('chkYSiyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '施設基準使用料') . '"';
             }
@@ -4427,6 +4549,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSiyo17') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '市負担額') . '"';
             }
+            // 施設予約＞その他（chkYSono○○）の列
             if ($this->c('chkYSono01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '予約備考') . '"';
             }
@@ -4436,6 +4559,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkYSono03') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '請求備考') . '"';
             }
+            // 予約詳細＞詳細基本情報（chkSyoKihon○○）の列
             if ($this->c('chkSyoKihon01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '予約番号枝番') . '"';
             }
@@ -4466,6 +4590,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSyoKihon10') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '回線工事') . '"';
             }
+            // 予約詳細＞時間情報（chkSyoTime○○）の列
             if ($this->c('chkSyoTime01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '時間帯1') . '"';
             }
@@ -4520,6 +4645,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSyoTime18') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '退館') . '"';
             }
+            // 予約詳細＞時間情報（本番）（chkSyoTimeH○○）の列
             if ($this->c('chkSyoTimeH101') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '本番1リハ時間帯') . '"';
             }
@@ -4619,6 +4745,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSyoTimeH311') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '本番3使用人数') . '"';
             }
+            // 予約詳細＞料金情報（chkSyoRyo○○）の列
             if ($this->c('chkSyoRyo01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '詳細減免率') . '"';
             }
@@ -4646,6 +4773,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSyoRyo09') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '調整有2') . '"';
             }
+            // 予約詳細＞予約使用料情報（chkSyoSiyoR○○）の列
             if ($this->c('chkSyoSiyoR01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '施設使用料') . '"';
             }
@@ -4703,6 +4831,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSyoSiyoR19') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '費用種別2') . '"';
             }
+            // 予約詳細＞詳細使用料（chkSyoSyoSiyoR○○）の列
             if ($this->c('chkSyoSyoSiyoR01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '詳細施設基準使用料') . '"';
             }
@@ -4727,6 +4856,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSyoSyoSiyoR08') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '電話料') . '"';
             }
+            // 予約詳細＞諸室情報（chkSyoSyoS○○）の列
             if ($this->c('chkSyoSyoS01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '諸室施設名') . '"';
             }
@@ -4742,6 +4872,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSyoSyoS05') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '諸室使用料') . '"';
             }
+            // 予約詳細＞備品情報（chkSyoBihin○○）の列
             if ($this->c('chkSyoBihin01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '所有種別') . '"';
             }
@@ -4811,6 +4942,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSyoBihin23') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '備品備品使用料') . '"';
             }
+            // 予約詳細＞打合せ情報（chkSyoUchi○○）の列
             if ($this->c('chkSyoUchi01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '催事名表示有無') . '"';
             }
@@ -4883,6 +5015,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkSyoUchi24') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '打合せ備考') . '"';
             }
+            // 顧客情報（chkKok○○）の列
             if ($this->c('chkKok01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客業種') . '"';
             }
@@ -4961,6 +5094,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkKok26') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客違反内容') . '"';
             }
+            // 顧客情報＞担当者情報（chkKokTan○○）の列
             if ($this->c('chkKokTan01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '顧客No') . '"';
             }
@@ -4997,13 +5131,17 @@ final class No062CsvData extends No062CsvDataBase
         return true;
     }
 
-    /** 現行 CreateSonoCsv：CSV の中身を作って書く */
+    /**
+     * 現行 CreateSonoCsv：CSV の中身を作って書く
+     * 前半で見出し行（選んだ列の名前）、後半で読んだ行ごとのデータ行を作る。列の順は画面の枠の順（区切りのコメント）
+     */
     private function CreateSonoCsv(string $fileName, No062Table $workTable): bool
     {
         $strWhere = '';
         $strCsv = '';
         $strCsv = '';
         $strCsv .= '"' . $workTable->col(0) . '"';
+        // その他使用料情報（chkSono○○）の列
         if ($this->c('chkSono02') === true) {
             $strCsv .= ',"' . $workTable->col(1) . '"';
         }
@@ -5039,9 +5177,11 @@ final class No062CsvData extends No062CsvDataBase
         }
         $strCsv .= "\r\n";
         $strCsvBW = '';
+        // ここからデータ行：読んだ行ごとに、見出しと同じ順で選んだ列の値を並べる
         for ($rowCnt = 0; $rowCnt <= $workTable->count() - 1; $rowCnt++) {
             $strCsvW = '';
             $strCsvW .= '"' . $workTable->item($rowCnt, '使用日') . '"';
+            // その他使用料情報（chkSono○○）の列
             if ($this->c('chkSono02') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '収入場所') . '"';
             }
@@ -5084,13 +5224,17 @@ final class No062CsvData extends No062CsvDataBase
         return true;
     }
 
-    /** 現行 CreateMemoCsv：CSV の中身を作って書く */
+    /**
+     * 現行 CreateMemoCsv：CSV の中身を作って書く
+     * 前半で見出し行（選んだ列の名前）、後半で読んだ行ごとのデータ行を作る。列の順は画面の枠の順（区切りのコメント）
+     */
     private function CreateMemoCsv(string $fileName, No062Table $workTable): bool
     {
         $strWhere = '';
         $strCsv = '';
         $strCsv = '';
         $strCsv .= '"' . $workTable->col(0) . '"';
+        // メモ情報（chkMemo○○）の列
         if ($this->c('chkMemo02') === true) {
             $strCsv .= ',"' . $workTable->col(1) . '"';
         }
@@ -5150,9 +5294,11 @@ final class No062CsvData extends No062CsvDataBase
         }
         $strCsv .= "\r\n";
         $strCsvBW = '';
+        // ここからデータ行：読んだ行ごとに、見出しと同じ順で選んだ列の値を並べる
         for ($rowCnt = 0; $rowCnt <= $workTable->count() - 1; $rowCnt++) {
             $strCsvW = '';
             $strCsvW .= '"' . $workTable->item($rowCnt, '対象日付') . '"';
+            // メモ情報（chkMemo○○）の列
             if ($this->c('chkMemo02') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '使用時間帯') . '"';
             }
@@ -5219,13 +5365,17 @@ final class No062CsvData extends No062CsvDataBase
         return true;
     }
 
-    /** 現行 CreateKokCsv：CSV の中身を作って書く */
+    /**
+     * 現行 CreateKokCsv：CSV の中身を作って書く
+     * 前半で見出し行（選んだ列の名前）、後半で読んだ行ごとのデータ行を作る。列の順は画面の枠の順（区切りのコメント）
+     */
     private function CreateKokCsv(string $fileName, No062Table $workTable): bool
     {
         $strWhere = '';
         $strCsv = '';
         $strCsv = '';
         $strCsv .= '" "';
+        // 顧客情報（chkKok○○）の列
         if ($this->c('chkKok01') === true) {
             $strCsv .= ',"' . $workTable->col(1) . '"';
         }
@@ -5304,6 +5454,7 @@ final class No062CsvData extends No062CsvDataBase
         if ($this->c('chkKok26') === true) {
             $strCsv .= ',"' . $workTable->col(26) . '"';
         }
+        // 顧客情報＞担当者情報（chkKokTan○○）の列
         if ($this->c('chkKokTan01') === true) {
             $strCsv .= ',"' . $workTable->col(27) . '"';
         }
@@ -5333,9 +5484,11 @@ final class No062CsvData extends No062CsvDataBase
         }
         $strCsv = $this->remove($strCsv, 4) . "\r\n";
         $strCsvBW = '';
+        // ここからデータ行：読んだ行ごとに、見出しと同じ順で選んだ列の値を並べる
         for ($rowCnt = 0; $rowCnt <= $workTable->count() - 1; $rowCnt++) {
             $strCsvW = '';
             $strCsvW .= '"' . $workTable->item($rowCnt, 'DMY') . '"';
+            // 顧客情報（chkKok○○）の列
             if ($this->c('chkKok01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '業種') . '"';
             }
@@ -5414,6 +5567,7 @@ final class No062CsvData extends No062CsvDataBase
             if ($this->c('chkKok26') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, '違反内容') . '"';
             }
+            // 顧客情報＞担当者情報（chkKokTan○○）の列
             if ($this->c('chkKokTan01') === true) {
                 $strCsvW .= ',"' . $workTable->item($rowCnt, 'No') . '"';
             }
@@ -5450,7 +5604,7 @@ final class No062CsvData extends No062CsvDataBase
         return true;
     }
 
-    /** 現行 YoyakuKyotu：選んだ項目の SQL の列を足す */
+    /** 現行 YoyakuKyotu：施設予約（予約番号単位）の、選んだ項目の SQL の列を足す */
     private function YoyakuKyotu(string &$SqlText): void
     {
         if ($this->c('chkYKyo01') === true) {
@@ -5686,7 +5840,7 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 YoyakuSyosai：選んだ項目の SQL の列を足す */
+    /** 現行 YoyakuSyosai：予約詳細（枝番単位）の、選んだ項目の SQL の列を足す */
     private function YoyakuSyosai(string &$SqlText): void
     {
         if ($this->c('chkSyoKihon01') === true) {
@@ -6189,7 +6343,7 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 SupportService：選んだ項目の SQL の列を足す */
+    /** 現行 SupportService：サポートサービスの、選んだ項目の SQL の列を足す */
     private function SupportService(string &$SqlText): void
     {
         if ($this->c('chkSup01') === true) {
@@ -6324,7 +6478,7 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 Mitumori：選んだ項目の SQL の列を足す */
+    /** 現行 Mitumori：見積の、選んだ項目の SQL の列を足す */
     private function Mitumori(string &$SqlText): void
     {
         if ($this->c('chkMitu01') === true) {
@@ -6406,7 +6560,7 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 SekyuJoho：選んだ項目の SQL の列を足す */
+    /** 現行 SekyuJoho：請求の、選んだ項目の SQL の列を足す */
     private function SekyuJoho(string &$SqlText): void
     {
         if ($this->c('chkSei01') === true) {
@@ -6540,7 +6694,7 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 NyukinJoho：選んだ項目の SQL の列を足す */
+    /** 現行 NyukinJoho：入金の、選んだ項目の SQL の列を足す */
     private function NyukinJoho(string &$SqlText): void
     {
         if ($this->c('chkNyu01') === true) {
@@ -6593,7 +6747,7 @@ final class No062CsvData extends No062CsvDataBase
         }
     }
 
-    /** 現行 KokyakuJoho：選んだ項目の SQL の列を足す */
+    /** 現行 KokyakuJoho：顧客の、選んだ項目の SQL の列を足す */
     private function KokyakuJoho(string &$SqlText): void
     {
         if ($this->c('chkKok01') === true) {

@@ -92,6 +92,7 @@ class YoyakuJyokyoSyosaiService
         }
         $bun = $this->repo->bunkatuheya($sisecd, $heyacd);
         $bunResult = $bun === null ? 1 : 0;
+        // 解除 1：分割部屋なら、分けた部屋（1〜30）ごとに、自分の予約で付けた他部屋規制（c_ 〜）を使う時間帯の分だけ消す
         if ($bunResult == 0) {
             $buncd = '';
             for ($x = 1; $x <= 30; $x++) {
@@ -203,6 +204,7 @@ class YoyakuJyokyoSyosaiService
                 }
             }
         }
+        // 解除 2：この部屋の時間帯 1（午前 A）が自分の予約なら空ける。付けた他部屋規制・音規制（マスタ自動は残す）も消す
         if (($J['yoyano1'] == $yoyano) && ($J['yoyeda1'] == $yoyeda)) {
             $J['yoyflg1'] = "";
             $J['yoyano1'] = 0;
@@ -233,6 +235,7 @@ class YoyakuJyokyoSyosaiService
                 return $ret;
             }
         }
+        // 解除 2：時間帯 2（午後 P）も同じ
         if (($J['yoyano2'] == $yoyano) && ($J['yoyeda2'] == $yoyeda)) {
             $J['yoyflg2'] = "";
             $J['yoyano2'] = 0;
@@ -280,6 +283,7 @@ class YoyakuJyokyoSyosaiService
                 return $ret;
             }
         }
+        // 解除 2：時間帯 3（夜間 N）も同じ
         if (($J['yoyano3'] == $yoyano) && ($J['yoyeda3'] == $yoyeda)) {
             $J['yoyflg3'] = "";
             $J['yoyano3'] = 0;
@@ -310,6 +314,7 @@ class YoyakuJyokyoSyosaiService
                 return $ret;
             }
         }
+        // 解除 3：分割部屋なら、分けた部屋ごとに、自分の予約（時間帯 1〜3）と付けた規制を空ける
         if ($bunResult == 0) {
             $buncd = '';
             $ONG = self::emptyJyokyo();
@@ -412,6 +417,7 @@ class YoyakuJyokyoSyosaiService
                 }
             }
         }
+        // 解除 4：研修交流センター（21）の 2001（音楽工房ホール）なら、2001〜2007 から自分の予約で付けた規制・音規制（マスタ自動は残す）を消す
         if ($sisecd == "21" && $heyacd == "2001") {
             $ONG = self::emptyJyokyo();
             $Hkey = ["2001", "2002", "2003", "2004", "2005", "2006", "2007"];
@@ -466,7 +472,9 @@ class YoyakuJyokyoSyosaiService
                 }
             }
         }
+        // ここから予約（解除でないとき）。使う時間帯（siyouh1・siyouh2）が空いていれば「*」と予約番号を入れる。自分以外の予約が入っていれば「予約が重複しました」で止める（ロールバック）
         if ($kaijyo == false) {
+            // 午前（A）だけ → 時間帯 1
             if ($S['siyouh1'] == "A" && $S['siyouh2'] == "") {
                 if ($J['yoyflg1'] == "") {
                     $J['yoyflg1'] = "*";
@@ -532,6 +540,7 @@ class YoyakuJyokyoSyosaiService
                     }
                 }
             }
+            // 午後（P）だけ → 時間帯 2
             if ($S['siyouh1'] == "P" && $S['siyouh2'] == "") {
                 if ($J['yoyflg2'] == "") {
                     $J['yoyflg2'] = "*";
@@ -642,6 +651,7 @@ class YoyakuJyokyoSyosaiService
                     }
                 }
             }
+            // 夜間（N）だけ → 時間帯 3
             if ($S['siyouh1'] == "N" && $S['siyouh2'] == "") {
                 if ($J['yoyflg3'] == "") {
                     $J['yoyflg3'] = "*";
@@ -705,6 +715,7 @@ class YoyakuJyokyoSyosaiService
                     }
                 }
             }
+            // 午前〜午後（A・P）→ 時間帯 1・2
             if (($S['siyouh1'] == "A" && $S['siyouh2'] == "P")) {
                 if (($J['yoyflg1'] == "") && ($J['yoyflg2'] == "")) {
                     $J['yoyflg1'] = "*";
@@ -771,6 +782,7 @@ class YoyakuJyokyoSyosaiService
                     }
                 }
             }
+            // 午後〜夜間（P・N）→ 時間帯 2・3
             if (($S['siyouh1'] == "P" && $S['siyouh2'] == "N")) {
                 if (($J['yoyflg2'] == "") && ($J['yoyflg3'] == "")) {
                     $J['yoyflg2'] = "*";
@@ -837,6 +849,7 @@ class YoyakuJyokyoSyosaiService
                     }
                 }
             }
+            // 午前と夜間（A・N）→ 時間帯 1・3（現行どおり、2 は入れない）
             if (($S['siyouh1'] == "A" && $S['siyouh2'] == "N")) {
                 if (($J['yoyflg1'] == "") && ($J['yoyflg3'] == "")) {
                     $J['yoyflg1'] = "*";
@@ -892,6 +905,7 @@ class YoyakuJyokyoSyosaiService
                     }
                 }
             }
+            // 全日（Z）→ 時間帯 1・2・3
             if (($S['siyouh1'] == "Z" && $S['siyouh2'] == "")) {
                 if (($J['yoyflg1'] == "") && ($J['yoyflg2'] == "") && ($J['yoyflg3'] == "")) {
                     $J['yoyflg1'] = "*";
@@ -923,6 +937,7 @@ class YoyakuJyokyoSyosaiService
                     }
                 }
             }
+            // 予約 2：分割部屋なら、分けた部屋ごとにも、使う時間帯に「*」と予約番号を入れる（時間帯の分け方は上と同じ並び）
             if ($bunResult == 0) {
                 $buncd = '';
                 $ONG = self::emptyJyokyo();
@@ -1392,6 +1407,7 @@ class YoyakuJyokyoSyosaiService
                     }
                 }
             }
+            // 予約 3：隣接規制（予約段階が 9 でないとき）。研修交流センター 2001 なら 2002〜2007 に、分割部屋なら分けた部屋ごとに、規制を付ける
             if ($K['dankai'] != "9") {
                 if ($sisecd == "21" && $heyacd == "2001") {
                     $ONG = self::emptyJyokyo();
@@ -1426,6 +1442,7 @@ class YoyakuJyokyoSyosaiService
                         }
                     }
                 }
+                // 分割部屋なら、分けた部屋ごとに隣接規制を付ける（備考の頭の名前は施設で決める）
                 if ($bunResult == 0) {
                     $buncd = '';
                     for ($x = 1; $x <= 30; $x++) {

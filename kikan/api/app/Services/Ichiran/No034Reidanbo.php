@@ -70,7 +70,9 @@ final class No034Reidanbo
         $MediumHallcount = 1;
         foreach ($rows as $r) {
             if ($r['区分'] === '0') {
+                // 区分 0：本番で使う部屋（ホール・会議室など。m_heya.syukbn）
                 if ($r['施設コード'] === '02') {
+                    // 施設 02：大ホール
                     if ($t['txtMoyonm1'] === '') {
                         $t['txtMoyonm1'] = $r['催事名'];
                         $t['txtSiyouh1'] = $r['時間帯1'];
@@ -80,8 +82,10 @@ final class No034Reidanbo
                         $t['txtNinzu3'] = $r['使用人数3'];
                         $t['txtRiyouh1'] = $r['入館時間'];
                         if ($r['部屋コード'] === '0002') {
+                            // 部屋 0002：大ホール大規模
                             $t['txtKibo1'] = '大規模';
                             if ($LargeHallcount === 1) {
+                                // 大ホールの 1 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea1'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea7'] = $r['冷暖房終了時間1'];
@@ -113,6 +117,7 @@ final class No034Reidanbo
                                     $t['txtDaiarea45'] = $r['冷暖房終了時間3'];
                                 }
                             } elseif ($LargeHallcount === 2) {
+                                // 大ホールの 2 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea4'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea10'] = $r['冷暖房終了時間1'];
@@ -151,8 +156,10 @@ final class No034Reidanbo
                             }
                             $LargeHallcount += 1;
                         } elseif ($r['部屋コード'] === '0004') {
+                            // 部屋 0004：大ホール中規模
                             $t['txtKibo1'] = '中規模';
                             if ($LargeHallcount === 1) {
+                                // 大ホールの 1 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea1'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea7'] = $r['冷暖房終了時間1'];
@@ -172,6 +179,7 @@ final class No034Reidanbo
                                     $t['txtDaiarea33'] = $r['冷暖房終了時間3'];
                                 }
                             } elseif ($LargeHallcount === 2) {
+                                // 大ホールの 2 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea4'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea10'] = $r['冷暖房終了時間1'];
@@ -205,8 +213,10 @@ final class No034Reidanbo
                         $t['txtNinzu6'] = $r['使用人数3'];
                         $t['txtRiyouh2'] = $r['入館時間'];
                         if ($r['部屋コード'] === '0002') {
+                            // 部屋 0002：大ホール大規模
                             $t['txtKibo1'] = '大規模';
                             if ($LargeHallcount === 1) {
+                                // 大ホールの 1 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea1'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea7'] = $r['冷暖房終了時間1'];
@@ -238,6 +248,7 @@ final class No034Reidanbo
                                     $t['txtDaiarea45'] = $r['冷暖房終了時間3'];
                                 }
                             } elseif ($LargeHallcount === 2) {
+                                // 大ホールの 2 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea4'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea10'] = $r['冷暖房終了時間1'];
@@ -276,8 +287,10 @@ final class No034Reidanbo
                             }
                             $LargeHallcount += 1;
                         } elseif ($r['部屋コード'] === '0004') {
+                            // 部屋 0004：大ホール中規模
                             $t['txtKibo1'] = '中規模';
                             if ($LargeHallcount === 1) {
+                                // 大ホールの 1 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea1'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea7'] = $r['冷暖房終了時間1'];
@@ -297,6 +310,7 @@ final class No034Reidanbo
                                     $t['txtDaiarea33'] = $r['冷暖房終了時間3'];
                                 }
                             } elseif ($LargeHallcount === 2) {
+                                // 大ホールの 2 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea4'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea10'] = $r['冷暖房終了時間1'];
@@ -330,8 +344,10 @@ final class No034Reidanbo
                         $t['txtNinzu9'] = $r['使用人数3'];
                         $t['txtRiyouh3'] = $r['入館時間'];
                         if ($r['部屋コード'] === '0002') {
+                            // 部屋 0002：大ホール大規模
                             $t['txtKibo1'] = '大規模';
                             if ($LargeHallcount === 1) {
+                                // 大ホールの 1 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea1'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea7'] = $r['冷暖房終了時間1'];
@@ -363,6 +379,7 @@ final class No034Reidanbo
                                     $t['txtDaiarea45'] = $r['冷暖房終了時間3'];
                                 }
                             } elseif ($LargeHallcount === 2) {
+                                // 大ホールの 2 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea4'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea10'] = $r['冷暖房終了時間1'];
@@ -401,8 +418,10 @@ final class No034Reidanbo
                             }
                             $LargeHallcount += 1;
                         } elseif ($r['部屋コード'] === '0004') {
+                            // 部屋 0004：大ホール中規模
                             $t['txtKibo1'] = '中規模';
                             if ($LargeHallcount === 1) {
+                                // 大ホールの 1 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea1'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea7'] = $r['冷暖房終了時間1'];
@@ -422,6 +441,7 @@ final class No034Reidanbo
                                     $t['txtDaiarea33'] = $r['冷暖房終了時間3'];
                                 }
                             } elseif ($LargeHallcount === 2) {
+                                // 大ホールの 2 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtDaiarea4'] = $r['冷暖房開始時間1'];
                                     $t['txtDaiarea10'] = $r['冷暖房終了時間1'];
@@ -448,6 +468,7 @@ final class No034Reidanbo
                         }
                     }
                     if ($r['部屋コード'] === '1001') {
+                        // 部屋 1001：大ホールリハーサル室
                         if ($t['txtDaiheya1'] === '-') {
                             $t['txtDaiheya1'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya2'] === '-') {
@@ -456,6 +477,7 @@ final class No034Reidanbo
                             $t['txtDaiheya3'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2010') {
+                        // 部屋 2010：大ホール楽屋１号室
                         if ($t['txtDaiheya4'] === '-') {
                             $t['txtDaiheya4'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya5'] === '-') {
@@ -464,6 +486,7 @@ final class No034Reidanbo
                             $t['txtDaiheya6'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2020') {
+                        // 部屋 2020：大ホール楽屋２号室
                         if ($t['txtDaiheya7'] === '-') {
                             $t['txtDaiheya7'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya8'] === '-') {
@@ -472,6 +495,7 @@ final class No034Reidanbo
                             $t['txtDaiheya9'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2030') {
+                        // 部屋 2030：大ホール楽屋３号室
                         if ($t['txtDaiheya10'] === '-') {
                             $t['txtDaiheya10'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya11'] === '-') {
@@ -480,6 +504,7 @@ final class No034Reidanbo
                             $t['txtDaiheya12'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2040') {
+                        // 部屋 2040：大ホール楽屋４号室
                         if ($t['txtDaiheya13'] === '-') {
                             $t['txtDaiheya13'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya14'] === '-') {
@@ -488,6 +513,7 @@ final class No034Reidanbo
                             $t['txtDaiheya15'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2050') {
+                        // 部屋 2050：大ホール楽屋５号室
                         if ($t['txtDaiheya16'] === '-') {
                             $t['txtDaiheya16'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya17'] === '-') {
@@ -496,6 +522,7 @@ final class No034Reidanbo
                             $t['txtDaiheya18'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2060') {
+                        // 部屋 2060：大ホール楽屋６号室
                         if ($t['txtDaiheya19'] === '-') {
                             $t['txtDaiheya19'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya20'] === '-') {
@@ -504,6 +531,7 @@ final class No034Reidanbo
                             $t['txtDaiheya21'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2070') {
+                        // 部屋 2070：大ホール楽屋７号室
                         if ($t['txtDaiheya22'] === '-') {
                             $t['txtDaiheya22'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya23'] === '-') {
@@ -512,6 +540,7 @@ final class No034Reidanbo
                             $t['txtDaiheya24'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2080') {
+                        // 部屋 2080：大ホール楽屋８号室
                         if ($t['txtDaiheya25'] === '-') {
                             $t['txtDaiheya25'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya26'] === '-') {
@@ -520,6 +549,7 @@ final class No034Reidanbo
                             $t['txtDaiheya27'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2090') {
+                        // 部屋 2090：大ホール楽屋９号室
                         if ($t['txtDaiheya28'] === '-') {
                             $t['txtDaiheya28'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya29'] === '-') {
@@ -528,6 +558,7 @@ final class No034Reidanbo
                             $t['txtDaiheya30'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2100') {
+                        // 部屋 2100：大ホール楽屋１０号室
                         if ($t['txtDaiheya31'] === '-') {
                             $t['txtDaiheya31'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya32'] === '-') {
@@ -536,6 +567,7 @@ final class No034Reidanbo
                             $t['txtDaiheya33'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '3001') {
+                        // 部屋 3001：大ホール主催者事務室
                         if ($t['txtDaiheya37'] === '-') {
                             $t['txtDaiheya37'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya38'] === '-') {
@@ -544,6 +576,7 @@ final class No034Reidanbo
                             $t['txtDaiheya39'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '3002') {
+                        // 部屋 3002：大ホール楽屋事務室
                         if ($t['txtDaiheya34'] === '-') {
                             $t['txtDaiheya34'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya35'] === '-') {
@@ -552,6 +585,7 @@ final class No034Reidanbo
                             $t['txtDaiheya36'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '3003') {
+                        // 部屋 3003：衣装室
                         if ($t['txtDaiheya40'] === '-') {
                             $t['txtDaiheya40'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya41'] === '-') {
@@ -560,6 +594,7 @@ final class No034Reidanbo
                             $t['txtDaiheya42'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '3004') {
+                        // 部屋 3004：床山室
                         if ($t['txtDaiheya43'] === '-') {
                             $t['txtDaiheya43'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya44'] === '-') {
@@ -568,6 +603,7 @@ final class No034Reidanbo
                             $t['txtDaiheya45'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '1112') {
+                        // 部屋 1112：スタッフ室２
                         if ($t['txtDaiheya46'] === '-') {
                             $t['txtDaiheya46'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya47'] === '-') {
@@ -577,6 +613,7 @@ final class No034Reidanbo
                         }
                     }
                 } elseif ($r['施設コード'] === '01') {
+                    // 施設 01：中ホール
                     if ($t['txtMoyonm4'] === '') {
                         $t['txtMoyonm4'] = $r['催事名'];
                         $t['txtSiyouh7'] = $r['時間帯1'];
@@ -586,7 +623,9 @@ final class No034Reidanbo
                         $t['txtNinzu12'] = $r['使用人数3'];
                         $t['txtRiyouh4'] = $r['入館時間'];
                         if ($r['部屋コード'] === '0001') {
+                            // 部屋 0001：中ホール
                             if ($MediumHallcount === 1) {
+                                // 中ホールの 1 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtChuarea1'] = $r['冷暖房開始時間1'];
                                     $t['txtChuarea7'] = $r['冷暖房終了時間1'];
@@ -612,6 +651,7 @@ final class No034Reidanbo
                                     $t['txtChuarea33'] = $r['冷暖房終了時間3'];
                                 }
                             } elseif ($MediumHallcount === 2) {
+                                // 中ホールの 2 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtChuarea4'] = $r['冷暖房開始時間1'];
                                     $t['txtChuarea10'] = $r['冷暖房終了時間1'];
@@ -652,7 +692,9 @@ final class No034Reidanbo
                         $t['txtNinzu15'] = $r['使用人数3'];
                         $t['txtRiyouh5'] = $r['入館時間'];
                         if ($r['部屋コード'] === '0001') {
+                            // 部屋 0001：中ホール
                             if ($MediumHallcount === 1) {
+                                // 中ホールの 1 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtChuarea1'] = $r['冷暖房開始時間1'];
                                     $t['txtChuarea7'] = $r['冷暖房終了時間1'];
@@ -678,6 +720,7 @@ final class No034Reidanbo
                                     $t['txtChuarea33'] = $r['冷暖房終了時間3'];
                                 }
                             } elseif ($MediumHallcount === 2) {
+                                // 中ホールの 2 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtChuarea4'] = $r['冷暖房開始時間1'];
                                     $t['txtChuarea10'] = $r['冷暖房終了時間1'];
@@ -718,7 +761,9 @@ final class No034Reidanbo
                         $t['txtNinzu18'] = $r['使用人数3'];
                         $t['txtRiyouh6'] = $r['入館時間'];
                         if ($r['部屋コード'] === '0001') {
+                            // 部屋 0001：中ホール
                             if ($MediumHallcount === 1) {
+                                // 中ホールの 1 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtChuarea1'] = $r['冷暖房開始時間1'];
                                     $t['txtChuarea7'] = $r['冷暖房終了時間1'];
@@ -744,6 +789,7 @@ final class No034Reidanbo
                                     $t['txtChuarea33'] = $r['冷暖房終了時間3'];
                                 }
                             } elseif ($MediumHallcount === 2) {
+                                // 中ホールの 2 件目の催事（件目ごとに欄の列が違う）
                                 if ($r['本番課金1'] !== '0' || $r['リハ課金1'] !== '0') {
                                     $t['txtChuarea4'] = $r['冷暖房開始時間1'];
                                     $t['txtChuarea10'] = $r['冷暖房終了時間1'];
@@ -777,6 +823,7 @@ final class No034Reidanbo
                         }
                     }
                     if ($r['部屋コード'] === '1001') {
+                        // 部屋 1001：リハーサル室１号室
                         if ($t['txtChuheya1'] === '-') {
                             $t['txtChuheya1'] = $r['入館時間'];
                         } elseif ($t['txtChuheya2'] === '-') {
@@ -785,6 +832,7 @@ final class No034Reidanbo
                             $t['txtChuheya3'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '1002') {
+                        // 部屋 1002：リハーサル室２号室
                         if ($t['txtChuheya4'] === '-') {
                             $t['txtChuheya4'] = $r['入館時間'];
                         } elseif ($t['txtChuheya5'] === '-') {
@@ -793,6 +841,7 @@ final class No034Reidanbo
                             $t['txtChuheya6'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2010') {
+                        // 部屋 2010：中ホール楽屋１号室
                         if ($t['txtChuheya7'] === '-') {
                             $t['txtChuheya7'] = $r['入館時間'];
                         } elseif ($t['txtChuheya8'] === '-') {
@@ -801,6 +850,7 @@ final class No034Reidanbo
                             $t['txtChuheya9'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2020') {
+                        // 部屋 2020：中ホール楽屋２号室
                         if ($t['txtChuheya10'] === '-') {
                             $t['txtChuheya10'] = $r['入館時間'];
                         } elseif ($t['txtChuheya11'] === '-') {
@@ -809,6 +859,7 @@ final class No034Reidanbo
                             $t['txtChuheya12'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2030') {
+                        // 部屋 2030：中ホール楽屋３号室
                         if ($t['txtChuheya13'] === '-') {
                             $t['txtChuheya13'] = $r['入館時間'];
                         } elseif ($t['txtChuheya14'] === '-') {
@@ -817,6 +868,7 @@ final class No034Reidanbo
                             $t['txtChuheya15'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2040') {
+                        // 部屋 2040：中ホール楽屋４号室
                         if ($t['txtChuheya16'] === '-') {
                             $t['txtChuheya16'] = $r['入館時間'];
                         } elseif ($t['txtChuheya17'] === '-') {
@@ -825,6 +877,7 @@ final class No034Reidanbo
                             $t['txtChuheya18'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2050') {
+                        // 部屋 2050：中ホール楽屋５号室
                         if ($t['txtChuheya19'] === '-') {
                             $t['txtChuheya19'] = $r['入館時間'];
                         } elseif ($t['txtChuheya20'] === '-') {
@@ -833,6 +886,7 @@ final class No034Reidanbo
                             $t['txtChuheya21'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2060') {
+                        // 部屋 2060：中ホール楽屋６号室
                         if ($t['txtChuheya22'] === '-') {
                             $t['txtChuheya22'] = $r['入館時間'];
                         } elseif ($t['txtChuheya23'] === '-') {
@@ -841,6 +895,7 @@ final class No034Reidanbo
                             $t['txtChuheya24'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2070') {
+                        // 部屋 2070：中ホール楽屋７号室
                         if ($t['txtChuheya25'] === '-') {
                             $t['txtChuheya25'] = $r['入館時間'];
                         } elseif ($t['txtChuheya26'] === '-') {
@@ -849,6 +904,7 @@ final class No034Reidanbo
                             $t['txtChuheya27'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2080') {
+                        // 部屋 2080：中ホール楽屋８号室
                         if ($t['txtChuheya28'] === '-') {
                             $t['txtChuheya28'] = $r['入館時間'];
                         } elseif ($t['txtChuheya29'] === '-') {
@@ -857,6 +913,7 @@ final class No034Reidanbo
                             $t['txtChuheya30'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '3001') {
+                        // 部屋 3001：中ホール主催者事務室
                         if ($t['txtChuheya34'] === '-') {
                             $t['txtChuheya34'] = $r['入館時間'];
                         } elseif ($t['txtChuheya35'] === '-') {
@@ -865,6 +922,7 @@ final class No034Reidanbo
                             $t['txtChuheya36'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '3002') {
+                        // 部屋 3002：中ホール楽屋事務室
                         if ($t['txtChuheya31'] === '-') {
                             $t['txtChuheya31'] = $r['入館時間'];
                         } elseif ($t['txtChuheya32'] === '-') {
@@ -874,7 +932,9 @@ final class No034Reidanbo
                         }
                     }
                 } elseif ($r['施設コード'] === '03') {
+                    // 施設 03：コングレスセンター
                     if ($r['部屋コード'] === '2001') {
+                        // 部屋 2001：２１会議室
                         if ($t['txtConheya1'] === '-') {
                             $t['txtConheya1'] = $r['入館時間'];
                         } elseif ($t['txtConheya2'] === '-') {
@@ -883,6 +943,7 @@ final class No034Reidanbo
                             $t['txtConheya3'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2002') {
+                        // 部屋 2002：２２会議室
                         if ($t['txtConheya4'] === '-') {
                             $t['txtConheya4'] = $r['入館時間'];
                         } elseif ($t['txtConheya5'] === '-') {
@@ -891,6 +952,7 @@ final class No034Reidanbo
                             $t['txtConheya6'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2003') {
+                        // 部屋 2003：２３会議室
                         if ($t['txtConheya7'] === '-') {
                             $t['txtConheya7'] = $r['入館時間'];
                         } elseif ($t['txtConheya8'] === '-') {
@@ -899,6 +961,7 @@ final class No034Reidanbo
                             $t['txtConheya9'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2004') {
+                        // 部屋 2004：２２～２３会議室
                         if ($t['txtConheya4'] === '-') {
                             $t['txtConheya4'] = $r['入館時間'];
                         } elseif ($t['txtConheya5'] === '-') {
@@ -914,6 +977,7 @@ final class No034Reidanbo
                             $t['txtConheya9'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2117') {
+                        // 部屋 2117：貴賓室
                         if ($t['txtConheya10'] === '-') {
                             $t['txtConheya10'] = $r['入館時間'];
                         } elseif ($t['txtConheya11'] === '-') {
@@ -922,6 +986,7 @@ final class No034Reidanbo
                             $t['txtConheya12'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2116') {
+                        // 部屋 2116：コングレス主催者事務室
                         if ($t['txtConheya13'] === '-') {
                             $t['txtConheya13'] = $r['入館時間'];
                         } elseif ($t['txtConheya14'] === '-') {
@@ -930,6 +995,7 @@ final class No034Reidanbo
                             $t['txtConheya15'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '3001') {
+                        // 部屋 3001：３１会議室
                         if ($t['txtConheya16'] === '-') {
                             $t['txtConheya16'] = $r['入館時間'];
                         } elseif ($t['txtConheya17'] === '-') {
@@ -938,6 +1004,7 @@ final class No034Reidanbo
                             $t['txtConheya18'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '3002') {
+                        // 部屋 3002：３２会議室
                         if ($t['txtConheya19'] === '-') {
                             $t['txtConheya19'] = $r['入館時間'];
                         } elseif ($t['txtConheya20'] === '-') {
@@ -946,6 +1013,7 @@ final class No034Reidanbo
                             $t['txtConheya21'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '3307') {
+                        // 部屋 3307：サ－ビスル－ム３１
                         if ($t['txtConheya22'] === '-') {
                             $t['txtConheya22'] = $r['入館時間'];
                         } elseif ($t['txtConheya23'] === '-') {
@@ -954,6 +1022,7 @@ final class No034Reidanbo
                             $t['txtConheya24'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '4001') {
+                        // 部屋 4001：４１会議室
                         if ($t['txtConheya25'] === '-') {
                             $t['txtConheya25'] = $r['入館時間'];
                         } elseif ($t['txtConheya26'] === '-') {
@@ -962,6 +1031,7 @@ final class No034Reidanbo
                             $t['txtConheya27'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '4002') {
+                        // 部屋 4002：４３会議室
                         if ($t['txtConheya28'] === '-') {
                             $t['txtConheya28'] = $r['入館時間'];
                         } elseif ($t['txtConheya29'] === '-') {
@@ -970,6 +1040,7 @@ final class No034Reidanbo
                             $t['txtConheya30'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '4003') {
+                        // 部屋 4003：４４会議室
                         if ($t['txtConheya31'] === '-') {
                             $t['txtConheya31'] = $r['入館時間'];
                         } elseif ($t['txtConheya32'] === '-') {
@@ -978,6 +1049,7 @@ final class No034Reidanbo
                             $t['txtConheya33'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '4004') {
+                        // 部屋 4004：４３～４４会議室
                         if ($t['txtConheya28'] === '-') {
                             $t['txtConheya28'] = $r['入館時間'];
                         } elseif ($t['txtConheya29'] === '-') {
@@ -993,6 +1065,7 @@ final class No034Reidanbo
                             $t['txtConheya33'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '4005') {
+                        // 部屋 4005：４５会議室
                         if ($t['txtConheya34'] === '-') {
                             $t['txtConheya34'] = $r['入館時間'];
                         } elseif ($t['txtConheya35'] === '-') {
@@ -1001,6 +1074,7 @@ final class No034Reidanbo
                             $t['txtConheya36'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '4309') {
+                        // 部屋 4309：サ－ビスル－ム４１
                         if ($t['txtConheya37'] === '-') {
                             $t['txtConheya37'] = $r['入館時間'];
                         } elseif ($t['txtConheya38'] === '-') {
@@ -1009,6 +1083,7 @@ final class No034Reidanbo
                             $t['txtConheya39'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '5001') {
+                        // 部屋 5001：５１会議室
                         if ($t['txtConheya40'] === '-') {
                             $t['txtConheya40'] = $r['入館時間'];
                         } elseif ($t['txtConheya41'] === '-') {
@@ -1017,6 +1092,7 @@ final class No034Reidanbo
                             $t['txtConheya42'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '5002') {
+                        // 部屋 5002：５２会議室
                         if ($t['txtConheya43'] === '-') {
                             $t['txtConheya43'] = $r['入館時間'];
                         } elseif ($t['txtConheya44'] === '-') {
@@ -1025,6 +1101,7 @@ final class No034Reidanbo
                             $t['txtConheya45'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '5003') {
+                        // 部屋 5003：５３会議室
                         if ($t['txtConheya46'] === '-') {
                             $t['txtConheya46'] = $r['入館時間'];
                         } elseif ($t['txtConheya47'] === '-') {
@@ -1033,6 +1110,7 @@ final class No034Reidanbo
                             $t['txtConheya48'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '5004') {
+                        // 部屋 5004：５４会議室
                         if ($t['txtConheya49'] === '-') {
                             $t['txtConheya49'] = $r['入館時間'];
                         } elseif ($t['txtConheya50'] === '-') {
@@ -1041,6 +1119,7 @@ final class No034Reidanbo
                             $t['txtConheya51'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '5005') {
+                        // 部屋 5005：５２～５３会議室
                         if ($t['txtConheya43'] === '-') {
                             $t['txtConheya43'] = $r['入館時間'];
                         } elseif ($t['txtConheya44'] === '-') {
@@ -1056,6 +1135,7 @@ final class No034Reidanbo
                             $t['txtConheya48'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '5006') {
+                        // 部屋 5006：５３～５４会議室
                         if ($t['txtConheya46'] === '-') {
                             $t['txtConheya46'] = $r['入館時間'];
                         } elseif ($t['txtConheya47'] === '-') {
@@ -1071,6 +1151,7 @@ final class No034Reidanbo
                             $t['txtConheya51'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '5007') {
+                        // 部屋 5007：５２～５４会議室
                         if ($t['txtConheya43'] === '-') {
                             $t['txtConheya43'] = $r['入館時間'];
                         } elseif ($t['txtConheya44'] === '-') {
@@ -1095,8 +1176,11 @@ final class No034Reidanbo
                     }
                 }
             } elseif ($r['区分'] === '1') {
+                // 区分 1：付いて使う部屋（楽屋など。m_heya.syukbn）
                 if ($r['施設コード'] === '02') {
+                    // 施設 02：大ホール
                     if ($r['部屋コード'] === '1001') {
+                        // 部屋 1001：大ホールリハーサル室
                         if ($t['txtDaiheya1'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya1'] = $r['入館時間'];
@@ -1117,6 +1201,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2010') {
+                        // 部屋 2010：大ホール楽屋１号室
                         if ($t['txtDaiheya4'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya4'] = $r['入館時間'];
@@ -1137,6 +1222,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2020') {
+                        // 部屋 2020：大ホール楽屋２号室
                         if ($t['txtDaiheya7'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya7'] = $r['入館時間'];
@@ -1157,6 +1243,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2030') {
+                        // 部屋 2030：大ホール楽屋３号室
                         if ($t['txtDaiheya10'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya10'] = $r['入館時間'];
@@ -1177,6 +1264,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2040') {
+                        // 部屋 2040：大ホール楽屋４号室
                         if ($t['txtDaiheya13'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya13'] = $r['入館時間'];
@@ -1197,6 +1285,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2050') {
+                        // 部屋 2050：大ホール楽屋５号室
                         if ($t['txtDaiheya16'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya16'] = $r['入館時間'];
@@ -1217,6 +1306,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2060') {
+                        // 部屋 2060：大ホール楽屋６号室
                         if ($t['txtDaiheya19'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya19'] = $r['入館時間'];
@@ -1237,6 +1327,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2070') {
+                        // 部屋 2070：大ホール楽屋７号室
                         if ($t['txtDaiheya22'] === '-') {
                             $t['txtDaiheya22'] = $r['入館時間'];
                         } elseif ($t['txtDaiheya23'] === '-') {
@@ -1245,6 +1336,7 @@ final class No034Reidanbo
                             $t['txtDaiheya24'] = $r['入館時間'];
                         }
                     } elseif ($r['部屋コード'] === '2080') {
+                        // 部屋 2080：大ホール楽屋８号室
                         if ($t['txtDaiheya25'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya25'] = $r['入館時間'];
@@ -1265,6 +1357,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2090') {
+                        // 部屋 2090：大ホール楽屋９号室
                         if ($t['txtDaiheya28'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya28'] = $r['入館時間'];
@@ -1285,6 +1378,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2100') {
+                        // 部屋 2100：大ホール楽屋１０号室
                         if ($t['txtDaiheya31'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya31'] = $r['入館時間'];
@@ -1305,6 +1399,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '3001') {
+                        // 部屋 3001：大ホール主催者事務室
                         if ($t['txtDaiheya37'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya37'] = $r['入館時間'];
@@ -1325,6 +1420,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '3002') {
+                        // 部屋 3002：大ホール楽屋事務室
                         if ($t['txtDaiheya34'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya34'] = $r['入館時間'];
@@ -1345,6 +1441,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '3003') {
+                        // 部屋 3003：衣装室
                         if ($t['txtDaiheya40'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya40'] = $r['入館時間'];
@@ -1365,6 +1462,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '3004') {
+                        // 部屋 3004：床山室
                         if ($t['txtDaiheya43'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya43'] = $r['入館時間'];
@@ -1385,6 +1483,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '1112') {
+                        // 部屋 1112：スタッフ室２
                         if ($t['txtDaiheya46'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtDaiheya46'] = $r['入館時間'];
@@ -1406,7 +1505,9 @@ final class No034Reidanbo
                         }
                     }
                 } elseif ($r['施設コード'] === '01') {
+                    // 施設 01：中ホール
                     if ($r['部屋コード'] === '1001') {
+                        // 部屋 1001：リハーサル室１号室
                         if ($t['txtChuheya1'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya1'] = $r['入館時間'];
@@ -1427,6 +1528,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '1002') {
+                        // 部屋 1002：リハーサル室２号室
                         if ($t['txtChuheya4'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya4'] = $r['入館時間'];
@@ -1447,6 +1549,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2010') {
+                        // 部屋 2010：中ホール楽屋１号室
                         if ($t['txtChuheya7'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya7'] = $r['入館時間'];
@@ -1467,6 +1570,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2020') {
+                        // 部屋 2020：中ホール楽屋２号室
                         if ($t['txtChuheya10'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya10'] = $r['入館時間'];
@@ -1487,6 +1591,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2030') {
+                        // 部屋 2030：中ホール楽屋３号室
                         if ($t['txtChuheya13'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya13'] = $r['入館時間'];
@@ -1507,6 +1612,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2040') {
+                        // 部屋 2040：中ホール楽屋４号室
                         if ($t['txtChuheya16'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya16'] = $r['入館時間'];
@@ -1527,6 +1633,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2050') {
+                        // 部屋 2050：中ホール楽屋５号室
                         if ($t['txtChuheya19'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya19'] = $r['入館時間'];
@@ -1547,6 +1654,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2060') {
+                        // 部屋 2060：中ホール楽屋６号室
                         if ($t['txtChuheya22'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya22'] = $r['入館時間'];
@@ -1567,6 +1675,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2070') {
+                        // 部屋 2070：中ホール楽屋７号室
                         if ($t['txtChuheya25'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya25'] = $r['入館時間'];
@@ -1587,6 +1696,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2080') {
+                        // 部屋 2080：中ホール楽屋８号室
                         if ($t['txtChuheya28'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya28'] = $r['入館時間'];
@@ -1607,6 +1717,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '3001') {
+                        // 部屋 3001：中ホール主催者事務室
                         if ($t['txtChuheya34'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya34'] = $r['入館時間'];
@@ -1627,6 +1738,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '3002') {
+                        // 部屋 3002：中ホール楽屋事務室
                         if ($t['txtChuheya31'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtChuheya31'] = $r['入館時間'];
@@ -1648,7 +1760,9 @@ final class No034Reidanbo
                         }
                     }
                 } elseif ($r['施設コード'] === '03') {
+                    // 施設 03：コングレスセンター
                     if ($r['部屋コード'] === '2001') {
+                        // 部屋 2001：２１会議室
                         if ($t['txtConheya1'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya1'] = $r['入館時間'];
@@ -1669,6 +1783,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2002') {
+                        // 部屋 2002：２２会議室
                         if ($t['txtConheya4'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya4'] = $r['入館時間'];
@@ -1689,6 +1804,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2003') {
+                        // 部屋 2003：２３会議室
                         if ($t['txtConheya7'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya7'] = $r['入館時間'];
@@ -1709,6 +1825,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2004') {
+                        // 部屋 2004：２２～２３会議室
                         if ($t['txtConheya4'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya4'] = $r['入館時間'];
@@ -1748,6 +1865,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2117') {
+                        // 部屋 2117：貴賓室
                         if ($t['txtConheya10'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya10'] = $r['入館時間'];
@@ -1768,6 +1886,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '2116') {
+                        // 部屋 2116：コングレス主催者事務室
                         if ($t['txtConheya13'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya13'] = $r['入館時間'];
@@ -1788,6 +1907,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '3001') {
+                        // 部屋 3001：３１会議室
                         if ($t['txtConheya16'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya16'] = $r['入館時間'];
@@ -1808,6 +1928,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '3002') {
+                        // 部屋 3002：３２会議室
                         if ($t['txtConheya19'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya19'] = $r['入館時間'];
@@ -1828,6 +1949,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '3307') {
+                        // 部屋 3307：サ－ビスル－ム３１
                         if ($t['txtConheya22'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya22'] = $r['入館時間'];
@@ -1848,6 +1970,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '4001') {
+                        // 部屋 4001：４１会議室
                         if ($t['txtConheya25'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya25'] = $r['入館時間'];
@@ -1868,6 +1991,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '4002') {
+                        // 部屋 4002：４３会議室
                         if ($t['txtConheya28'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya28'] = $r['入館時間'];
@@ -1888,6 +2012,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '4003') {
+                        // 部屋 4003：４４会議室
                         if ($t['txtConheya31'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya31'] = $r['入館時間'];
@@ -1908,6 +2033,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '4004') {
+                        // 部屋 4004：４３～４４会議室
                         if ($t['txtConheya28'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya28'] = $r['入館時間'];
@@ -1947,6 +2073,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '4005') {
+                        // 部屋 4005：４５会議室
                         if ($t['txtConheya34'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya34'] = $r['入館時間'];
@@ -1967,6 +2094,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '4309') {
+                        // 部屋 4309：サ－ビスル－ム４１
                         if ($t['txtConheya37'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya37'] = $r['入館時間'];
@@ -1987,6 +2115,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '5001') {
+                        // 部屋 5001：５１会議室
                         if ($t['txtConheya40'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya40'] = $r['入館時間'];
@@ -2007,6 +2136,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '5002') {
+                        // 部屋 5002：５２会議室
                         if ($t['txtConheya43'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya43'] = $r['入館時間'];
@@ -2027,6 +2157,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '5003') {
+                        // 部屋 5003：５３会議室
                         if ($t['txtConheya46'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya46'] = $r['入館時間'];
@@ -2047,6 +2178,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '5004') {
+                        // 部屋 5004：５４会議室
                         if ($t['txtConheya49'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya49'] = $r['入館時間'];
@@ -2067,6 +2199,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '5005') {
+                        // 部屋 5005：５２～５３会議室
                         if ($t['txtConheya43'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya43'] = $r['入館時間'];
@@ -2106,6 +2239,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '5006') {
+                        // 部屋 5006：５３～５４会議室
                         if ($t['txtConheya46'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya46'] = $r['入館時間'];
@@ -2145,6 +2279,7 @@ final class No034Reidanbo
                             }
                         }
                     } elseif ($r['部屋コード'] === '5007') {
+                        // 部屋 5007：５２～５４会議室
                         if ($t['txtConheya43'] === '-') {
                             if (strcmp($r['入館時間'], $r['開始']) >= 0) {
                                 $t['txtConheya43'] = $r['入館時間'];
@@ -2246,8 +2381,11 @@ final class No034Reidanbo
         } elseif ($t['txtMoyonm1'] !== '') {
             $x->text('**大ホール催物名', $t['txtMoyonm1']);
         }
+        // 帳票の「大ホール使用人数」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHallninzu = '';
+        // 帳票の「大ホール舞台・１，２階客席入」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHalliri = '';
+        // 帳票の「大ホール舞台・１，２階客席切」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHallkiri = '';
         if ($t['txtNinzu1'] !== '') {
             $LargeHallninzu = $t['txtNinzu1'];
@@ -2348,6 +2486,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**大ホール舞台・１，２階客席入', $LargeHalliri);
+        // 帳票の「大ホール舞台・１，２階客席入」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHalliri = '';
         if ($t['txtDaiarea7'] !== '-') {
             $LargeHallkiri = $t['txtDaiarea7'];
@@ -2388,6 +2527,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**大ホール舞台・１，２階客席切', $LargeHallkiri);
+        // 帳票の「大ホール舞台・１，２階客席切」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHallkiri = '';
         if ($t['txtDaiarea13'] !== '-') {
             $LargeHalliri = $t['txtDaiarea13'];
@@ -2428,6 +2568,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**大ホール３，４階客席入', $LargeHalliri);
+        // 帳票の「大ホール舞台・１，２階客席入」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHalliri = '';
         if ($t['txtDaiarea19'] !== '-') {
             $LargeHallkiri = $t['txtDaiarea19'];
@@ -2468,6 +2609,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**大ホール３，４階客席切', $LargeHallkiri);
+        // 帳票の「大ホール舞台・１，２階客席切」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHallkiri = '';
         if ($t['txtDaiarea25'] !== '-') {
             $LargeHalliri = $t['txtDaiarea25'];
@@ -2508,6 +2650,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**大ホール１，２階ホワイエ入', $LargeHalliri);
+        // 帳票の「大ホール舞台・１，２階客席入」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHalliri = '';
         if ($t['txtDaiarea31'] !== '-') {
             $LargeHallkiri = $t['txtDaiarea31'];
@@ -2548,6 +2691,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**大ホール１，２階ホワイエ切', $LargeHallkiri);
+        // 帳票の「大ホール舞台・１，２階客席切」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHallkiri = '';
         if ($t['txtDaiarea37'] !== '-') {
             $LargeHalliri = $t['txtDaiarea37'];
@@ -2588,6 +2732,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**大ホール３，４階ホワイエ入', $LargeHalliri);
+        // 帳票の「大ホール舞台・１，２階客席入」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHalliri = '';
         if ($t['txtDaiarea43'] !== '-') {
             $LargeHallkiri = $t['txtDaiarea43'];
@@ -2628,6 +2773,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**大ホール３，４階ホワイエ切', $LargeHallkiri);
+        // 帳票の「大ホール舞台・１，２階客席切」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $LargeHallkiri = '';
         if ($t['txtRiyouh3'] !== '-') {
             $x->text('**大ホール利用時間', $t['txtRiyouh1'] . '/' . $t['txtRiyouh2'] . '/' . $t['txtRiyouh3']);
@@ -2756,8 +2902,11 @@ final class No034Reidanbo
         } elseif ($t['txtMoyonm4'] !== '') {
             $x->text('**中ホール催物名', $t['txtMoyonm4']);
         }
+        // 帳票の「中ホール使用人数」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $MediumHallninzu = '';
+        // 帳票の「中ホール舞台・１，２階客席入」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $MediumHalliri = '';
+        // 帳票の「中ホール舞台・１，２階客席切」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $MediumHallkiri = '';
         if ($t['txtNinzu10'] !== '') {
             $MediumHallninzu = $t['txtNinzu10'];
@@ -2858,6 +3007,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**中ホール舞台・１，２階客席入', $MediumHalliri);
+        // 帳票の「中ホール舞台・１，２階客席入」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $MediumHalliri = '';
         if ($t['txtChuarea7'] !== '-') {
             $MediumHallkiri = $t['txtChuarea7'];
@@ -2898,6 +3048,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**中ホール舞台・１，２階客席切', $MediumHallkiri);
+        // 帳票の「中ホール舞台・１，２階客席切」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $MediumHallkiri = '';
         if ($t['txtChuarea13'] !== '-') {
             $MediumHalliri = $t['txtChuarea13'];
@@ -2938,6 +3089,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**中ホールＢ１階ホワイエ入', $MediumHalliri);
+        // 帳票の「中ホール舞台・１，２階客席入」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $MediumHalliri = '';
         if ($t['txtChuarea19'] !== '-') {
             $MediumHallkiri = $t['txtChuarea19'];
@@ -2978,6 +3130,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**中ホールＢ１階ホワイエ切', $MediumHallkiri);
+        // 帳票の「中ホール舞台・１，２階客席切」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $MediumHallkiri = '';
         if ($t['txtChuarea25'] !== '-') {
             $MediumHalliri = $t['txtChuarea25'];
@@ -3018,6 +3171,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**中ホール１階ホワイエ入', $MediumHalliri);
+        // 帳票の「中ホール舞台・１，２階客席入」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $MediumHalliri = '';
         if ($t['txtChuarea31'] !== '-') {
             $MediumHallkiri = $t['txtChuarea31'];
@@ -3058,6 +3212,7 @@ final class No034Reidanbo
             }
         }
         $x->text('**中ホール１階ホワイエ切', $MediumHallkiri);
+        // 帳票の「中ホール舞台・１，２階客席切」：欄の値を「/」でつないで作る（空の欄・「-」の欄は飛ばす）
         $MediumHallkiri = '';
         if ($t['txtRiyouh6'] !== '-') {
             $x->text('**中ホール利用時間', $t['txtRiyouh4'] . '/' . $t['txtRiyouh5'] . '/' . $t['txtRiyouh6']);
