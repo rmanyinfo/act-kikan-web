@@ -59,8 +59,12 @@ export default function No125JyokyoKakunin() {
     }
   }, [])
   // ST0001 を出すたびに一覧を読み直す
+  // 読み終わるまでは一覧を出さない（現行は画面ごと読み直すので、読む前の一覧は押せない）。
+  // 前の一覧を出したままにすると、ST0003 から戻ってすぐ「キャンセル」を押したあとに読み終わり、
+  // 選んだものが消えて「申込」が押せなくなっていた（12/8 直し）
   useEffect(() => {
     if (namej === null || view !== 'ST0001') return
+    setRows(null)
     let alive = true
     apiGet<{ rows: ListRow[] }>('/no125/list')
       .then((r) => {
