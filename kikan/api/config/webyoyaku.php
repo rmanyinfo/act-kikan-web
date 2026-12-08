@@ -29,4 +29,9 @@ return [
     // ログインの有効時間（分）。現行は PHP のセッション・Cookie を 1 時間にしていた（Sessions.php）。
     'session_minutes' => (int) env('WEBYOYAKU_SESSION_MINUTES', 60),
 
+    // 祝日・休館日の一覧（現行 holyday/holyday.csv・closingday.csv。1 行 1 日、YYYYMMDD）を置くフォルダ。
+    // 既定は resources/webyoyaku/holyday（現行のファイルを写したもの）。現行と同じく、年が変わるときに足す。
+    // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（空き室・検索）」
+    'holyday_dir' => (string) env('WEBYOYAKU_HOLYDAY_DIR', ''),
+
 ];

@@ -22,8 +22,9 @@
 
 - URL は現行のフォルダ名と同じ：`/login/`・`/admin/`・`/menu/`・`/reminder/`・`/change_password/`（以降も `/reservation/`・`/discount/`・`/status/`・`/search/`・`/calendar/`・`/facility/`・`/manage/`）。まだ作っていない画面は「準備中」。
 - 現行の `jAlert`・`jConfirm`（jquery.alerts.js）は `components/JAlert.tsx`（見た目は現行の jquery.alerts.css）。
-- 現行の `dispErrorPage`（error_wm.tpl）は `components/ErrorPage.tsx`。
-- 画面ごとの css（`login_rwd.css` など）は、開いた画面のぶんだけ `<link>` で読む（`components/usePage.ts`）。
+- 現行の `dispErrorPage`（error_wm.tpl）は `components/ErrorPage.tsx`（画面の中から `useErrorPage()` で切り替える。古い作りの css）。
+- 画面ごとの css（`login_rwd.css` など）は、開いた画面のぶんだけ `<link>` で読む（`components/usePage.ts`）。共通の `common_rwd.css`（古い作りの画面は `style.css`）もここで読む。
+- URL：`/`（空き室情報）・`/search/`・`/calendar/`・`/facility/` も作った。
 
 ## DB
 
@@ -65,7 +66,7 @@
 | 順 | 画面 | 状態 |
 |---|---|---|
 | 1 | LI0001（No.97）・RM0001/0002（No.98/99）・CP0001/0002（No.100/101）・AD0001（No.102）・ME0001（No.128） | **済**（[No097-102・128](No097-102_128_ログイン・パスワード・メニュー.md)） |
-| 2 | TP0001（No.96）・SE0001/0002・CA0001・FA0001 | 未 |
+| 2 | TP0001（No.96）・SE0001/0002（No.129/130）・CA0001（No.131）・FA0001（No.132）・error_wm（No.109） | **済**（[No096・109・129〜132](No096_109_129-132_空き室・検索.md)） |
 | 3 | RV0001〜RV0004（備品 10 種） | 未 |
 | 4 | DC0001〜0003・ST0001〜0003 | 未 |
 | 5 | MN0001〜0004（Web 管理） | 未 |

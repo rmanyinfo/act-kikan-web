@@ -4,12 +4,17 @@
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（土台）」
 import { useEffect, useState } from 'react'
 
-export function usePage(opt: { title: string; css?: string[]; bodyId?: string }): boolean {
-  const key = (opt.css ?? []).join(',')
+/**
+ * base：共通の css。'rwd'＝いまの作り（common_rwd.css）、'old'＝古い作り（style.css。TP0001・error_wm）
+ * 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（空き室・検索）」：common_rwd.css を index.html から外し、画面ごとに読む
+ */
+export function usePage(opt: { title?: string; css?: string[]; bodyId?: string; base?: 'rwd' | 'old' }): boolean {
+  const base = opt.base === 'old' ? 'style.css' : 'common_rwd.css'
+  const key = [base, ...(opt.css ?? [])].join(',')
   const [ready, setReady] = useState(key === '')
 
   useEffect(() => {
-    document.title = `Web予約申込受付システム | ${opt.title}`
+    document.title = opt.title ? `Web予約申込受付システム | ${opt.title}` : 'Web予約申込受付システム'
   }, [opt.title])
 
   useEffect(() => {

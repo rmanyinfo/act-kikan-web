@@ -1,0 +1,358 @@
+*{
+	margin: 0;
+	padding: 0;
+	border: 0;
+	vertical-align: 0;
+}
+
+body{
+	color: #333333;
+/*	font-family: 'Hiragino Kaku Gothic Pro','ヒラギノ角ゴ Pro W3', 'ＭＳ Ｐゴシック',sans-serif; */
+	background-color: #FFFFFF;
+	background-image: url("../images/common/img_body_bg.gif");
+	background-repeat: repeat-x;
+}
+
+ol, ul, dl {
+	list-style: none;
+}
+
+table {
+	border-collapse: collapse;
+	border-spacing: 0;
+}
+
+p{
+	font-size: 13px;
+	line-height: 18px;
+}
+
+a{
+	color: #1A2447;
+	outline: none;
+	text-decoration: underline;
+}
+
+a:hover{
+	text-decoration: none;
+}
+
+img{
+	border: 0 none;
+	vertical-align: bottom;
+}
+
+input,textarea{
+	padding: 2px 0;
+    font-family: Arial,'ＭＳ Ｐゴシック',sans-serif;
+    line-height: 1;
+    vertical-align: middle;
+    border: 1px solid #CCCCCC;
+}
+
+input.chkbox,
+input.radiobox{
+	border: 0;
+}
+
+select{
+	border-style: solid;
+	border-width: 1px;
+	border-color: rgb(204, 204, 204);
+	border-collapse: collapse;
+}
+textarea.areasize{
+	width: 350px;
+}
+
+/***************************************************
+ * header
+ ***************************************************/
+div#header{
+	position: relative;
+	width: 810px;
+	margin: 0 auto;
+	text-align:left;
+	overflow: hidden;
+}
+
+div#header h1{
+	padding-top: 48px;
+	height: 52px;
+}
+
+div#header h1.header-logo{
+	float: left;
+	width: 194px;
+}
+
+div#header div.header-nav{
+	float: right;
+	width: 144px;
+}
+
+div.header-nav ul{
+	padding-top: 40px;
+	overflow: hidden;
+}
+
+div.header-nav ul li{
+	float: left;
+	padding-left: 20px;
+	width: 52px;
+	height: 52px;
+}
+
+div.header-nav ul li a{
+	display: block;
+	width: 52px;
+	height: 52px;
+	font-size: 10px;
+	text-decoration: none;
+	text-indent: -99999em;
+	background-repeat: no-repeat;
+}
+
+div.header-nav ul li a:hover{
+	background-position: 0 -62px;
+}
+
+div.header-nav ul li a.menu-btn{
+	background-image: url("../images/admin/menu_btn.jpg");
+}
+
+div.header-nav ul li a.logout-btn{
+	background-image: url("../images/admin/logout_btn.jpg");
+}
+
+
+/***************************************************
+ * globalnav
+ ***************************************************/
+
+
+
+/***************************************************/
+/* container
+/***************************************************/
+div#container{
+	position: relative;
+	width: 810px;
+	margin: 12px auto 0 auto;
+	overflow: hidden;
+	background-color: #FFFFFF;
+}
+
+
+/***************************************************
+ * main-img
+ ***************************************************/
+div.main-img{
+	padding-bottom: 30px;
+}
+
+/***************************************************
+ * main
+ ***************************************************/
+div#main{
+	position: relative;
+	width: 810px;
+	margin: 0 auto;
+	overflow: hidden;
+}
+
+div.indent{
+	position: relative;
+	padding: 0 30px;
+}
+
+h2{
+	margin-bottom: 15px;
+	padding-top: 8px;
+	padding-left: 20px;
+	height: 24px;
+	font-size: 14px;
+}
+
+h2.style1{
+	color: #BF7318;
+	background: url("../images/common/img_h2_brown_l.jpg") no-repeat scroll 0 0 transparent;
+}
+
+h2.style2{
+	color: #0B4E92;
+	background: url("../images/common/img_h2_blue_l.gif") no-repeat scroll 0 0 transparent;
+}
+
+
+h3{
+	margin-bottom: 10px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 18px;
+}
+
+h3.style1{
+	background: none repeat scroll 0 0 #F0F1E9;
+}
+
+div.link-area,
+div.btn-area{
+	width: 730px;
+	overflow: hidden;
+}
+
+div.link-area a{
+	display: block;
+	margin: 0 auto;
+}
+
+div.btn-area input{
+	cursor: pointer;
+}
+
+/***************************************************
+ * footer
+ ***************************************************/
+div#footer{
+	padding-top: 30px;
+	height: 161px;
+	text-align: center;
+	background: url("../images/common/footer_bg.gif") repeat-x scroll 0 0 transparent;
+}
+
+div#footer-info{
+	margin-bottom: 15px;
+	padding-top: 15px;
+	padding-bottom: 15px;
+	border-top: 1px dotted #CCCCCC;
+}
+
+div#footer-info dl{
+    width: 520px;
+	margin: 0 auto;
+	overflow: hidden;
+}
+
+div#footer-info dl dt{
+	margin-top: 8px;
+	float: left;
+	width: 186px;
+	height: 36px;
+	font-size: 12px;
+}
+
+div#footer-info dl dd{
+	padding-top: 10px;
+	padding-left: 10px;
+	float: left;
+	text-align: left;
+	font-size: 12px;
+	line-height: 16px;
+}
+
+div.copyright img{
+	display: block;
+	margin: 0 auto;
+    padding-bottom: 10px;
+    padding-top: 15px;
+    width: 239px;
+}
+
+
+/***************************************************
+ * other
+ ***************************************************/
+div.space10px {
+	clear: both;
+	font-size: 5px;
+	height: 10px;
+}
+
+div.space20px {
+	clear: both;
+	font-size: 5px;
+	height: 20px;
+}
+
+div.space30px {
+	clear: both;
+	font-size: 5px;
+	height: 30px;
+}
+
+div.space40px {
+	clear: both;
+	font-size: 5px;
+	height: 40px;
+}
+
+div.space50px {
+	clear: both;
+	font-size: 5px;
+	height: 50px;
+}
+
+div.space100px {
+	clear: both;
+	font-size: 5px;
+	height: 100px;
+}
+
+div.space200px {
+	clear: both;
+	font-size: 5px;
+	height: 200px;
+}
+
+div.space300px {
+	clear: both;
+	font-size: 5px;
+	height: 300px;
+}
+
+
+span.red{
+	color: #FF0000;
+}
+
+span.blue{
+	color: #0000FF;
+}
+
+.FreezePaneOff
+{
+   visibility: hidden;
+   display: none;
+   position: absolute;
+   top: -100px;
+   left: -100px;
+}
+
+.FreezePaneOn
+{
+   position: absolute;
+   top: 0px;
+   left: 0px;
+   visibility: visible;
+   display: block;
+   width: 100%;
+   height: 100%;
+   background-color: #666;
+   z-index: 999;
+   filter:alpha(opacity=85);
+   -moz-opacity:0.85;
+   padding-top: 20%;
+}
+
+.InnerFreezePane
+{
+   text-align: center;
+   width: 66%;
+   background-color: #171;
+   color: White;
+   font-size: large;
+   border: dashed 2px #111;
+   padding: 9px;
+}

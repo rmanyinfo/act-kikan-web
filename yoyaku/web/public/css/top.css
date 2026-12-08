@@ -1,0 +1,109 @@
+p.notes{
+	padding-left: 50px;
+	margin-bottom: 10px;
+	color: #FF4000;
+	font-size: 13px;
+	line-height: 1.5;
+	text-align: left;
+}
+
+/*****************************************
+ * title-box
+ *****************************************/
+div.title-box{
+	width: 730px;
+	overflow: hidden;
+	margin-bottom: 15px;
+}
+
+/* h2 */
+div.title-box h2{
+	float: left;
+	width: 400px;
+	margin-bottom: 0;
+}
+
+div.btn-con{
+	float: right;
+	width: 246px;
+}
+
+div.btn-con dl dt{
+	float: left;
+	padding-top: 10px;
+	width: 125px;
+	font-size: 12px;
+	background: url("../images/common/icon_arrow01.gif") no-repeat scroll right 10px transparent;
+}
+
+div.btn-con dl dd{
+	float: right;
+	width: 113px;
+}
+
+div.btn-con dl dd a{
+	display: block;
+	width: 113px;
+	padding: 8px 0 7px;
+	color: #FFFFFF;
+	font-weight: bold;
+	font-size: 15px;
+	text-align: center;
+	text-decoration: none;
+	background-color: #FF4000;
+}
+
+/*****************************************
+ * schedule
+ *****************************************/
+table.schedule{
+	width: 680px;
+	margin-left: 50px;
+	margin-bottom: 40px;
+}
+
+table.schedule th,
+table.schedule td{
+	padding: 6px 20px;
+	font-size: 13px;
+	font-weight: bold;
+	text-align: center;
+	line-height: 18px;
+	border: 2px solid #E1E1E1;
+}
+
+table.schedule th{
+	background-color: #F0F1E9;
+}
+
+table.schedule td{
+}
+
+table.schedule td.col1{
+	padding-left: 35px;
+	padding-right: 35px;
+}
+
+table.schedule td span{
+	color: #BF7318;
+	font-family: 'Hiragino Kaku Gothic Pro','ヒラギノ角ゴ Pro W3', 'ＭＳ Ｐゴシック',sans-serif;
+}
+
+/*****************************************
+ * link-area
+ *****************************************/
+div.link-area{
+	padding-left: 50px;
+	width: 680px;
+}
+
+div.link-area a{
+	width: 300px;
+	padding: 15px 5px;
+	color: #FFFFFF;
+	font-size: 18px;
+	text-align: center;
+	text-decoration: none;
+	font-weight: bold;
+	background-color: #800000;
+}

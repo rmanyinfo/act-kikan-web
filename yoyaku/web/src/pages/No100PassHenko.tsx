@@ -7,7 +7,7 @@
 //   ・完了の画面の「閉じる」は窓を閉じる。再読み込みについては No098PassSaisetei.tsx と同じ
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（ログイン・パスワード・メニュー）」
 import { useState } from 'react'
-import ErrorPage from '../components/ErrorPage'
+import { useErrorPage } from '../components/ErrorPage'
 import { useJAlert } from '../components/JAlert'
 import { Page } from '../components/Layout'
 import { usePage } from '../components/usePage'
@@ -18,7 +18,7 @@ export default function No100PassHenko() {
   const { jAlert } = useJAlert()
   const [f, setF] = useState({ uid: '', password: '', passwordnew: '', passwordnewcheck: '' })
   const [done, setDone] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const showErrorPage = useErrorPage()
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
 
@@ -29,11 +29,10 @@ export default function No100PassHenko() {
       auth: '/no100/auth',
       kanryo: '/no101/kanryo',
       onAlert: (m) => jAlert(m.message, m.title),
-      onError: setError,
+      onError: showErrorPage,
       onDone: () => setDone(true),
     })
 
-  if (error !== null) return <ErrorPage message={error} />
 
   return (
     <Page ready={ready}>

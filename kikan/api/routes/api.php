@@ -564,4 +564,16 @@ Route::prefix('webyoyaku')->group(function () {
     // No.100・101 CP0001・CP0002 パスワード変更
     Route::post('/no100/auth', [\App\Http\Controllers\WebYoyaku\No100PassHenkoController::class, 'auth']);
     Route::post('/no101/kanryo', [\App\Http\Controllers\WebYoyaku\No100PassHenkoController::class, 'kanryo']);
+    // 空き室・検索（ログイン不要）。2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（空き室・検索）」
+    // No.96 TP0001 空き室情報
+    Route::get('/no096/init', [\App\Http\Controllers\WebYoyaku\No096AkisituController::class, 'init']);
+    // No.129・130 SE0001・SE0002 施設名から検索
+    Route::get('/no129/init', [\App\Http\Controllers\WebYoyaku\No129SisetuKensakuController::class, 'init']);
+    Route::post('/no130/search', [\App\Http\Controllers\WebYoyaku\No129SisetuKensakuController::class, 'search']);
+    // No.131 CA0001 カレンダーから検索
+    Route::get('/no131/init', [\App\Http\Controllers\WebYoyaku\No131CalendarKensakuController::class, 'init']);
+    Route::post('/no131/search', [\App\Http\Controllers\WebYoyaku\No131CalendarKensakuController::class, 'search']);
+    // No.132 FA0001 施設名から空き状況検索
+    Route::get('/no132/init', [\App\Http\Controllers\WebYoyaku\No132AkiJokyoKensakuController::class, 'init']);
+    Route::post('/no132/search', [\App\Http\Controllers\WebYoyaku\No132AkiJokyoKensakuController::class, 'search']);
 });

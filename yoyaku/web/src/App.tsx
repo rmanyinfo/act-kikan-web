@@ -1,16 +1,23 @@
 // 画面の振り分け（URL → 画面）。URL は現行のフォルダ名と同じにしている
 //   /login/ ログイン（LI0001）、/admin/ メニュー（AD0001）、/menu/ 施設予約状況確認のメニュー（ME0001）、
 //   /reminder/ パスワード再設定（RM0001・RM0002）、/change_password/ パスワード変更（CP0001・CP0002）
-// まだ作っていない画面は「準備中」。
-// 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（土台）」
+//   / 空き室情報（TP0001）、/search/ 施設名から検索（SE0001・SE0002）、/calendar/ カレンダーから検索（CA0001）、
+//   /facility/ 施設名から空き状況検索（FA0001）
+// まだ作っていない画面は「準備中」。エラー画面（error_wm）は ErrorPageProvider が出す。
+// 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（土台）」「（空き室・検索）」
+import { ErrorPageProvider } from './components/ErrorPage'
 import { JAlertProvider } from './components/JAlert'
 import { useLocation } from './router'
 import Junbi from './pages/Junbi'
+import No096Akisitu from './pages/No096Akisitu'
 import No097Login from './pages/No097Login'
 import No098PassSaisetei from './pages/No098PassSaisetei'
 import No100PassHenko from './pages/No100PassHenko'
 import No102Menu from './pages/No102Menu'
 import No128Menu from './pages/No128Menu'
+import No129SisetuKensaku from './pages/No129SisetuKensaku'
+import No131CalendarKensaku from './pages/No131CalendarKensaku'
+import No132AkiJokyoKensaku from './pages/No132AkiJokyoKensaku'
 
 /** 現行の URL（/login、/login/index.php など）を /login/ の形にそろえる */
 function normalize(path: string): string {
@@ -22,6 +29,14 @@ function Route() {
   const { path } = useLocation()
   const p = normalize(path)
   switch (p) {
+    case '/':
+      return <No096Akisitu />
+    case '/search/':
+      return <No129SisetuKensaku />
+    case '/calendar/':
+      return <No131CalendarKensaku />
+    case '/facility/':
+      return <No132AkiJokyoKensaku />
     case '/login/':
       return <No097Login />
     case '/admin/':
@@ -40,7 +55,9 @@ function Route() {
 export default function App() {
   return (
     <JAlertProvider>
-      <Route />
+      <ErrorPageProvider>
+        <Route />
+      </ErrorPageProvider>
       <div style={{ position: 'fixed', right: 4, bottom: 2, fontSize: 10, color: '#bbb', pointerEvents: 'none' }}>
         build {__BUILD_AT__}
       </div>

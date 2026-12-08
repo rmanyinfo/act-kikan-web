@@ -9,7 +9,7 @@
 //     Web版は完了を画面の中の状態で持つので、再読み込みすると入力の画面に戻る（もう一度は送られない）
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（ログイン・パスワード・メニュー）」
 import { useState } from 'react'
-import ErrorPage from '../components/ErrorPage'
+import { useErrorPage } from '../components/ErrorPage'
 import { useJAlert } from '../components/JAlert'
 import { Page } from '../components/Layout'
 import { usePage } from '../components/usePage'
@@ -22,7 +22,7 @@ export default function No098PassSaisetei() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [done, setDone] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const showErrorPage = useErrorPage()
 
   // 現行 reminder.js の loadlogin（RM0001_auth → goScreen("act=RM0002")）
   const loadlogin = () =>
@@ -31,11 +31,10 @@ export default function No098PassSaisetei() {
       auth: '/no098/auth',
       kanryo: '/no099/kanryo',
       onAlert: (m) => jAlert(m.message, m.title),
-      onError: setError,
+      onError: showErrorPage,
       onDone: () => setDone(true),
     })
 
-  if (error !== null) return <ErrorPage message={error} />
 
   return (
     <Page ready={ready}>

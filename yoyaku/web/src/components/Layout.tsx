@@ -6,7 +6,10 @@ import type { ReactNode } from 'react'
 import { linkProps, navigate } from '../router'
 import { useJAlert } from './JAlert'
 
-export function Header({ gnav = true }: { gnav?: boolean }) {
+/**
+ * gnav：true＝メニュー（/admin/）とログアウト、'menu'＝メニュー（/menu/）だけ（検索の画面 SE・CA・FA）、false＝出さない
+ */
+export function Header({ gnav = true }: { gnav?: boolean | 'menu' }) {
   const { jConfirm } = useJAlert()
   const logout = async (e: React.MouseEvent) => {
     e.preventDefault()
@@ -18,7 +21,14 @@ export function Header({ gnav = true }: { gnav?: boolean }) {
     <div id="header">
       <div className="inner">
         <h1><img src="/images/common/img_logo.gif" alt="アクトシティ浜松" /></h1>
-        {gnav && (
+        {gnav === 'menu' && (
+          <div id="gnav">
+            <ul>
+              <li className="nav_menu"><a {...linkProps('/menu/')} className="menu-btn"><span>メニュー</span></a></li>
+            </ul>
+          </div>
+        )}
+        {gnav === true && (
           <div id="gnav">
             <ul>
               <li className="nav_menu"><a {...linkProps('/admin/')} className="menu-btn"><span>メニュー</span></a></li>
@@ -45,7 +55,7 @@ export function Footer() {
 }
 
 /** 画面の外枠。ready が false の間（個別の css を読んでいる間）は隠しておく */
-export function Page({ ready, gnav = true, children }: { ready: boolean; gnav?: boolean; children: ReactNode }) {
+export function Page({ ready, gnav = true, children }: { ready: boolean; gnav?: boolean | 'menu'; children: ReactNode }) {
   return (
     <div style={{ visibility: ready ? 'visible' : 'hidden' }}>
       <Header gnav={gnav} />
