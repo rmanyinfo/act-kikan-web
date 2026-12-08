@@ -37,6 +37,26 @@ class WebMailer
         $this->log($to, $subject, self::FROM_NAME . '<' . $from . '>', $body, (bool) config('webyoyaku.mail_send'));
     }
 
+    /**
+     * HTML のメール（現行 RV0004 の、管理者のプリンターへ送る決裁欄つきの申込）
+     * 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（研修交流センター申込）」
+     */
+    public function sendHtml(string $to, string $subject, string $html): void
+    {
+        $from = (string) config('webyoyaku.admin_email');
+
+        if (config('webyoyaku.mail_send')) {
+            Mail::html($html, function ($m) use ($to, $subject, $from) {
+                $m->to($to)->subject($subject);
+                if ($from !== '') {
+                    $m->from($from, self::FROM_NAME);
+                }
+            });
+        }
+
+        $this->log($to, $subject, self::FROM_NAME . '<' . $from . '>', $html, (bool) config('webyoyaku.mail_send'));
+    }
+
     private function log(string $to, string $subject, string $from, string $body, bool $sent): void
     {
         $line = sprintf(

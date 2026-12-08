@@ -1,0 +1,117 @@
+
+
+p.thanks{
+	padding-top: 10px;
+	padding-bottom: 40px;
+	font-size: 15px;
+	text-align: center;
+}
+
+/*****************************************
+ * completion
+ *****************************************/
+table.completion{
+	width: 650px;
+	margin-left: 50px;
+	margin-bottom: 30px;
+}
+
+table.completion td{
+	padding: 8px 10px;
+	font-size: 13px;
+	font-weight: bold;
+	text-align: center;
+	vertical-align: middle;
+	line-height: 18px;
+	letter-spacing: 0.1em;
+	border-top: 2px solid #E1E1E1;
+	border-bottom: 2px solid #E1E1E1;
+	white-space: nowrap;
+}
+
+table.completion td.col1{
+	padding-left: 40px;
+	text-align: right;
+}
+
+table.completion td.col2{
+	padding: 8px 0;
+}
+
+table.completion td.col3{
+	text-align: left;
+}
+
+
+/*****************************************
+ * clientele
+ *****************************************/
+table.clientele{
+	margin: 0 auto;
+	width: 600px;
+	margin-bottom: 40px;
+}
+
+table.clientele th,
+table.clientele td{
+	padding: 8px 30px;
+	font-size: 13px;
+	font-weight: bold;
+	text-align: left;
+	vertical-align: middle;
+	line-height: 18px;
+	letter-spacing: 0.1em;
+	border-top: 1px dashed #CCCCCC;
+	border-bottom: 1px dashed #CCCCCC;
+	white-space: nowrap;
+}
+
+table.clientele th{
+	padding-right: 45px;
+	width: 40%;
+	text-align: right;
+}
+
+table.clientele td span{
+	color: #FF4000;
+	font-weight: normal;
+}
+/*****************************************
+ * btn-area
+ *****************************************/
+div.btn-area{
+	width: 750px;
+	text-align: center;
+}
+
+div.btn-area input{
+	width: 250px;
+	padding: 15px 5px;
+	color: #FFFFFF;
+	font-size: 18px;
+	text-align: center;
+	text-decoration: none;
+	font-weight: bold;
+	background-color: #800000;
+	border: 0;
+}
+
+/*****************************************
+ * link-area
+ *****************************************/
+div.link-area{
+	width: 750px;
+	text-align: center;
+}
+
+div.link-area a{
+	width: 250px;
+	padding: 15px 5px;
+	color: #FFFFFF;
+	font-size: 18px;
+	text-align: center;
+	text-decoration: none;
+	font-weight: bold;
+	background-color: #800000;
+	border: 0;
+}

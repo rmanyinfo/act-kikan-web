@@ -576,4 +576,12 @@ Route::prefix('webyoyaku')->group(function () {
     // No.132 FA0001 施設名から空き状況検索
     Route::get('/no132/init', [\App\Http\Controllers\WebYoyaku\No132AkiJokyoKensakuController::class, 'init']);
     Route::post('/no132/search', [\App\Http\Controllers\WebYoyaku\No132AkiJokyoKensakuController::class, 'search']);
+
+    // No.110〜124 研修交流センターの申込（RV0001〜RV0004。ログインが要る）
+    Route::middleware(\App\Http\Middleware\EnsureWebYoyakuLoggedIn::class)->group(function () {
+        Route::get('/no110/init', [\App\Http\Controllers\WebYoyaku\No110MoushikomiController::class, 'init']);
+        Route::post('/no111/search', [\App\Http\Controllers\WebYoyaku\No110MoushikomiController::class, 'search']);
+        Route::post('/no112/init', [\App\Http\Controllers\WebYoyaku\No110MoushikomiController::class, 'detail']);
+        Route::post('/no123/regist', [\App\Http\Controllers\WebYoyaku\No110MoushikomiController::class, 'regist']);
+    });
 });

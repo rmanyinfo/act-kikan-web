@@ -25,6 +25,9 @@ return [
     'mail_send'   => (bool) env('WEBYOYAKU_MAIL_SEND', false),
     // 現行 Settings.php の ADMIN_EMAIL（差出人）。
     'admin_email' => (string) env('WEBYOYAKU_ADMIN_EMAIL', ''),
+    // 現行 Settings.php の ADMIN_PRINT_EMAIL（研修交流センター申込を、決裁欄つきの HTML で印刷に回す宛先）。
+    // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（研修交流センター申込）」
+    'admin_print_email' => (string) env('WEBYOYAKU_ADMIN_PRINT_EMAIL', ''),
 
     // ログインの有効時間（分）。現行は PHP のセッション・Cookie を 1 時間にしていた（Sessions.php）。
     'session_minutes' => (int) env('WEBYOYAKU_SESSION_MINUTES', 60),

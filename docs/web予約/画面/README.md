@@ -11,7 +11,7 @@
 
 | もの | 場所 |
 |---|---|
-| 画面（React 18・TypeScript・Vite） | `yoyaku/web/`（`src/pages/No{番号}{英名}.tsx`） |
+| 画面（React 18・TypeScript・Vite） | `yoyaku/web/`（`src/pages/No{番号}{英名}.tsx`。何画面も続く流れは `src/pages/{現行のフォルダ名}/`。フォルダの地図は [../README.md](../README.md)） |
 | 現行の css・画像 | `yoyaku/web/public/css`・`public/images`・`public/shared/css`（現行 `htdocs_responsive` から写したもの。`_OLD`・`Thumbs.db` は除いた） |
 | API | 基幹と同じ `kikan/api`（Laravel 12）。ルートは **`/api/webyoyaku/no{番号}/…`** |
 | API の入口 | `kikan/api/app/Http/Controllers/WebYoyaku/` |
@@ -67,7 +67,7 @@
 |---|---|---|
 | 1 | LI0001（No.97）・RM0001/0002（No.98/99）・CP0001/0002（No.100/101）・AD0001（No.102）・ME0001（No.128） | **済**（[No097-102・128](No097-102_128_ログイン・パスワード・メニュー.md)） |
 | 2 | TP0001（No.96）・SE0001/0002（No.129/130）・CA0001（No.131）・FA0001（No.132）・error_wm（No.109） | **済**（[No096・109・129〜132](No096_109_129-132_空き室・検索.md)） |
-| 3 | RV0001〜RV0004（備品 10 種） | 未 |
+| 3 | RV0001〜RV0004（No.110〜124、備品入力 10 種・RV0004_error） | **済**（[No110〜124](No110-124_研修交流センター申込.md)。No.113 は使われないため作っていない） |
 | 4 | DC0001〜0003・ST0001〜0003 | 未 |
 | 5 | MN0001〜0004（Web 管理） | 未 |
 | － | CT0001〜0003・AI0001 | 移さない |

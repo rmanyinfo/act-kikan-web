@@ -6,11 +6,28 @@
 //   ・現行のログアウトは確かめずに LI0001_logout へ飛んでいた（error_wm には cmnFunc の確認が付いていない）
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（空き室・検索）」
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { linkProps, useLocation } from '../router'
+import { linkProps, navigate, useLocation } from '../router'
+import { useJAlert } from './JAlert'
 import { usePage } from './usePage'
 
-/** 古い作り（style.css）の画面の外枠。TP0001 とエラー画面で使う */
-export function OldPage({ ready, nav, children }: { ready: boolean; nav: boolean; children: ReactNode }) {
+/**
+ * 古い作り（style.css）の画面の外枠。TP0001 とエラー画面で使う
+ *   mainImg：上の画像（既定は空き室情報）。confirmLogout：ログアウトを確かめる（cmnFunc.js を読んでいた画面）
+ * 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（研修交流センター申込）」：RV0004_error でも使う
+ */
+export function OldPage({ ready, nav, children, mainImg, confirmLogout }: {
+  ready: boolean
+  nav: boolean
+  children: ReactNode
+  mainImg?: { src: string; alt: string }
+  confirmLogout?: boolean
+}) {
+  const { jConfirm } = useJAlert()
+  const logout = async (e: React.MouseEvent) => {
+    e.preventDefault()
+    if (await jConfirm('本当にログアウトしてよろしいですか？', 'ログアウト')) navigate('/login/?act=LI0001_logout')
+  }
+  const img = mainImg ?? { src: '/images/top/img_header.jpg', alt: '空き室情報' }
   return (
     <div style={{ visibility: ready ? 'visible' : 'hidden' }}>
       <div id="header">
@@ -21,14 +38,20 @@ export function OldPage({ ready, nav, children }: { ready: boolean; nav: boolean
           <div className="header-nav">
             <ul>
               <li><a {...linkProps('/admin/')} className="menu-btn">メニュー</a></li>
-              <li><a {...linkProps('/login/?act=LI0001_logout')} className="logout-btn">ログアウト</a></li>
+              <li>
+                {confirmLogout ? (
+                  <a href="#" className="logout-btn" onClick={logout}>ログアウト</a>
+                ) : (
+                  <a {...linkProps('/login/?act=LI0001_logout')} className="logout-btn">ログアウト</a>
+                )}
+              </li>
             </ul>
           </div>
         )}
       </div>
       <div id="container">
         <div id="main">
-          <div className="main-img"><img src="/images/top/img_header.jpg" width={810} height={150} alt="空き室情報" /></div>
+          <div className="main-img"><img src={img.src} width={810} height={150} alt={img.alt} /></div>
           <div className="indent">{children}</div>
         </div>
       </div>
