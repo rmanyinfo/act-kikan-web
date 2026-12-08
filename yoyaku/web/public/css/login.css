@@ -1,0 +1,102 @@
+div.main-img {
+    padding-bottom: 10px;
+}
+
+/*****************************************
+ * login-list
+ *****************************************/
+table.login-list{
+	margin-top: 20px;
+	margin-bottom: 30px;
+	width: 100%;
+	border-top: 1px solid #F5F3E9;
+}
+
+table.login-list th,
+table.login-list td{
+	font-size: 13px;
+	padding: 10px;
+	text-align: left;
+
+}
+
+table.login-list th{
+	width: 25%;
+	white-space: nowrap;
+	border-bottom: 1px solid #FFFFFF;
+	background-color: #F5F3E9;
+}
+
+
+table.login-list td{
+	background-color: #FFFFFF;
+	border-bottom: 1px solid #F5F3E9;
+	border-right: 1px solid #F5F3E9;
+}
+
+div.btn-area{
+	width: 750px;
+	text-align: center;
+}
+
+div.btn-area input{
+	width: 220px;
+	height: 40px;
+	color: #FFFFFF;
+	font-size: 16px;
+	font-weight: bold;
+	background-color: #0D5094;
+	border: 0;
+}
+
+dl.login-help{
+	width: 355px;
+	margin: 0 auto;
+	padding-top: 40px;
+	overflow: hidden;
+}
+
+dl.login-help dt,
+dl.login-help dd{
+	margin-bottom: 5px;
+	font-size: 14px;
+	letter-spacing: 0.1em;
+	text-align: left;
+}
+
+dl.login-help dt{
+	padding-top: 3px;
+	float: left;
+	clear: both;
+	width: 280px;
+	background-image: url("../images/common/icon_arrow02.gif");
+	background-repeat: no-repeat;
+}
+
+dl.login-help dt.pass1{
+	background-position: 245px 4px;
+}
+
+dl.login-help dt.pass2{
+	background-position: 256px 4px;
+}
+
+
+dl.login-help dt span{
+	color: #FF4000;
+}
+
+dl.login-help dd{
+	margin-left: 280px;
+}
+
+dl.login-help dd a{
+	display: block;
+	width: 65px;
+	padding: 2px 3px;
+	color: #FFFFFF;
+	font-weight: bold;
+	text-align: center;
+	text-decoration: none;
+	background-color: #666666;
+}

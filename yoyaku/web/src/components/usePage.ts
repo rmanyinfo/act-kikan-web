@@ -8,14 +8,19 @@ import { useEffect, useState } from 'react'
  * base：共通の css。'rwd'＝いまの作り（common_rwd.css）、'old'＝古い作り（style.css。TP0001・error_wm）
  * 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（空き室・検索）」：common_rwd.css を index.html から外し、画面ごとに読む
  */
-export function usePage(opt: { title?: string; css?: string[]; bodyId?: string; base?: 'rwd' | 'old' }): boolean {
+/**
+ * fullTitle：題名をそのまま使う（Web管理の画面は「Web予約管理システム｜予約一覧」などで、前に何も付かない）
+ * css の「/」で始まるものは、そのまま読む（Web管理の /shared/css/validationEngine.jquery.css など）
+ * 2026-12-08 ふるやさん依頼「止めてた対応やって」（Web管理 MN0001〜MN0004 を移す）
+ */
+export function usePage(opt: { title?: string; fullTitle?: string; css?: string[]; bodyId?: string; base?: 'rwd' | 'old' }): boolean {
   const base = opt.base === 'old' ? 'style.css' : 'common_rwd.css'
   const key = [base, ...(opt.css ?? [])].join(',')
   const [ready, setReady] = useState(key === '')
 
   useEffect(() => {
-    document.title = opt.title ? `Web予約申込受付システム | ${opt.title}` : 'Web予約申込受付システム'
-  }, [opt.title])
+    document.title = opt.fullTitle ?? (opt.title ? `Web予約申込受付システム | ${opt.title}` : 'Web予約申込受付システム')
+  }, [opt.title, opt.fullTitle])
 
   useEffect(() => {
     if (opt.bodyId) document.body.id = opt.bodyId
@@ -40,7 +45,7 @@ export function usePage(opt: { title?: string; css?: string[]; bodyId?: string; 
       const l = document.createElement('link')
       l.rel = 'stylesheet'
       l.type = 'text/css'
-      l.href = `/css/${f}`
+      l.href = f.startsWith('/') ? f : `/css/${f}`
       l.dataset.page = '1'
       l.onload = done
       l.onerror = done

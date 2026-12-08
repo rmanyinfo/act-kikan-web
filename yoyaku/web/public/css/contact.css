@@ -1,0 +1,46 @@
+/*****************************************
+ * con-list
+ *****************************************/
+table.con-list{
+	margin-top: 20px;
+	margin-bottom: 20px;
+	width: 100%;
+	border-top: 1px solid #F5F3E9;
+}
+
+table.con-list th,
+table.con-list td{
+	font-size: 13px;
+	padding: 10px;
+	text-align: left;
+
+}
+
+table.con-list th{
+	width: 25%;
+	white-space: nowrap;
+	border-bottom: 1px solid #FFFFFF;
+	background-color: #F5F3E9;
+}
+
+
+table.con-list td{
+	background-color: #FFFFFF;
+	border-bottom: 1px solid #F5F3E9;
+	border-right: 1px solid #F5F3E9;
+}
+
+div.btn-area{
+	width: 750px;
+	text-align: center;
+}
+
+div.btn-area input{
+	width: 128px;
+	height: 40px;
+	color: #FFFFFF;
+	font-size: 16px;
+	font-weight: bold;
+	background-color: #0D5094;
+	border: 0;
+}

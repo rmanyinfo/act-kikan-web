@@ -1,0 +1,422 @@
+/*****************************************
+ * title-box
+ *****************************************/
+div.title-box{
+	width: 730px;
+	overflow: hidden;
+	margin-bottom: 15px;
+}
+
+/* h2 */
+div.title-box h3{
+	float: left;
+	width: 400px;
+	margin-bottom: 0;
+	font-size: 18px;
+	text-decoration: underline;
+}
+
+div.btn-con{
+	float: right;
+}
+
+div.btn-con dl dt{
+	float: left;
+	padding-top: 10px;
+	width: 125px;
+	font-size: 12px;
+}
+
+div.btn-con dl dd{
+	float: right;
+	width: 113px;
+}
+
+div.btn-con dl dd a{
+	display: block;
+	width: 113px;
+	padding: 8px 0 7px;
+	color: #FFFFFF;
+	font-weight: bold;
+	font-size: 15px;
+	text-align: center;
+	text-decoration: none;
+	background-color: #FF4000;
+}
+
+div.btn-con-search {
+	margin-left: 25px;
+}
+
+div.btn-con-select{
+	float: none;
+	margin-left: 3px;
+}
+
+div.btn-con-select dl dt{
+	float: left;
+	width: 45px;
+	font-size: 12px;
+}
+
+div.btn-con-select dl dd{
+	float: none;
+	width: 33px;
+}
+
+div.btn-con-select dl dd a{
+	display: block;
+	width: 33px;
+	padding: 7px;
+	color: #FFFFFF;
+	font-weight: bold;
+	font-size: 15px;
+	text-align: center;
+	text-decoration: none;
+	background-color: #FF4000;
+}
+
+
+#search_btn{
+	padding: 20px;
+	margin: 10px;
+}
+/*****************************************
+ * notes
+ *****************************************/
+ul.notes{
+	margin-top: 5px;
+	margin-bottom: 20px;
+}
+
+ul.notes li{
+	color: #FF4000;
+	font-size: 13px;
+	text-align: left;
+	line-height: 1.5;
+}
+
+ul.notes li span{
+	text-decoration: underline;
+}
+
+
+/*****************************************
+ * schedule
+ *****************************************/
+table.schedule{
+	width: 906px;
+	margin-bottom: 40px;
+	border: 2px solid #E1E1E1;
+	font-family: 'Hiragino Kaku Gothic Pro','ヒラギノ角ゴ Pro W3', 'ＭＳ Ｐゴシック',sans-serif;
+}
+
+table.schedule-in{
+	width: 884px;
+}
+
+table.schedule th,
+table.schedule-in td{
+	padding: 8px 0;
+	font-size: 14px;
+	font-weight: bold;
+	text-align: center;
+	vertical-align: middle;
+	border-right: 2px solid #E1E1E1;
+	border-bottom: 2px solid #E1E1E1;
+	line-height: 18px;
+	white-space: nowrap;
+}
+
+table.schedule th{
+	background-color: #F0F1E9;
+}
+
+table.schedule th.colth1{
+	width: 50px;
+}
+table.schedule th.colth2{
+	width: 80px;
+}
+
+table.schedule th.colth2-1{
+	width: 40px;
+}
+
+table.schedule th.colth3{
+	width: 90px;
+}
+
+table.schedule th.colth4{
+	width: 70px;
+}
+
+table.schedule th.colth5{
+	width: 120px;
+}
+
+table.schedule th.colth6{
+	width: 40px;
+}
+
+table.schedule th.colth7{
+	width: 120px;
+}
+
+table.schedule th.colth8{
+	width: 100px;
+}
+
+table.schedule th.colth9{
+	width: 174px;
+	border-right: none;
+}
+
+
+
+
+table.schedule-in td.col1{
+	width: 52px;
+}
+
+table.schedule-in td.col2{
+	width: 82px;
+}
+
+table.schedule-in td.col2-1{
+	width: 42px;
+}
+
+table.schedule-in td.col3{
+	width: 92px;
+}
+
+table.schedule-in td.col4{
+	width: 72px;
+}
+
+table.schedule-in td.col5{
+	width: 122px;
+}
+
+table.schedule-in td.col6{
+	width: 40px;
+}
+
+table.schedule-in td.col7{
+	width: 122px;
+}
+
+table.schedule-in td.col8{
+	width: 105px;
+}
+
+table.schedule-in td.col9{
+	width: 160px;
+	border-right: none;
+}
+
+
+div.roll-area{
+	height: 520px;
+	overflow:auto;
+}
+
+textarea.contactsize { 
+	width: 500px;
+}
+
+/*****************************************
+ * schedule-m
+ *****************************************/
+table.schedule-m{
+	width: 736px;
+	margin-bottom: 40px;
+	border: 2px solid #E1E1E1;
+	font-family: 'Hiragino Kaku Gothic Pro','ヒラギノ角ゴ Pro W3', 'ＭＳ Ｐゴシック',sans-serif;
+}
+
+table.schedule-m th,
+table.schedule-m td{
+	padding: 8px 0;
+	font-size: 14px;
+	font-weight: bold;
+	text-align: center;
+	vertical-align: middle;
+	border-right: 2px solid #E1E1E1;
+	border-bottom: 2px solid #E1E1E1;
+	line-height: 18px;
+	white-space: nowrap;
+}
+
+table.schedule-m th{
+	background-color: #F0F1E9;
+}
+
+table.schedule-m th.colth1{
+	width: 50px;
+}
+table.schedule-m th.colth2{
+	width: 80px;
+}
+
+table.schedule-m th.colth2-1{
+	width: 40px;
+}
+
+table.schedule-m th.colth3{
+	width: 90px;
+}
+
+table.schedule-m th.colth4{
+	width: 70px;
+}
+
+table.schedule-m th.colth5{
+	width: 120px;
+}
+
+table.schedule-m th.colth6{
+	width: 40px;
+}
+
+table.schedule-m th.colth7{
+	width: 120px;
+}
+
+table.schedule-m th.colth8{
+	width: 100px;
+}
+
+table.schedule-m th.colth9{
+	width: 174px;
+	border-right: none;
+}
+
+
+
+
+table.schedule-m td.col1{
+	width: 52px;
+}
+
+table.schedule-m td.col2{
+	width: 82px;
+}
+
+table.schedule-m td.col2-1{
+	width: 42px;
+}
+
+table.schedule-m td.col3{
+	width: 92px;
+}
+
+table.schedule-m td.col4{
+	width: 72px;
+}
+
+table.schedule-m td.col5{
+	width: 122px;
+}
+
+table.schedule-m td.col6{
+	width: 40px;
+}
+
+table.schedule-m td.col7{
+	width: 122px;
+}
+
+table.schedule-m td.col8{
+	width: 105px;
+}
+
+table.schedule-m td.col9{
+	width: 160px;
+	border-right: none;
+}
+
+/*****************************************
+ * link-area
+ *****************************************/
+div.btn-area{
+	width: 750px;
+	text-align: center;
+}
+
+div.btn-area input{
+	width: 200px;
+	/*width: 250px;*/
+	color: #FFFFFF;
+	font-size: 18px;
+	text-align: center;
+	text-decoration: none;
+	font-weight: bold;
+	background-color: #800000;
+	border: 0;
+}
+
+/*****************************************
+ * search-list
+ *****************************************/
+table.search-list{
+	width: 630px;
+	margin-bottom: 20px;
+}
+
+table.search-list th,
+table.search-list td{
+	font-size: 13px;
+	padding: 9px;
+	text-align: left;
+
+}
+
+table.search-list th{
+	width: 10%;
+	white-space: nowrap;
+	border-bottom: 1px solid #FFFFFF;
+	background-color: #F5F3E9;
+}
+
+
+table.search-list td{
+	background-color: #FFFFFF;
+	border-top: 1px solid #F5F3E9;
+	border-bottom: 1px solid #F5F3E9;
+	border-right: 1px solid #F5F3E9;
+}
+
+table.search-list td.none{
+	border: none;
+}
+/***************************************************/
+/* container
+/***************************************************/
+div#container{
+	margin: 42px auto 0 auto !important; 
+}
+
+div#container-m{
+	position: relative;
+	width: 950px;
+	margin: 42px auto 0 auto !important; 
+	overflow: hidden;
+	background-color: #FFFFFF;
+}
+
+/***************************************************
+ * main
+ ***************************************************/
+div#main-m{
+	position: relative;
+	width: 950px;
+	margin: 0 auto;
+	overflow: hidden;
+}
+
+div.indent-m{
+	position: relative;
+	padding: 0;
+}

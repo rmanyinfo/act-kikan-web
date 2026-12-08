@@ -5,7 +5,7 @@
 //   ・別の画面に移ったら消える
 //   ・現行のログアウトは確かめずに LI0001_logout へ飛んでいた（error_wm には cmnFunc の確認が付いていない）
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（空き室・検索）」
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { linkProps, navigate, useLocation } from '../router'
 import { useJAlert } from './JAlert'
 import { usePage } from './usePage'
@@ -100,7 +100,13 @@ export function ErrorPageProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<string | null>(null)
   const { path, query } = useLocation()
   const where = path + '?' + query.toString()
-  useEffect(() => setMessage(null), [where])
+  // 別の画面に移ったら消す。最初の表示では消さない（開いてすぐ出したエラー画面が消えないように。12/8 Web管理 MN0004 の読み直しで要った）
+  const prev = useRef(where)
+  useEffect(() => {
+    if (prev.current === where) return
+    prev.current = where
+    setMessage(null)
+  }, [where])
   const show = useCallback((m: string) => {
     setMessage(m)
     window.scrollTo(0, 0)

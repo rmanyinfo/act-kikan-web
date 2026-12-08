@@ -592,4 +592,15 @@ Route::prefix('webyoyaku')->group(function () {
         Route::post('/no126/init', [\App\Http\Controllers\WebYoyaku\No125JyokyoKakuninController::class, 'confirm']);
         Route::post('/no127/regist', [\App\Http\Controllers\WebYoyaku\No125JyokyoKakuninController::class, 'regist']);
     });
+
+    // No.133〜137 Web管理（職員用。MN0001〜MN0004。URL は /manage/）。ログインのほかは Web管理のログインが要る
+    Route::post('/no133/auth', [\App\Http\Controllers\WebYoyaku\No133KanriController::class, 'auth']);
+    Route::middleware(\App\Http\Middleware\EnsureWebKanriLoggedIn::class)->group(function () {
+        Route::post('/no134/list', [\App\Http\Controllers\WebYoyaku\No133KanriController::class, 'list']);
+        Route::post('/no134/lock', [\App\Http\Controllers\WebYoyaku\No133KanriController::class, 'lock']);
+        Route::get('/no135/select', [\App\Http\Controllers\WebYoyaku\No133KanriController::class, 'select']);
+        Route::post('/no136/stopcan', [\App\Http\Controllers\WebYoyaku\No133KanriController::class, 'stopcan']);
+        Route::get('/no136/init', [\App\Http\Controllers\WebYoyaku\No133KanriController::class, 'haisinInit']);
+        Route::post('/no137/haisin', [\App\Http\Controllers\WebYoyaku\No133KanriController::class, 'haisin']);
+    });
 });

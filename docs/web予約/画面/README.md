@@ -25,6 +25,7 @@
 - 現行の `dispErrorPage`（error_wm.tpl）は `components/ErrorPage.tsx`（画面の中から `useErrorPage()` で切り替える。古い作りの css）。
 - 画面ごとの css（`login_rwd.css` など）は、開いた画面のぶんだけ `<link>` で読む（`components/usePage.ts`）。共通の `common_rwd.css`（古い作りの画面は `style.css`）もここで読む。
 - URL：`/`（空き室情報）・`/search/`・`/calendar/`・`/facility/` も作った。
+- Web管理（職員用）は `/manage/`（現行と同じ）。入力の吹き出しは `components/ValidationPrompt.tsx`（現行 validationEngine）、日付の選択は `components/DatePicker.tsx`（現行 jQuery UI datepicker）。
 
 ## DB
 
@@ -69,7 +70,7 @@
 | 2 | TP0001（No.96）・SE0001/0002（No.129/130）・CA0001（No.131）・FA0001（No.132）・error_wm（No.109） | **済**（[No096・109・129〜132](No096_109_129-132_空き室・検索.md)） |
 | 3 | RV0001〜RV0004（No.110〜124、備品入力 10 種・RV0004_error） | **済**（[No110〜124](No110-124_研修交流センター申込.md)。No.113 は使われないため作っていない） |
 | 4 | DC0001〜0003・ST0001〜0003 | **済**（[No103-108・125-127](No103-108_125-127_直前割引予約・予約状況確認.md)。No.106 は使われないため作っていない） |
-| 5 | MN0001〜0004（Web 管理） | 未 |
+| 5 | MN0001〜0004（Web 管理、No.133〜137 は仮の番号） | **済**（[No133-137](No133-137_Web管理.md)。本物の管理者でのログインは未確認） |
 | － | CT0001〜0003・AI0001 | 移さない |
 
 連携バッチ 5 本・WordPress（wp/）は、今回は触らない。社内サーバー（NASB）への配置もまだ。
