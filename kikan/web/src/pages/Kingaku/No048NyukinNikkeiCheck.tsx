@@ -23,21 +23,11 @@ import layoutJson from '../../layouts/no048.json'
 import { downloadFile, openPrintPreview } from '../../lib/download'
 import OutputSelectDialog, { type OutputMode } from '../Common/OutputSelectDialog'
 import GridButton from '../../components/GridButton'
+import { type Row, todayIso, ymdOf, str, comma, num, MAX_TABS, GRAY, WHITE, YELLOW, type Colors, noColors, type CsvFile, type LeftTab, type Dlg, parseCsv } from './No048_049NikkeiCheckCommon'
 
 const TITLE = '入金日計表チェック'
 const API = '/kingaku/no048'
 const layout = layoutJson as DLayout
-
-type Row = Record<string, string | number | boolean | null>
-
-const pad = (n: number) => String(n).padStart(2, '0')
-const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const todayIso = () => isoOf(new Date())
-const ymdOf = (iso: string) => iso.replace(/-/g, '')
-const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
-const comma = (n: number) => n.toLocaleString('ja-JP')
-/** 現行 CInt（「1,234」も数に） */
-const num = (v: unknown) => Number(str(v).replace(/,/g, '')) || 0
 
 /** 日計表 CSV の列（現行 mdtCsv1〜7。CSV の 1 行目は見出しとして飛ばし、2 行目から並びの順に入れる） */
 const CSV_COLS = ['状態', '顧客種別', '入金日', '入金処理日', '請求書番号', '入金方法', '口座', '利用終了日', '顧客名', '合計', '前受金', '未収金', 'サポート預り金', '預り金', '入金確定日']
@@ -52,67 +42,6 @@ const IDOU_COLS: { key: string; w: number; align: 'center' | 'left' }[] = [
   { key: '年月日', w: 100, align: 'center' }, { key: '時分秒', w: 80, align: 'center' }, { key: 'イベント', w: 295, align: 'left' },
   { key: '対象入金確定日', w: 125, align: 'center' }, { key: '対象請求書番号', w: 125, align: 'center' },
 ]
-const MAX_TABS = 7
-
-/** 行の色（現行の DataGridView の BackColor）：白＝Window、灰色＝ControlLight、薄い黄色＝LightYellow */
-const GRAY = '#E3E3E3'
-const WHITE = '#FFFFFF'
-const YELLOW = '#FFFFE0'
-interface Colors {
-  row: Record<number, string>
-  cell: Record<string, string>
-}
-const noColors = (): Colors => ({ row: {}, cell: {} })
-
-interface CsvFile {
-  ymd: string
-  ver: string
-  text: string
-}
-interface LeftTab {
-  ver: string
-  ymd: string
-  rows: Row[]
-  colors: Colors
-}
-interface Dlg {
-  message: string
-  title: string
-  resolve: (ok: boolean) => void
-}
-
-/** 現行 TextFieldParser（, 区切り・"" で囲む） */
-function parseCsv(text: string): string[][] {
-  const out: string[][] = []
-  let row: string[] = []
-  let f = ''
-  let q = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (q) {
-      if (c === '"' && text[i + 1] === '"') {
-        f += '"'
-        i++
-      } else if (c === '"') q = false
-      else f += c
-    } else if (c === '"') q = true
-    else if (c === ',') {
-      row.push(f)
-      f = ''
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++
-      row.push(f)
-      out.push(row)
-      row = []
-      f = ''
-    } else f += c
-  }
-  if (f !== '' || row.length > 0) {
-    row.push(f)
-    out.push(row)
-  }
-  return out
-}
 
 /** 現行 DIFF_Data で比べる文字（請求書番号・入金方法・利用終了日・顧客名・金額。左は「,」を外す） */
 const key = (r: Row) =>

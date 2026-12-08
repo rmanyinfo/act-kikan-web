@@ -23,6 +23,7 @@ use App\Services\Common\Yoyaku\MitumoriSakuseiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use App\Services\Yoyaku\No008_016SyosaiIchiran;
 
 /**
  * No.8 施設予約（現行 Act.Yoyaku.ShisetuYoyaku の FormShisetuYoyaku）
@@ -1065,44 +1066,10 @@ class No008ShisetuYoyakuController extends Controller
         foreach ($this->repo->syosaiList($yn, $yr) as $r) {
             $m = $this->repo->memoCount((string) $r['施設コード'], (string) $r['部屋コード'], (int) $r['処理日付']);
             $memo = ($m['a'] ? 'A' : '') . ($m['p'] ? 'P' : '') . ($m['n'] ? 'N' : '');
-            $syosai[] = [
-                'eda' => (string) $r['枝番'], 'yoyeda' => (int) $r['処理枝番'],
-                'sisecd' => trim((string) $r['施設コード']), 'sisenm' => (string) ($r['使用施設'] ?? ''),
-                'heyacd' => trim((string) $r['部屋コード']), 'heyanm' => (string) ($r['使用部屋'] ?? ''),
-                'siyou' => (string) $r['使用日'], 'siyoub' => (int) $r['処理日付'], 'youbi' => (string) ($r['曜日'] ?? ''),
-                'h1' => trim((string) ($r['時間帯1'] ?? '')), 'h2' => trim((string) ($r['時間帯2'] ?? '')),
-                'sta' => (string) ($r['開始時刻'] ?? ''), 'end' => (string) ($r['終了時刻'] ?? ''),
-                'torflg' => (int) $r['取消'], 'torDisp' => (string) $r['表示取消'], 'biko' => (string) ($r['備考'] ?? ''),
-                'uchi' => (string) $r['打合'], 'syo' => (string) $r['諸室'], 'bih' => (string) $r['備品'], 'zatu' => (string) $r['雑収'],
-                'ryo' => trim((string) ($r['使用料'] ?? '')), 'memo' => $memo === 'APN' ? 'Z' : $memo, 'can' => (string) $r['キャン中'], 'work' => false,
-            ];
+            $syosai[] = No008_016SyosaiIchiran::row($r, $memo === 'APN' ? 'Z' : $memo);
         }
-        $hasWork = false;
-        $have = array_column($syosai, 'yoyeda');
-        $youbi = ['日', '月', '火', '水', '木', '金', '土'];
-        foreach ($sdhms === '' ? [] : $this->trepo->workList($sdhms, $opecd) as $w) {
-            if ((int) $w['ynendo'] !== $yn || (int) $w['yrenbn'] !== $yr || in_array((int) $w['yoyeda'], $have, true)) {
-                continue;
-            }
-            $d = (int) $w['siyoub'];
-            $dt = \DateTimeImmutable::createFromFormat('!Ymd', sprintf('%08d', $d));
-            $hasWork = true;
-            // 現行 btnNew_Click で足した行：打合・諸室・備品・雑収・メモ・キャン中は空、使用料は 0
-            $syosai[] = [
-                'eda' => sprintf('%03d', (int) $w['yoyeda']), 'yoyeda' => (int) $w['yoyeda'],
-                'sisecd' => trim((string) $w['sisecd']), 'sisenm' => (string) ($w['sisenm'] ?? ''),
-                'heyacd' => trim((string) $w['heyacd']), 'heyanm' => (string) ($w['heyanm'] ?? ''),
-                'siyou' => sprintf('%04d/%02d/%02d', intdiv($d, 10000), intdiv($d, 100) % 100, $d % 100), 'siyoub' => $d,
-                'youbi' => $dt === false ? '' : $youbi[(int) $dt->format('w')],
-                'h1' => trim((string) $w['siyouh1']), 'h2' => trim((string) $w['siyouh2']),
-                'sta' => (string) $w['statim'], 'end' => (string) $w['endtim'],
-                'torflg' => (int) $w['torflg'], 'torDisp' => '', 'biko' => '',
-                'uchi' => '', 'syo' => '', 'bih' => '', 'zatu' => '', 'ryo' => '0', 'memo' => '', 'can' => '', 'work' => true,
-            ];
-        }
-        usort($syosai, static fn ($a, $b) => $a['yoyeda'] <=> $b['yoyeda']);
 
-        return [$syosai, $hasWork];
+        return No008_016SyosaiIchiran::addWork($syosai, $sdhms === '' ? [] : $this->trepo->workList($sdhms, $opecd), $yn, $yr);
     }
 
     /**
@@ -1113,21 +1080,7 @@ class No008ShisetuYoyakuController extends Controller
      */
     private function staEndDisp(array $syosai, bool $hasWork, int $sta, int $end): array
     {
-        if (! $hasWork) {
-            return [$sta, $end];
-        }
-        $s = 0;
-        $e = 0;
-        foreach ($syosai as $r) {
-            if ((int) $r['torflg'] === 2) {
-                continue;
-            }
-            $d = (int) $r['siyoub'];
-            $s = $s === 0 || $d < $s ? $d : $s;
-            $e = $d > $e ? $d : $e;
-        }
-
-        return $s === 0 ? [$sta, $end] : [$s, $e];
+        return No008_016SyosaiIchiran::staEndDisp($syosai, $hasWork, $sta, $end);
     }
 
     private function opecd(Request $request): int
