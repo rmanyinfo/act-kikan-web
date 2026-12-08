@@ -278,7 +278,7 @@ export default function No110Moushikomi() {
   )
 }
 
-/** 現行：reg_ のどれか（設定済の判定の項目）に値があれば「設定済」 */
+/** 画面の題名・個別の css（reservation_rwd.css）を合わせ、css を読み終わるまで画面を隠す */
 function Shell({ ok, title, children }: { ok: boolean; title: string; children: React.ReactNode }) {
   const ready = usePage({ title, css: ['reservation_rwd.css'] })
   return <Page ready={ready && ok}>{children}</Page>

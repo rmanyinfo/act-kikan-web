@@ -139,4 +139,51 @@ final class MoushikomiSettings
 
         return $out;
     }
+
+    /**
+     * 同じ日（・部屋）で選んだ区分から、枠ごとの [選択肢の種類（apn）, rowspan, 選択肢のキー] を決める
+     * 現行 RV0003/default.php・DC0001/detail.php の if の並び（どちらも同じ組み合わせ）を 1 つにしたもの。
+     *   午前・午後・夜間 → 午前 Z（全日）・午後 PN・夜間 N
+     *   午前・午後 → 午前 AP・午後 P　　午前・夜間 → 午前 A・夜間 N
+     *   午後・夜間 → 午後 PN・夜間 P（現行のまま：夜間の枠は「区分 P」として動くが、選択肢は夜間のもの）
+     *   1 つだけ → その区分
+     *
+     * @return array<string, array{0:string,1:int|null,2:string}>  区分（A・P・N） => [kind, rowspan, opt]
+     */
+    public static function kinds(bool $a, bool $p, bool $n): array
+    {
+        if ($a && $p && $n) {
+            return ['A' => ['Z', 3, 'Z'], 'P' => ['PN', null, 'PN'], 'N' => ['N', null, 'N']];
+        }
+        if ($a && $p) {
+            return ['A' => ['AP', 2, 'AP'], 'P' => ['P', null, 'P']];
+        }
+        if ($a && $n) {
+            return ['A' => ['A', 2, 'A'], 'N' => ['N', null, 'N']];
+        }
+        if ($p && $n) {
+            return ['P' => ['PN', 2, 'PN'], 'N' => ['P', null, 'N']];
+        }
+        $out = [];
+        foreach (['A' => $a, 'P' => $p, 'N' => $n] as $x => $on) {
+            if ($on) {
+                $out[$x] = [$x, 1, $x];
+            }
+        }
+
+        return $out;
+    }
+
+    /** 来館・開始・終了の選択肢を全部の種類について（画面に渡す） */
+    public static function allOptions(): array
+    {
+        $options = [];
+        foreach (['Z', 'AP', 'PN', 'A', 'P', 'N'] as $k) {
+            foreach (['comming', 'start', 'end'] as $part) {
+                $options[$k][$part] = self::option($k, $part);
+            }
+        }
+
+        return $options;
+    }
 }

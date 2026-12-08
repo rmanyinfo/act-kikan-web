@@ -3,6 +3,7 @@
 //   /reminder/ パスワード再設定（RM0001・RM0002）、/change_password/ パスワード変更（CP0001・CP0002）
 //   / 空き室情報（TP0001）、/search/ 施設名から検索（SE0001・SE0002）、/calendar/ カレンダーから検索（CA0001）、
 //   /facility/ 施設名から空き状況検索（FA0001）、/reservation/ 研修交流センターの申込（RV0001〜RV0004。画面は pages/reservation/）
+//   /discount/ 直前割引予約（DC0001〜DC0003。pages/discount/）、/status/ 予約状況確認・キャンセル申込（ST0001〜ST0003。pages/status/）
 // まだ作っていない画面は「準備中」。エラー画面（error_wm）は ErrorPageProvider が出す。
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（土台）」「（空き室・検索）」
 import { ErrorPageProvider } from './components/ErrorPage'
@@ -19,6 +20,8 @@ import No129SisetuKensaku from './pages/No129SisetuKensaku'
 import No131CalendarKensaku from './pages/No131CalendarKensaku'
 import No132AkiJokyoKensaku from './pages/No132AkiJokyoKensaku'
 import No110Moushikomi from './pages/reservation/No110Moushikomi'
+import No103Waribiki from './pages/discount/No103Waribiki'
+import No125JyokyoKakunin from './pages/status/No125JyokyoKakunin'
 
 /** 現行の URL（/login、/login/index.php など）を /login/ の形にそろえる */
 function normalize(path: string): string {
@@ -40,6 +43,10 @@ function Route() {
       return <No132AkiJokyoKensaku />
     case '/reservation/':
       return <No110Moushikomi />
+    case '/discount/':
+      return <No103Waribiki />
+    case '/status/':
+      return <No125JyokyoKakunin />
     case '/login/':
       return <No097Login />
     case '/admin/':

@@ -583,5 +583,13 @@ Route::prefix('webyoyaku')->group(function () {
         Route::post('/no111/search', [\App\Http\Controllers\WebYoyaku\No110MoushikomiController::class, 'search']);
         Route::post('/no112/init', [\App\Http\Controllers\WebYoyaku\No110MoushikomiController::class, 'detail']);
         Route::post('/no123/regist', [\App\Http\Controllers\WebYoyaku\No110MoushikomiController::class, 'regist']);
+        // No.103〜108 直前割引予約
+        Route::get('/no103/init', [\App\Http\Controllers\WebYoyaku\No103WaribikiController::class, 'init']);
+        Route::post('/no104/init', [\App\Http\Controllers\WebYoyaku\No103WaribikiController::class, 'detail']);
+        Route::post('/no107/regist', [\App\Http\Controllers\WebYoyaku\No103WaribikiController::class, 'regist']);
+        // No.125〜127 予約状況確認
+        Route::get('/no125/list', [\App\Http\Controllers\WebYoyaku\No125JyokyoKakuninController::class, 'list']);
+        Route::post('/no126/init', [\App\Http\Controllers\WebYoyaku\No125JyokyoKakuninController::class, 'confirm']);
+        Route::post('/no127/regist', [\App\Http\Controllers\WebYoyaku\No125JyokyoKakuninController::class, 'regist']);
     });
 });

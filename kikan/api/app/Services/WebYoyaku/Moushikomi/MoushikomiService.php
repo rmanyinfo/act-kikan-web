@@ -9,6 +9,7 @@ use App\Repositories\WebYoyaku\KokyakuRepository;
 use App\Repositories\WebYoyaku\MoushikomiRepository;
 use App\Repositories\WebYoyaku\YoyakuJyokyoRepository;
 use App\Services\WebYoyaku\Common\HolydayCalendar;
+use App\Services\WebYoyaku\Common\PrintHtml;
 use App\Services\WebYoyaku\Common\WebMailer;
 use App\Services\WebYoyaku\Common\WebMailText;
 use App\Services\WebYoyaku\Common\WebSettings as WS;
@@ -217,30 +218,10 @@ class MoushikomiService
                 if (in_array($cd, MS::ROOM_FOR_MEETING, true)) {
                     $meeting = true;
                 }
-                $a = in_array('A', $apns, true);
-                $p = in_array('P', $apns, true);
-                $n = in_array('N', $apns, true);
-                // 区分 → [選択肢の種類, rowspan]
-                if ($a && $p && $n) {
-                    $kinds = ['A' => ['Z', 3], 'P' => ['PN', null], 'N' => ['N', null]];
-                } elseif ($a && $p) {
-                    $kinds = ['A' => ['AP', 2], 'P' => ['P', null]];
-                } elseif ($a && $n) {
-                    $kinds = ['A' => ['A', 2], 'N' => ['N', null]];
-                } elseif ($p && $n) {
-                    // 現行どおり：夜間の枠は「区分 P」として動く（時間の連動・明細）が、選択肢は夜間（N）のもの
-                    $kinds = ['P' => ['PN', 2], 'N' => ['P', null, 'N']];
-                } else {
-                    $kinds = [];
-                    foreach (['A', 'P', 'N'] as $x) {
-                        if (in_array($x, $apns, true)) {
-                            $kinds[$x] = [$x, 1];
-                        }
-                    }
-                }
+                // 区分 → [選択肢の種類, rowspan, 選択肢のキー]（組み合わせは MS::kinds）
+                $kinds = MS::kinds(in_array('A', $apns, true), in_array('P', $apns, true), in_array('N', $apns, true));
                 $t = strtotime((string) $taiymd);
-                foreach ($kinds as $apn => $k) {
-                    [$kind, $rowspan] = $k;
+                foreach ($kinds as $apn => [$kind, $rowspan, $opt]) {
                     $boxes[] = [
                         'taiymd'  => (string) $taiymd,
                         'cd'      => $cd,
@@ -248,7 +229,7 @@ class MoushikomiService
                         'apn'     => $apn,
                         'kind'    => $kind,
                         // 来館・開始・終了の選択肢の種類（$options のキー）。午後＋夜間の夜間の枠だけ kind と違う
-                        'opt'     => $k[2] ?? $kind,
+                        'opt'     => $opt,
                         'rowspan' => $rowspan,
                         'endDef'  => MS::END_TIME[$apn],
                         'holyday' => isset($holy[(string) $taiymd]),
@@ -258,12 +239,7 @@ class MoushikomiService
             }
         }
 
-        $options = [];
-        foreach (['Z', 'AP', 'PN', 'A', 'P', 'N'] as $k) {
-            foreach (['comming', 'start', 'end'] as $part) {
-                $options[$k][$part] = MS::option($k, $part);
-            }
-        }
+        $options = MS::allOptions();
 
         // ご利用目的（音楽の部屋なら 1・2、会議の部屋なら 3〜6 を選べる。両方なら全部）
         $actions = [];
@@ -660,17 +636,7 @@ class MoushikomiService
         // 管理者のプリンターへ（HTML。右に決裁の欄）
         $print = (string) config('webyoyaku.admin_print_email');
         if ($print !== '') {
-            $html = '<html><body>' . nl2br($adminMsg);
-            $html .= "<br/><br/><table border='1' style='float: right;border-collapse: collapse;'><tbody>";
-            $html .= "<tr><td colspan='3'>　起案:　　　年　　月　　日　</td></tr>";
-            $html .= "<tr><td colspan='3'>　決裁:　　　年　　月　　日　</td></tr>";
-            $html .= "<tr style='height:15pt;text-align:center;'><td>館長</td><td>担当</td><td>受付</td></tr>";
-            $html .= "<tr style='height:43.5pt'><td></td><td></td><td></td></tr>";
-            $html .= "<tr><td colspan='3'>予約番号：</td></tr>";
-            $html .= "<tr><td style='text-align: center;' colspan='3'>詳細 □　メール □</td></tr>";
-            $html .= '</tbody></table>';
-            $html .= '</body></html>';
-            $this->mailer->sendHtml($print, WebMailText::RECIEVE_INST_MAIL_SUB, $html);
+            $this->mailer->sendHtml($print, WebMailText::RECIEVE_INST_MAIL_SUB, PrintHtml::withBox($adminMsg, true));
         }
 
         return ['result' => 'ok'];

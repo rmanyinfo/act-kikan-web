@@ -21,6 +21,36 @@ export function isEmail(s: string): boolean {
   return new RegExp('^' + sLocalPart + '\\x40' + sDomain + '$').test(s)
 }
 
+/** 時刻の入力（区分ごと）。直前割引（pages/discount/）でも使う */
+export interface TimeF {
+  start: ByBox<string>
+  end: ByBox<string>
+  leave: ByBox<string>
+  leaveDis: ByBox<boolean>
+}
+
+/**
+ * 現行 reservation_confirm.js・discount_confirm.js（2 つは同じ）の動きのまま
+ *   本番・利用（開始）：終了の選択肢のうち開始以前のものを選べなくし、終了が開始以前なら、開始より後の最初の時刻にして「終了の変更」をする
+ *   本番・利用（終了）：区分 Z・AP は 12:30、PN は 17:00 を過ぎると、同じ枠の退館時間を空にして選べなくする（以下なら選べるようにする）
+ *   来館時間の変更では何も起きない（現行の JS が探す要素が無く、何もしていない）
+ */
+function endChanged<T extends TimeF>(next: T, k: string, kind: string, end: string): T {
+  const lim = kind === 'Z' || kind === 'AP' ? 1230 : kind === 'PN' ? 1700 : null
+  if (lim === null) return next
+  if (Number(end) <= lim) return { ...next, leaveDis: { ...next.leaveDis, [k]: false } }
+  return { ...next, leave: { ...next.leave, [k]: '' }, leaveDis: { ...next.leaveDis, [k]: true } }
+}
+export function timeStart<T extends TimeF>(f: T, k: string, kind: string, endOpts: [number, string][], v: string): T {
+  const next: T = { ...f, start: { ...f.start, [k]: v } }
+  if (Number(f.end[k]) > Number(v)) return next
+  const first = endOpts.find((o) => o[0] > Number(v))
+  if (!first) return next
+  return endChanged({ ...next, end: { ...next.end, [k]: String(first[0]) } }, k, kind, String(first[0]))
+}
+export function timeEnd<T extends TimeF>(f: T, k: string, kind: string, v: string): T {
+  return endChanged({ ...f, end: { ...f.end, [k]: v } }, k, kind, v)
+}
 
 export default function Rv0003(props: {
   r: R3
@@ -37,39 +67,8 @@ export default function Rv0003(props: {
   const setBox = <K extends keyof F3>(key: K, k: string, v: F3[K] extends ByBox<infer T> ? T : never) =>
     props.setF({ ...f, [key]: { ...(f[key] as object), [k]: v } })
 
-  /**
-   * 現行 reservation_confirm.js の動きのまま
-   *   本番（開始）：終了の選択肢のうち開始以前のものを選べなくし、終了が開始以前なら、開始より後の最初の時刻にして「終了の変更」をする
-   *   本番（終了）：区分 Z・AP は 12:30、PN は 17:00 を過ぎると、同じ枠の退館時間を空にして選べなくする（以下なら選べるようにする）
-   *   来館時間の変更では何も起きない
-   */
-  const endChanged = (next: F3, b: Box, end: string) => {
-    const k = bk(b)
-    const lim = b.kind === 'Z' || b.kind === 'AP' ? 1230 : b.kind === 'PN' ? 1700 : null
-    if (lim === null) return
-    if (Number(end) <= lim) next.leaveDis = { ...next.leaveDis, [k]: false }
-    else {
-      next.leave = { ...next.leave, [k]: '' }
-      next.leaveDis = { ...next.leaveDis, [k]: true }
-    }
-  }
-  const changeStart = (b: Box, v: string) => {
-    const k = bk(b)
-    const next: F3 = { ...f, start: { ...f.start, [k]: v } }
-    if (Number(f.end[k]) <= Number(v)) {
-      const first = r.options[b.opt].end.find((o) => o[0] > Number(v))
-      if (first) {
-        next.end = { ...next.end, [k]: String(first[0]) }
-        endChanged(next, b, String(first[0]))
-      }
-    }
-    props.setF(next)
-  }
-  const changeEnd = (b: Box, v: string) => {
-    const next: F3 = { ...f, end: { ...f.end, [bk(b)]: v } }
-    endChanged(next, b, v)
-    props.setF(next)
-  }
+  const changeStart = (b: Box, v: string) => props.setF(timeStart(f, bk(b), b.kind, r.options[b.opt].end, v))
+  const changeEnd = (b: Box, v: string) => props.setF(timeEnd(f, bk(b), b.kind, v))
 
   return (
     <div id="contents">

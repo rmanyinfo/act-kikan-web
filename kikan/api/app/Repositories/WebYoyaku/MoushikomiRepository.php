@@ -24,7 +24,8 @@ class MoushikomiRepository extends WebBaseRepository
     {
         $this->transaction(DbException::INSERT, function () use ($siji, $rows) {
             $this->run(DbException::INSERT, fn () => $this->db()->statement('LOCK TABLE web_mousikomi IN EXCLUSIVE MODE'));
-            $this->execute(DbException::INSERT, $this->sql('WebYoyaku/Moushikomi/web_siji_Insert'), $siji);
+            // 現行：wno は 0、siji は 0（申込）
+            $this->insertSiji($siji['entymd'], $siji['enthms'], $siji['wentymd'], $siji['wenthms'], 0, $siji['kokcd'], '0');
             foreach ($rows as $row) {
                 $this->execute(DbException::INSERT, $this->sql('WebYoyaku/Moushikomi/web_mousikomi_Insert'), $row);
             }
