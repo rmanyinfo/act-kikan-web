@@ -30,6 +30,11 @@ function xsrfToken(): string {
 }
 
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  // 直接開いた画面（パスワード再設定・変更など）は、最初の通信が POST になる。
+  // CSRF 用の Cookie（XSRF-TOKEN）がまだ無ければ、先に GET を 1 回して受け取る（無いと 419 で止まる）
+  if (method !== 'GET' && xsrfToken() === '') {
+    await fetch('/api/webyoyaku/no102/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).catch(() => undefined)
+  }
   let res: Response
   try {
     res = await fetch(`/api/webyoyaku${path}`, {

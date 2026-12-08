@@ -546,3 +546,22 @@ Route::prefix('master')->middleware(EnsureLoggedIn::class)->group(function () {
     Route::post('/no083/uchiwake', [\App\Http\Controllers\Master\No083BihinController::class, 'writeUchiwake']);
     Route::post('/no083/excel', [\App\Http\Controllers\Master\No083BihinController::class, 'excel']);
 });
+
+// Web予約（現行 PHP＋Smarty のアクトWeb予約を作り直したもの。利用者向け。画面は yoyaku/web）
+// 基幹の /api/yoyaku（YK 予約グループ）と名前がぶつかるので /api/webyoyaku にする。
+// ルートの No. はプログラム一覧の No.（96〜141）。ログインは職員のログインとは別（EnsureWebYoyakuLoggedIn）。
+// 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（ログイン・パスワード・メニュー）」
+Route::prefix('webyoyaku')->group(function () {
+    // No.97 LI0001 ログイン（休止中かどうか・ログアウト）
+    Route::get('/no097/init', [\App\Http\Controllers\WebYoyaku\No097LoginController::class, 'init']);
+    Route::post('/no097/logout', [\App\Http\Controllers\WebYoyaku\No097LoginController::class, 'logout']);
+    // No.102 AD0001 メニュー（ログインの照合・ログイン中か）
+    Route::post('/no102/auth', [\App\Http\Controllers\WebYoyaku\No102MenuController::class, 'auth']);
+    Route::get('/no102/me', [\App\Http\Controllers\WebYoyaku\No102MenuController::class, 'me']);
+    // No.98・99 RM0001・RM0002 パスワード再設定
+    Route::post('/no098/auth', [\App\Http\Controllers\WebYoyaku\No098PassSaiseteiController::class, 'auth']);
+    Route::post('/no099/kanryo', [\App\Http\Controllers\WebYoyaku\No098PassSaiseteiController::class, 'kanryo']);
+    // No.100・101 CP0001・CP0002 パスワード変更
+    Route::post('/no100/auth', [\App\Http\Controllers\WebYoyaku\No100PassHenkoController::class, 'auth']);
+    Route::post('/no101/kanryo', [\App\Http\Controllers\WebYoyaku\No100PassHenkoController::class, 'kanryo']);
+});

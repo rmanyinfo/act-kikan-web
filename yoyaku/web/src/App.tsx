@@ -6,6 +6,11 @@
 import { JAlertProvider } from './components/JAlert'
 import { useLocation } from './router'
 import Junbi from './pages/Junbi'
+import No097Login from './pages/No097Login'
+import No098PassSaisetei from './pages/No098PassSaisetei'
+import No100PassHenko from './pages/No100PassHenko'
+import No102Menu from './pages/No102Menu'
+import No128Menu from './pages/No128Menu'
 
 /** 現行の URL（/login、/login/index.php など）を /login/ の形にそろえる */
 function normalize(path: string): string {
@@ -17,6 +22,16 @@ function Route() {
   const { path } = useLocation()
   const p = normalize(path)
   switch (p) {
+    case '/login/':
+      return <No097Login />
+    case '/admin/':
+      return <No102Menu />
+    case '/menu/':
+      return <No128Menu />
+    case '/reminder/':
+      return <No098PassSaisetei />
+    case '/change_password/':
+      return <No100PassHenko />
     default:
       return <Junbi path={p} />
   }
