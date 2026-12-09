@@ -7,11 +7,14 @@
  * DB のパスワードと鍵はこのサーバーの中だけにあります。Git・zip・メール・チャットに出さないでください。
  *
  * 2026-12-09 ふるやさん決定：WordPress は作り直さず、最新版にしてそのまま NASB に載せる（本番には上げない）。
- *   既存のサイト（htdocs_ssl\wp・DB wpdb）とは別の DB（act_wp）・別のフォルダ（htdocs_kikan\wp_site）で動かす。
+ *   既存のサイト（htdocs_ssl\wp）とは別のフォルダ（htdocs_kikan\wp_site）で動かす。DB は次のどちらか（WordPressを載せる.bat で選ぶ）：
+ *     A. 既存の DB（wpdb）の中の、別の接頭辞 actwp_ の表（ユーザーは今のサイトと同じ wpadmin。今のサイトの wp_ の表は使わない）
+ *        2026-12-09 ふるやさん決定「wpdb に別名の表（actwp_）で入れる」（root のパスワードが分からないため）
+ *     B. 別の DB（act_wp）の wp_ の表（専用ユーザー act_wp）
  *   NASB はテストサーバーなので、メール・自動更新・外部への通信・WP-Cron は止める（下と mu-plugins\act-nasb-test.php）。
  */
 
-// ---- DB（MySQL 8。既存の wpdb ではなく、この写し専用の DB とユーザー） ----
+// ---- DB（MySQL 8。A：wpdb・wpadmin／B：この写し専用の act_wp とユーザー） ----
 define( 'DB_NAME', '{{DB_NAME}}' );
 define( 'DB_USER', '{{DB_USER}}' );
 define( 'DB_PASSWORD', '{{DB_PASSWORD}}' );
@@ -29,8 +32,8 @@ define( 'SECURE_AUTH_SALT', '{{KEY6}}' );
 define( 'LOGGED_IN_SALT',   '{{KEY7}}' );
 define( 'NONCE_SALT',       '{{KEY8}}' );
 
-// 現行の DB と同じ接頭辞（ダンプをそのまま入れるため）
-$table_prefix = 'wp_';
+// 表の接頭辞。A は actwp_（wpdb の中で今のサイトの wp_ の表と分けるため。wp_ にすると今のサイトの表を使ってしまう）、B は wp_
+$table_prefix = '{{TABLE_PREFIX}}';
 
 // ---- テストサーバーとしての止め（2026-12-09） ----
 // テスト用の環境だと WordPress に伝える（プラグインが本番向けの動きをしないように）

@@ -104,8 +104,12 @@ $wpCfg = Join-Path $WP_DIR 'wp-config.php'
 if (-not (Test-Path $wpCfg)) {
     Show 'WordPress' $true 'まだ（載せるときは 1_設定用\WordPressを載せる.bat）' ''
 } else {
-    $wpDb = ((Get-Content $wpCfg -Encoding UTF8) | Where-Object { $_ -match "define\(\s*'DB_NAME'\s*,\s*'([^']*)'" } | Select-Object -First 1) -replace "^.*'DB_NAME'\s*,\s*'([^']*)'.*$", '$1'
-    Show 'WordPress の DB' ($wpDb -ne '' -and $wpDb -ne 'wpdb') $wpDb 'この写し専用の act_wp にする（既存のサイトの wpdb は使わない）'
+    $wpLines = Get-Content $wpCfg -Encoding UTF8
+    $wpDb = ($wpLines | Where-Object { $_ -match "define\(\s*'DB_NAME'\s*,\s*'([^']*)'" } | Select-Object -First 1) -replace "^.*'DB_NAME'\s*,\s*'([^']*)'.*$", '$1'
+    $wpPre = ($wpLines | Where-Object { $_ -match "^\s*\`$table_prefix\s*=\s*'([^']*)'" } | Select-Object -First 1) -replace "^.*=\s*'([^']*)'.*$", '$1'
+    # 2026-12-09 ふるやさん決定：A＝wpdb の中の actwp_ の表（wpadmin）／B＝別の DB act_wp の wp_ の表。wpdb の wp_（今のサイトの表）は NG
+    $wpOk = ($wpDb -eq 'wpdb' -and $wpPre -ceq 'actwp_') -or ($wpDb -ne '' -and $wpDb -ne 'wpdb' -and $wpPre -ceq 'wp_')
+    Show 'WordPress の DB' $wpOk "$wpDb の $wpPre の表" 'wpdb なら接頭辞 actwp_、別の DB なら wp_ にする（今のサイトの wpdb の wp_ の表は使わない）。1_設定用\WordPressを載せる.bat をやり直す'
     $mu = Test-Path (Join-Path $WP_DIR 'wp-content\mu-plugins\act-nasb-test.php')
     Show 'WordPress メールの止め' $mu $(if ($mu) { 'あり（mu-plugins\act-nasb-test.php）' } else { 'なし（メールが送られる）' }) '1_設定用\WordPressを載せる.bat をやり直す'
     if (Test-Path $PHP) {

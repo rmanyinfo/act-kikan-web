@@ -3,16 +3,23 @@
 #    1_設定用\WordPressを載せる.bat から呼ぶ。管理者で実行する（Apache の設定・php.ini を変えるため）。
 #
 #    1. 確認：WordPress の zip・wp-cli.phar（C:\act-kikan-dump\wordpress）・現行の wp-content（C:\Apache24\htdocs_ssl\wp。読むだけ）
+#       DB の入れ方を選ぶ（2026-12-09 ふるやさん決定：root のパスワードが分からないので A を既定にする）
+#         A（既定）. wpdb の中に actwp_ の表で入れる：今のサイトと同じユーザー wpadmin（wpdb にだけ権限がある）で繋ぐ。root は要らない。
+#                    今のサイトの wp_ の表は読むだけ。wpadmin のパスワードはここで入力（Enter で今のサイトの wp-config.php と同じもの）し、
+#                    その場で繋がるか確かめる。パスワードが平文で残るのは wp_site\wp-config.php だけ
+#         B. root で別の DB act_wp を作る（root のパスワードが要る）
 #    2. PHP 8.5（Web 版専用 htdocs_kikan\php）の mysqli を有効にする（php.ini は php.ini.bak_<日時> に控える）
 #    3. ファイルを置く：htdocs_kikan\wp_site（リリースの外なので、サーバー更新では消えない）
 #         本体 … zip の最新版（7.x 日本語版）
 #         wp-content … 現行の htdocs_ssl\wp\wp-content を写す（テーマ act・プラグイン・uploads。バックアップのフォルダは写さない）
 #                       現行のフォルダが無いときだけ、zip（wp-content_*.zip。ふるやさんの PC の写し）から
-#         wp-config.php … この写し専用の DB（act_wp）・ユーザー・乱数の鍵。メール・自動更新・外部への通信・WP-Cron を止める
+#         wp-config.php … A：DB wpdb・wpadmin・接頭辞 actwp_／B：DB act_wp・専用ユーザー・接頭辞 wp_。乱数の鍵。
+#                          メール・自動更新・外部への通信・WP-Cron を止める
 #         mu-plugins\act-nasb-test.php … メールを送らない・自動更新しない・外へ知らせない（外せないプラグイン）
 #         .htaccess（/wp/ のパーマリンク）・.user.ini（現行の php_value と同じ値）
 #       前の wp_site があれば、消さずに wp_site_old_<日時> に名前を変えて残す
-#    4. DB：scripts\wp_db_reload.ps1（2_困ったとき\WordPressDB入れ直し.bat と同じ）で act_wp を作り、wpdb の写しを入れて URL を置き換える
+#    4. DB：scripts\wp_db_reload.ps1（2_困ったとき\WordPressDB入れ直し.bat と同じ）で、wpdb の wp_ の表の写しを
+#       A は wpdb の actwp_ の表に・B は act_wp に入れて URL を置き換える
 #    5. PHP 8.5 の FastCGI（タスク）を起動し直す（mysqli を読み込むため。Web 版も数秒止まる。Apache は再起動しない）
 #    6. Apache に /wp/ を足す：1_設定用\Apache設定.bat と同じ（scripts\apache_setup.ps1）。
 #       httpd.conf・conf\extra を控え → httpd-act-kikan.conf を作り直す（/wp/ の Alias が入る）→ httpd -t →
@@ -20,7 +27,7 @@
 #       もう /wp/ が入っていれば、ここは飛ばす（Apache を再起動しない）
 #    7. /wp/・部屋のページ・ログイン画面の応答を確かめる
 #
-#  既存のサイト（80/443、htdocs_ssl・htdocs_kanri・htdocs_responsive）・既存の DB（wpdb）・C:\php は変えない（読むだけ）。
+#  既存のサイト（80/443、htdocs_ssl・htdocs_kanri・htdocs_responsive）・既存の DB（wpdb）の wp_ の表・C:\php は変えない（読むだけ）。
 #  2026-12-09 ふるやさん決定：WordPress は作り直さず、最新版にしてそのまま NASB に載せる（本番には上げない）
 # ============================================================
 param(
@@ -30,6 +37,10 @@ param(
     [string]$MysqlHost = '127.0.0.1',
     [int]$MysqlPort = 3306,
     [string]$Dump = '',                                # wp_db_reload.ps1 に渡す（省略すると画面で選ぶ）
+    [ValidateSet('', 'wpdb', 'root')]
+    [string]$Mode = '',                                # DB の入れ方：wpdb（A。wpdb に actwp_ の表）／root（B。act_wp）。省略すると画面で選ぶ
+    [string]$SourceDb = 'wpdb',                        # 今のサイトの DB（wp_ の表は読むだけ）
+    [string]$DumpDir = '',                             # wp_db_reload.ps1 に渡すダンプの置き場所（省略すると C:\act-kikan-dump）
     [switch]$SkipApache                                # Apache の設定をしない（ふるやさんの PC で試すとき）
 )
 $ErrorActionPreference = 'Stop'
@@ -57,10 +68,61 @@ if (-not (Find-MySqlBin $MysqlBin)) { Fail 'MySQL の bin（mysql.exe）が見�
 Write-Host "本体　　　：$($zip.Name)"
 Write-Host "wp-content：$from"
 Write-Host "置く場所　：$WP_DIR（/wp/）"
-Write-Host "DB　　　　：act_wp（新しく作る。既存のサイトの wpdb は読むだけ）"
+
+# DB の入れ方（A＝wpdb に actwp_ の表／B＝root で act_wp）
+if (-not $Mode) {
+    Write-Host ''
+    Write-Host "DB の入れ方を選んでください："
+    Write-Host "  1 = $SourceDb の中に actwp_ で始まる表で入れる（今のサイトと同じユーザー wpadmin。root は要らない。おすすめ）"
+    Write-Host "      今のサイトの wp_ の表は読むだけ。やり直すときは actwp_ の表だけを入れ替える"
+    Write-Host "  2 = root で別の DB act_wp を作って入れる（MySQL の root のパスワードが要る）"
+    $ans = ([string](Read-Host '番号を入力してください（Enter で 1）')).Trim()
+    if ($ans -eq '' -or $ans -eq '1' -or $ans -eq '１') { $Mode = 'wpdb' }
+    elseif ($ans -eq '2' -or $ans -eq '２') { $Mode = 'root' }
+    else { Write-Host 'やめました（何も変えていません）。'; exit 0 }
+}
+$rootPw = $null
+if ($Mode -eq 'wpdb') {
+    # 今のサイトの wp-config.php（読むだけ）から、ユーザー名・繋ぐ先・パスワードの既定を取る（画面には出さない）
+    $cur = @{}
+    $curCfg = Join-Path $SourceWp 'wp-config.php'
+    if (Test-Path $curCfg) { $cur = Read-WpConfig $curCfg }
+    $useCur = ($cur['DB_NAME'] -eq $SourceDb -and $cur['DB_USER'])
+    $defUser = if ($useCur) { $cur['DB_USER'] } else { 'wpadmin' }
+    $dbHostCfg = if ($useCur -and $cur['DB_HOST']) { $cur['DB_HOST'] } else { 'localhost' }
+    $u = ([string](Read-Host "$SourceDb に繋ぐユーザー（Enter で $defUser）")).Trim()
+    $wpUser = if ($u) { $u } else { $defUser }
+    if ($wpUser -notmatch '^[A-Za-z0-9_]+$') { Fail 'ユーザー名は英数字・_ だけにしてください' }
+    $msg = if ($useCur -and $wpUser -eq $cur['DB_USER'] -and $cur['DB_PASSWORD']) { "$wpUser のパスワード（Enter で今のサイトの wp-config.php と同じもの）" } else { "$wpUser のパスワード" }
+    $sec = Read-Host $msg -AsSecureString
+    $wpPass = ConvertFrom-Secure $sec
+    if (-not $wpPass) {
+        if ($useCur -and $wpUser -eq $cur['DB_USER'] -and $cur['DB_PASSWORD']) { $wpPass = $cur['DB_PASSWORD'] } else { Fail 'パスワードが空です' }
+    }
+    # その場で繋がるか・wpdb の wp_options が見えるかを確かめる（ファイルを置く前に）
+    $h = $dbHostCfg; $p = $MysqlPort
+    if ($h -match '^(.+):(\d+)$') { $h = $Matches[1]; $p = [int]$Matches[2] }
+    $s2 = New-Object Security.SecureString
+    foreach ($c in $wpPass.ToCharArray()) { $s2.AppendChar($c) }
+    $tcnf = New-MyCnf $wpUser $s2 $h $p
+    try {
+        $mysqlExe = Join-Path (Find-MySqlBin $MysqlBin) 'mysql.exe'
+        $global:LASTEXITCODE = 0
+        $ErrorActionPreference = 'Continue'
+        $o = @(& $mysqlExe "--defaults-extra-file=$tcnf" -N -B -e "select count(*) from information_schema.tables where table_schema = '$SourceDb' and table_name = 'wp_options'" 2>&1)
+        $ErrorActionPreference = 'Stop'
+        $txt = (($o | ForEach-Object { "$_" }) -join ' ').Trim()
+        if ($LASTEXITCODE -ne 0) { Fail "$wpUser で MySQL に繋げませんでした（パスワード・ユーザー名を確かめてください。何も変えていません）：$txt" }
+        if ($txt -ne '1') { Fail "$wpUser から $SourceDb の wp_options が見えません（何も変えていません）" }
+    } finally { Remove-MyCnf $tcnf }
+    Write-Host "$wpUser で $SourceDb に繋がりました"
+    Write-Host "DB　　　　：$SourceDb の中に actwp_ の表で入れる（ユーザー $wpUser。今のサイトの wp_ の表は読むだけ）"
+} else {
+    Write-Host "DB　　　　：act_wp（新しく作る。既存のサイトの $SourceDb は読むだけ。root のパスワードが要る）"
+}
 if (-not (Confirm-Yes 'WordPress を載せますか？（y で実行）')) { Write-Host 'やめました（何も変えていません）。'; exit 0 }
 $who = Read-Host '記録用に、あなたの名前を入力してください'
-$rootPw = Read-Host 'MySQL の管理ユーザー（root）のパスワード' -AsSecureString
+if ($Mode -eq 'root') { $rootPw = Read-Host 'MySQL の管理ユーザー（root）のパスワード' -AsSecureString }
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 
 Step '2. PHP の mysqli'
@@ -137,9 +199,18 @@ try {
     # wp-config.php（DB のパスワード・鍵はこのサーバーで作る乱数。画面には出さない）
     $keyChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,-./:;<=>?@[]^_{|}~'
     $text = [IO.File]::ReadAllText((Join-Path $tplDir 'wp-config.php.template'))
-    $text = $text.Replace('{{DB_NAME}}', 'act_wp').Replace('{{DB_USER}}', 'act_wp').Replace('{{DB_PASSWORD}}', (New-RandomText 32)).
-        Replace('{{DB_HOST}}', "${MysqlHost}:$MysqlPort").Replace('{{DATE}}', (Get-Date -Format 'yyyy-MM-dd HH:mm'))
+    $text = $text.Replace('{{DATE}}', (Get-Date -Format 'yyyy-MM-dd HH:mm'))
     for ($i = 1; $i -le 8; $i++) { $text = $text.Replace("{{KEY$i}}", (New-RandomText 64 $keyChars)) }
+    if ($Mode -eq 'wpdb') {
+        # A：今のサイトと同じ DB・ユーザー。表は actwp_（今のサイトの wp_ とは別）。パスワードは入力したもの（ここにだけ平文で残る）
+        $text = $text.Replace('{{DB_NAME}}', $SourceDb).Replace('{{DB_USER}}', $wpUser).Replace('{{DB_HOST}}', $dbHostCfg).
+            Replace('{{TABLE_PREFIX}}', 'actwp_').Replace('{{DB_PASSWORD}}', (ConvertTo-PhpSingleQuoted $wpPass))
+    } else {
+        # B：この写し専用の DB act_wp・ユーザー act_wp（パスワードは乱数）
+        $text = $text.Replace('{{DB_NAME}}', 'act_wp').Replace('{{DB_USER}}', 'act_wp').Replace('{{DB_HOST}}', "${MysqlHost}:$MysqlPort").
+            Replace('{{TABLE_PREFIX}}', 'wp_').Replace('{{DB_PASSWORD}}', (New-RandomText 32))
+    }
+    $wpPass = $null
     [IO.File]::WriteAllText((Join-Path $WP_DIR 'wp-config.php'), $text, (New-Object Text.UTF8Encoding($false)))
     $ver = (Select-String -Path (Join-Path $WP_DIR 'wp-includes\version.php') -Pattern "^\`$wp_version = '([^']+)'").Matches[0].Groups[1].Value
     Write-Host "置きました：WordPress $ver（$WP_DIR）"
@@ -148,10 +219,12 @@ try {
 }
 
 Step '4. DB'
-$a = @{ MysqlHost = $MysqlHost; MysqlPort = $MysqlPort; Who = $who; RootPassword = $rootPw }
+$a = @{ MysqlHost = $MysqlHost; MysqlPort = $MysqlPort; Who = $who; SourceDb = $SourceDb }
+if ($rootPw) { $a.RootPassword = $rootPw }
 if ($MysqlBin) { $a.MysqlBin = $MysqlBin }
 if ($SiteUrl) { $a.SiteUrl = $SiteUrl }
 if ($Dump) { $a.Dump = $Dump }
+if ($DumpDir) { $a.DumpDir = $DumpDir }
 $global:LASTEXITCODE = 0
 & "$PSScriptRoot\wp_db_reload.ps1" @a
 if ($LASTEXITCODE -ne 0) { Fail 'DB を入れられませんでした。上のメッセージを確かめ、2_困ったとき\WordPressDB入れ直し.bat でやり直してください（ファイルは置いたままです）' }
