@@ -63,9 +63,11 @@ export async function downloadFile(path: string, body: unknown, fallbackName: st
  * 印刷・プレビュー：差し込んだ帳票を HTML で受け取り、新しい画面で開いて印刷のダイアログを出す
  * （現行の PreviewControl.SetPrinter → PrintOut にあたる。プリンタの選択はブラウザの印刷画面で行う）
  * ポップアップを止められないよう、先に空の画面を開いてから中身を書き込む。
+ * 2026-12-09：前に時間のかかる処理がある画面（No.50 残高チェック表は数分）は、押したときに開いた画面を opened で渡す
+ * （待ったあとに開くと、ブラウザがポップアップとして止める）
  */
-export async function openPrintPreview(path: string, body: unknown, print: boolean): Promise<void> {
-  const win = window.open('', '_blank')
+export async function openPrintPreview(path: string, body: unknown, print: boolean, opened?: Window | null): Promise<void> {
+  const win = opened === undefined ? window.open('', '_blank') : opened
   if (!win) {
     throw new ApiError([{ title: '印刷', message: '新しい画面を開けませんでした。ブラウザのポップアップの設定を確認してください。' }])
   }

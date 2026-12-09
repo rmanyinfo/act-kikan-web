@@ -152,6 +152,10 @@ export default function No050ZandakaCheck({ onClose }: { onClose: () => void }) 
    */
   const out = async (k: Kind) => {
     const s = sides[k]
+    // 2026-12-09 太田さんの動作検証（12/8 シート2「Web版では結果のExcelが出力されません」）への対応：
+    // 印刷は、数分待ったあとに画面を開くとブラウザがポップアップとして止めるので、押したときに開いておく
+    const win = s.pri ? window.open('', '_blank') : undefined
+    if (win) win.document.write('<p style="font-family:sans-serif">チェック表を作成しています…（数分かかります）</p>')
     setBusy(k)
     try {
       const end = [s.end, endOf(s.text, s.sta, k)].filter((d) => d !== '').sort().pop() ?? s.sta
@@ -182,11 +186,16 @@ export default function No050ZandakaCheck({ onClose }: { onClose: () => void }) 
       }
       setProgress('チェック表を作っています')
       const body = { kind: k, csv: s.text, sta: s.sta, format: s.pri ? 'html' : 'xlsx', results: JSON.stringify(results) }
-      if (s.pri) await openPrintPreview(`${API}/check`, body, true)
-      else await downloadFile(`${API}/check`, body, `${NAMES[k]}残高チェック表.xlsx`)
+      if (s.pri) await openPrintPreview(`${API}/check`, body, true, win)
+      else {
+        // Excel はブラウザのダウンロードに保存される（現行のように保存先は聞かない）。気づけるように、できたことと名前を出す
+        const name = await downloadFile(`${API}/check`, body, `${NAMES[k]}残高チェック表.xlsx`)
+        say(`${name} を作成しました。ブラウザのダウンロード（保存先のフォルダ）を確認してください。`)
+      }
       const lastDay = endOf(s.text, s.sta, k)
       if (lastDay !== '') put(k, { end: lastDay })
     } catch (e) {
+      win?.close()
       fail(e)
     } finally {
       setBusy(null)
