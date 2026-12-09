@@ -55,4 +55,21 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (\App\Exceptions\KikanMessageException $e) {
             return response()->json(['messages' => [['title' => $e->title, 'message' => $e->getMessage()]], 'focus' => $e->focus], $e->status);
         });
+        // 送った値の形が合わない（422）とき、画面に「サーバーでエラーが発生しました（422）」だけが出て、どの値か分からなかった。
+        // 項目の名前をメッセージに入れ、ログにも残す（値は残さない）。Laravel 標準の message・errors もそのまま返す。
+        // 2026-12-09 太田さんの動作検証（施設予約で「サーバーでエラーが発生しました(422)」）
+        $exceptions->render(function (\Illuminate\Validation\ValidationException $e, \Illuminate\Http\Request $r) {
+            if (!$r->is('api/*') || $r->is('api/webyoyaku/*')) {
+                return null;
+            }
+            $fields = array_keys($e->errors());
+            \Illuminate\Support\Facades\Log::warning('入力の形が合わない（422）', ['path' => $r->path(), 'method' => $r->method(), 'fields' => $fields]);
+
+            return response()->json([
+                'messages' => [['title' => '入力エラー', 'message' => '送った値の形が正しくありません（項目：' . implode('・', $fields) . '）。入力を確かめて、もう一度操作してください。']],
+                'focus' => null,
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], $e->status);
+        });
     })->create();

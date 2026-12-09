@@ -111,7 +111,8 @@ class No050ZandakaCheck
     }
 
     /** SQL の結果のうち、このクラスが使う列（分けて読むときに送り返す量を小さくする） */
-    private const USE = ['請求番号', '還付金', '前受金', '未収金', 'S手数料', 'S料金', '料金返金', '料金入金', 'S精算'];
+    // 2026-12-09：PostgreSQL は引用符の無い列名の英字を小文字にするので、S手数料・S料金・S精算 は s手数料 などで返ってくる（one で両方見る）
+    private const USE = ['請求番号', '還付金', '前受金', '未収金', 'S手数料', 'S料金', '料金返金', '料金入金', 'S精算', 's手数料', 's料金', 's精算'];
 
     /** 日付の値の名前（どの日の SQL か） */
     private const DAY_VARS = ['syuymd', 'nyuymd', 'kanymd', 'nymd', 'kakymd', 'sihymd'];
@@ -682,7 +683,10 @@ class No050ZandakaCheck
             return 0;
         }
 
-        return self::cint($rs[0][$col] ?? null);
+        // 2026-12-09 太田さんの動作検証（No.50 預り金の比較：サポートサービス料・手数料・精算の行が現行と違う）：
+        // SQL の「as S手数料」は PostgreSQL では s手数料 になる（現行の DataTable は大文字小文字を区別せずに読めた）。
+        // 前は見つからずにいつも 0 になり、その行に ● が付いていた
+        return self::cint($rs[0][$col] ?? $rs[0][strtolower($col)] ?? null);
     }
 
     /** @param list<array<string, mixed>> $rs */

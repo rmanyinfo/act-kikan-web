@@ -384,6 +384,9 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
   /** 新規作成（現行 btnNew_Click） */
   const shinki = async () => {
     const hcd = heyaTxt.slice(0, 4)
+    // 2026-12-09 太田さんの動作検証（施設予約で「サーバーでエラーが発生しました(422)」）：使用日の欄を消したり、年を 5 桁以上打ったりすると
+    // 日付にならず、サーバーで 422 になっていた（現行の DateTimePicker は空にできない）。送る前にメッセージを出す
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(siyoub)) return setMessages([{ title: TITLE, message: '使用日を正しく入力してください。' }])
     setBusy(true)
     try {
       const r = await apiSend<{ warnings: Message[] }>('POST', `${API}/shinki`, {

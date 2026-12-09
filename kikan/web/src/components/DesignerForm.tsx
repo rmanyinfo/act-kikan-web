@@ -438,10 +438,13 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
           const on = f?.checked ?? false
           const no = d || (f?.disabled ?? !f?.onCheck)
           const flat = c.fs === 'f'
-          const bg = on ? (c.cbc ? winColor(c.cbc) : flat ? '#E3E3E3' : 'var(--win-btn-down)') : c.bc && (c.nv || flat) ? winColor(c.bc) : flat ? 'var(--win-control)' : 'var(--win-btn)'
+          // 2026-12-09 太田さんの動作検証（予約詳細のキャン中「ON と OFF の配色が逆」）：画面が色を決めたとき（現行で BackColor を変えていたとき）は
+          // その色を使う（前は印を付けると灰色で塗りつぶしていた）。Flat の枠は、現行と同じく枠の色の指定が無ければ文字の色（キャン中は赤い枠になる）
+          const bg = (f?.style?.background as string | undefined) ?? (on ? (c.cbc ? winColor(c.cbc) : flat ? '#E3E3E3' : 'var(--win-btn-down)') : c.bc && (c.nv || flat) ? winColor(c.bc) : flat ? 'var(--win-control)' : 'var(--win-btn)')
+          const flatBorder = c.fbc ? winColor(c.fbc) : ((f?.style?.color as string | undefined) ?? winColor(c.fc) ?? '#000')
           return (
             <Pos key={c.n} {...box} noFill style={{ ...font, ...f?.style }}>
-              <label className={`win-chkbtn${flat ? ' win-flat' : ''}${on ? ' win-checked' : ''}${no ? ' win-off' : ''}`} style={{ background: bg, ...ALIGN[c.ta ?? 'ML'], ...(flat ? ({ '--win-flat-border': winColor(c.fbc ?? c.fc) ?? '#000' } as CSSProperties) : {}) }}>
+              <label className={`win-chkbtn${flat ? ' win-flat' : ''}${on ? ' win-checked' : ''}${no ? ' win-off' : ''}`} style={{ background: bg, ...ALIGN[c.ta ?? 'ML'], ...(flat ? ({ '--win-flat-border': flatBorder } as CSSProperties) : {}) }}>
                 <input type={c.t === 'CheckBox' ? 'checkbox' : 'radio'} checked={on} disabled={no} onChange={(e) => f?.onCheck?.(e.target.checked)} aria-label={c.n} />
                 <span>{lines(caption)}</span>
               </label>
