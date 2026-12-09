@@ -190,6 +190,21 @@ try {
     # 架空データのときの .env を .env.kakuu に残す（戻すときに使う）。本物に切り替え済みのときは上書きしない
     $cur = Get-EnvValue 'DB_DATABASE'
     if ($cur -eq $KakuuDb) { Copy-Item $ENV_FILE (Join-Path $SHARED '.env.kakuu') -Force }
+    # Web予約（WEB_DB_DATABASE がある）は、基幹を本物データにしても架空データの act_webyoyaku を読む。
+    # WEB_DB_USERNAME が無いと基幹の DB_USERNAME（act_honban）で繋ぎにいって読めないので、架空データのユーザーを書いておく
+    # （2026-12-09 本物データのとき Web予約の DB が読めなかった件の直し。1_設定用\Web予約の設定を足す.bat でも足せる）
+    if ((Get-EnvValue 'WEB_DB_DATABASE') -ne '' -and (Get-EnvValue 'WEB_DB_USERNAME') -eq '') {
+        $kakuuFile = Join-Path $SHARED '.env.kakuu'
+        if ((Test-Path $kakuuFile) -and (Get-EnvValue 'DB_USERNAME' $kakuuFile) -eq $KakuuUser) {
+            $webLines = @([IO.File]::ReadAllLines($ENV_FILE) | Where-Object { $_ -notmatch '^WEB_DB_(USERNAME|PASSWORD)=' })
+            $webLines += "WEB_DB_USERNAME=$KakuuUser"
+            $webLines += ('WEB_DB_PASSWORD="' + (Get-EnvValue 'DB_PASSWORD' $kakuuFile) + '"')
+            [IO.File]::WriteAllLines($ENV_FILE, [string[]]$webLines, (New-Object Text.UTF8Encoding $false))
+            Write-Host "  Web予約は架空データ（$KakuuUser）のまま繋ぐように WEB_DB_USERNAME・WEB_DB_PASSWORD を書きました"
+        } else {
+            Write-Host '  Web予約の DB に繋ぐユーザーが決まっていません。あとで 1_設定用\Web予約の設定を足す.bat を実行してください' -ForegroundColor Yellow
+        }
+    }
     $pass = New-Pass
     Q "alter role $User with login password '$pass'" | Out-Null
     Q "grant connect, temporary on database $Db to $User" | Out-Null

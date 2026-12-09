@@ -6,7 +6,7 @@
 
 | | 今まで | Apache（この手順） | NASB |
 |---|---|---|---|
-| 入口 | http://127.0.0.1:5173/（Vite） | http://127.0.0.1:8081/ | http://192.168.12.31:8081/ |
+| 入口 | http://127.0.0.1:5173/（Vite） | http://127.0.0.1:8081/ | http://192.168.12.12:8081/（2026-12-09 に NASB の IP が 192.168.12.31 から変わった。固定するかは確認中） |
 | API | artisan serve（8000） | Apache（8081）の `kikan/api/public` | Apache（8081）の `current/kikan/api/public` |
 | 画面 | Vite（すぐ反映） | ビルドしたもの（`public/spa.html`・`public/assets`） | 同じ（リリース zip に入れたもの） |
 | PHP | XAMPP の PHP 8.5（php.exe） | XAMPP の PHP 8.5（mod_php） | PHP 8.5（FastCGI、`C:\act-kikan\php`） |

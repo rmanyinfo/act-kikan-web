@@ -4,7 +4,10 @@
 #    1. 確認（shared\.env があるか）→ .env を shared\.env.bak_<日時> に控える（消さない）
 #    2. 無い項目だけ、最後に足す：
 #         WEB_DB_DATABASE=act_webyoyaku … Web予約の DB（架空データ。2_困ったとき\Web予約DB入れ直し.bat で入れる）
-#                                         接続先・ユーザー・パスワードは書かない（基幹の DB_* と同じ。ユーザー act_kikan）
+#                                         接続先は書かない（基幹の DB_HOST・DB_PORT と同じ）
+#         WEB_DB_USERNAME=act_kikan・WEB_DB_PASSWORD … act_webyoyaku の持ち主。基幹が本物データ（act_honban）でも Web予約は
+#                                         架空データを読むので別に書く。パスワードは DB_PASSWORD か shared\.env.kakuu から写す（無ければ入力）
+#                                         2026-12-09 本物データのとき Web予約の DB が読めなかった件の直し
 #         WEBYOYAKU_ALLOW_WRITE=true     … 架空データなので画面から書き込める（基幹の KIKAN_ALLOW_WRITE と同じ考え。仮決め）
 #         WEBYOYAKU_MAIL_SEND=false      … メールは送らずにログだけ（決まり）
 #         WEBYOYAKU_BATCH_SCHEDULE=false … 定時バッチは動かさない（決まり。手で --dry-run はしてよい）
@@ -66,10 +69,45 @@ foreach ($k in 'WEBYOYAKU_CRYPT_KEY', 'WEBYOYAKU_CRYPT_IV') {
     Write-Host $(if ($plain -eq '') { "  $k：後回し（空。ログインはできません）" } else { "  $k：書きました（値は出しません）" })
     $plain = $null
 }
+# Web予約の DB に繋ぐユーザー（act_webyoyaku の持ち主 act_kikan）。基幹が本物データ（DB_USERNAME=act_honban）のときも
+# Web予約は架空データの act_webyoyaku を読むので、基幹の DB_* とは別に書く（2026-12-09 本物データのときに読めなかった件の直し）
+#   パスワードは、基幹が架空データなら DB_PASSWORD、本物データなら shared\.env.kakuu（切り替えたときの控え）の DB_PASSWORD から写す
+$webUser = Get-Val 'WEB_DB_USERNAME'; $webPass = Get-Val 'WEB_DB_PASSWORD'
+if ([string]::IsNullOrEmpty($webUser) -or $null -eq $webPass) {
+    $pw = $null
+    if ((Get-Val 'DB_USERNAME') -eq 'act_kikan') { $pw = Get-Val 'DB_PASSWORD'; $from = 'DB_PASSWORD' }
+    else {
+        $kakuu = Join-Path $SHARED '.env.kakuu'
+        if (Test-Path $kakuu) {
+            $ku = $null; $kp = $null
+            foreach ($l in [IO.File]::ReadAllLines($kakuu)) {
+                if ($l -match '^DB_USERNAME=(.*)$') { $ku = $Matches[1].Trim().Trim('"') }
+                if ($l -match '^DB_PASSWORD=(.*)$') { $kp = $Matches[1].Trim().Trim('"') }
+            }
+            if ($ku -eq 'act_kikan' -and $null -ne $kp) { $pw = $kp; $from = '.env.kakuu' }
+        }
+    }
+    if ($null -eq $pw) {
+        $sec = Read-Host '  act_kikan（架空データの DB のユーザー）のパスワードを入力してください（画面には出ません）' -AsSecureString
+        $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+        try { $pw = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+        $from = '入力'
+    }
+    foreach ($kv in @(@('WEB_DB_USERNAME', 'act_kikan'), @('WEB_DB_PASSWORD', ('"' + $pw + '"')))) {
+        $done = $false
+        for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match "^$($kv[0])=") { $lines[$i] = "$($kv[0])=$($kv[1])"; $done = $true } }
+        if (-not $done) { $add.Add("$($kv[0])=$($kv[1])") }
+    }
+    Write-Host "  足す：WEB_DB_USERNAME=act_kikan・WEB_DB_PASSWORD（$from から。値は出しません）"
+    $pw = $null
+} else {
+    Write-Host "  そのまま：WEB_DB_USERNAME=$webUser・WEB_DB_PASSWORD（設定あり。値は出しません）"
+}
+
 if ($add.Count -gt 0) {
     $lines.Add('')
     $lines.Add('# ── Web予約（http://このサーバー:8081/yoyaku/）。2026-12-09 1_設定用\Web予約の設定を足す.bat が足した')
-    $lines.Add('#    DB は架空データ（2_困ったとき\Web予約DB入れ直し.bat）。接続先・ユーザー・パスワードは基幹の DB_* と同じ')
+    $lines.Add('#    DB は架空データ（2_困ったとき\Web予約DB入れ直し.bat）。ユーザーは act_kikan（基幹が本物データのときも架空データを読む）')
     $lines.Add('#    NASB はテストサーバー：メールは送らない（ログだけ）・定時バッチは動かさない（どちらも false のまま）')
     foreach ($a in $add) { $lines.Add($a) }
 }

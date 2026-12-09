@@ -59,6 +59,9 @@ if (Test-Path $ENV_FILE) {
     Show 'Web予約 WEB_DB_DATABASE' $true $(if ($wdb -ne '') { $wdb } else { 'まだ（Web予約を使うときに足す）' }) ''
     if ($wdb -ne '') {
         Show 'Web予約 暗号の鍵' (((& $get 'WEBYOYAKU_CRYPT_KEY') -ne '') -and ((& $get 'WEBYOYAKU_CRYPT_IV') -ne '')) $(if ((& $get 'WEBYOYAKU_CRYPT_KEY') -ne '' -and (& $get 'WEBYOYAKU_CRYPT_IV') -ne '') { '設定あり（値は出しません）' } else { 'なし（ログインできない）' }) $hint
+        # 基幹が本物データ（act_honban）でも、Web予約は架空データの act_webyoyaku を持ち主 act_kikan で読む（2026-12-09）
+        $wu = (& $get 'WEB_DB_USERNAME')
+        Show 'Web予約 WEB_DB_USERNAME' ($wu -eq 'act_kikan') $(if ($wu -ne '') { $wu } else { 'なし（基幹の DB_USERNAME で繋ぐ。本物データのときは読めない）' }) $hint
         Show 'Web予約 WEBYOYAKU_ALLOW_WRITE' $true $(if ((& $get 'WEBYOYAKU_ALLOW_WRITE') -eq 'true') { 'true（書き込みできる）' } else { 'false（見るだけ）' }) ''
         Show 'Web予約 WEBYOYAKU_MAIL_SEND' ((& $get 'WEBYOYAKU_MAIL_SEND') -ne 'true') $(if ((& $get 'WEBYOYAKU_MAIL_SEND') -eq 'true') { 'true（メールを本当に送る）' } else { 'false（送らずにログだけ）' }) 'NASB は送らない決まり。false にして 2_困ったとき\設定だけ反映.bat'
         Show 'Web予約 WEBYOYAKU_BATCH_SCHEDULE' ((& $get 'WEBYOYAKU_BATCH_SCHEDULE') -ne 'true') $(if ((& $get 'WEBYOYAKU_BATCH_SCHEDULE') -eq 'true') { 'true（定時バッチが動く）' } else { 'false（定時バッチは動かさない）' }) 'NASB は定時バッチを動かさない決まり。false にして 2_困ったとき\設定だけ反映.bat'
