@@ -22,3 +22,9 @@
 メールは既定で送りません（`kikan\api\storage\logs\webyoyaku_mail-日付.log` に書くだけ）。
 
 詳しくは `docs/web予約/画面/README.md`。
+
+## 社内テストサーバー（NASB）・開発用 PC の Apache（2026-12-09）
+
+- `http://（サーバー）:8081/yoyaku/` で開く（基幹と同じ 8081 の中。リリース zip・`kikan\3_画面ビルド.bat` が `YOYAKU_BASE=/yoyaku/` でビルドして `kikan\api\public\yoyaku` に入れる）。
+- 画面の中のリンク・画像・css は今までどおり `/login/`・`/images/…` の形で書き、`src/base.ts` の `url()`（`linkProps`・`navigate` は中で通す）で置き場所の先頭を付ける。`<img src="/images/…">` のように直接書かない。
+- NASB への載せ方は `docs/サーバー配置手順.md` の 9-4.（12/9 ふるやさん：本番には上げない、NASB はテストサーバー）。

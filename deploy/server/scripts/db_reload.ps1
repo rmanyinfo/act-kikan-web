@@ -48,7 +48,7 @@ if (-not $Dump -and $Web) {
     $cand = Get-ChildItem $DumpDir, $BASE, (Join-Path $BASE 'incoming') -Filter 'web_actdb2022_kakuu_*.dump' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
     if ($cand) { $Dump = $cand.FullName }
 }
-if (-not $Dump) {
+if (-not $Dump -and -not $Web) {
     # 基幹の DB（actdb2026_kakuu_*.dump）だけを候補にする。Web 予約の DB（web_actdb2022_kakuu_*.dump）は名前の順で先に来て
     # 間違って選ばれていた（2026-12-02 NASB で m_code が無い DB ができた）ので外す
     $cand = Get-ChildItem $DumpDir, $BASE, (Join-Path $BASE 'incoming') -Filter 'actdb2026_kakuu_*.dump' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1

@@ -62,7 +62,9 @@
   - ロールバック後、未処理の指示 101 件・採番・写し・空き室数が元のまま。
 - 確かめていないこと：Web予約側の確定だけが失敗する場合（わざと起こせない）・実際のメール送信・サーバーでの schedule:run。
 
-## 本番に切り替える手順（要点）
+## （将来）本番切替時の手順（要点）
+
+> 12/9 ふるやさん：本番には上げない。NASB はテストサーバー。今は NASB（`WEBYOYAKU_BATCH_SCHEDULE=false`。定時では動かさず、手で `--dry-run` だけ）に載せるところまで（`docs/サーバー配置手順.md` の 9-4.）。以下は本番に上げると決まったときの手順。
 
 1. 先に決めること（下の「先に決めること」1・2）：現行の 4 本の動く時刻（No.93 は今も動いているか）→ `routes/console.php` の時刻を合わせる。メールの宛先（`WEBYOYAKU_BATCH_MAIL_TO`）。
 2. サーバーの `shared\.env`：`WEBYOYAKU_ALLOW_WRITE=true`・`WEBYOYAKU_MAIL_SEND=true`（と `MAIL_*`）・`WEBYOYAKU_BATCH_MAIL_TO`・`WEB_DB_*`（本物の Web予約 DB。act_app に書き込みの権限が要る）。
