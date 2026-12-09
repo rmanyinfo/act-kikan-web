@@ -89,33 +89,8 @@ final class SyosaiHyojiService
 
         // 部屋のコンボ（SetSisetuName：貸出しする部屋で、主室か、諸室のうち表示区分 2 のもの。名前は使用日に合わせる）
         $sisecd = $t('sisecd');
-        $heyaItems = [];
-        foreach ($this->master->heya($sisecd, $ymd) as $r) {
-            $syukbn = (int) $r['syukbn'];
-            if ((int) $r['kaskbn'] === 0 && ($syukbn === 0 || ($syukbn === 1 && (int) $r['heyakbn'] === 2))) {
-                $heyaItems[] = ['cd' => trim((string) $r['heyacd']), 'nm' => (string) $r['heyanm_siyoub']];
-            }
-        }
-        // 予約の部屋がコンボに無ければ、その部屋を足す（現行 m_code_HeyaComboChk。貸出ししない部屋なら空）
         $heyacd = $t('heyacd');
-        $heyaSel = '';
-        if (ctype_digit($heyacd)) {
-            $code4 = sprintf('%04d', (int) $heyacd);
-            foreach ($heyaItems as $it) {
-                if ($it['cd'] !== '' && str_starts_with($code4, $it['cd'])) {
-                    $heyaSel = $it['cd'];
-                    break;
-                }
-            }
-            if ($heyaSel === '') {
-                $add = $this->repo->heyaComboChk($sisecd, $code4, $ymd);
-                if ($add !== null) {
-                    $heyaItems[] = ['cd' => trim((string) $add['heyacd']), 'nm' => (string) $add['heyanm']];
-                }
-            }
-        }
-        // 最後に予約の部屋コードを選ぶ（コンボに無ければ空のまま）
-        $heyaSel = in_array($heyacd, array_column($heyaItems, 'cd'), true) ? $heyacd : '';
+        [$heyaItems, $heyaSel] = $this->heyaCombo($sisecd, $ymd, $heyacd);
 
         // 料金の欄
         $siyouh1 = $t('siyouh1');
@@ -287,19 +262,7 @@ final class SyosaiHyojiService
         }
 
         // SetMemoBTN（その日・部屋・時間帯の台帳メモ）
-        $memoColor = [$i('memoflg1') === 1, $i('memoflg2') === 1, $i('memoflg3') === 1];
-        $memoD = 'メモ';
-        if ($sisecd !== '' && $heyaSel !== '' && ctype_digit($sisecd) && ctype_digit($heyaSel)) {
-            $m = $this->yoyaku->memoCount(sprintf('%02d', (int) $sisecd), sprintf('%04d', (int) $heyaSel), $ymd);
-            foreach ([[0, 'a', ['A', 'Z'], []], [1, 'p', ['P', 'Z'], ['P']], [2, 'n', ['N', 'Z'], ['N']]] as [$ix, $key, $on1, $on2]) {
-                if (in_array($siyouh1, $on1, true) || in_array($siyouh2, $on2, true)) {
-                    $memoColor[$ix] = $m[$key] > 0;
-                    if ($m[$key] > 0) {
-                        $memoD = 'メモあり';
-                    }
-                }
-            }
-        }
+        [$memoColor, $memoD] = $this->memoBtn($i, $sisecd, $heyaSel, $ymd, $siyouh1, $siyouh2);
 
         // 他部屋規制のボタンの色（Load。No.17 には無い）
         $kc = $mitu ? ['n1' => 0, 'n2' => 0] : $this->repo->kiseiCount((int) $no, $eda);
@@ -399,21 +362,97 @@ final class SyosaiHyojiService
             'cancelmati' => $cancelmati,
             'editable' => $editable,
             // 一覧
-            'syositu' => array_map(fn ($r) => [
-                'heyanm' => (string) ($r['heyanm'] ?? ''), 'sta' => (string) (int) $r['statim'], 'end' => (string) (int) $r['endtim'], 'ryo' => $n0((int) $r['siyour']),
-            ], $this->repo->syosituList($yn, $yr, $eda)),
-            'bihin' => array_map(fn ($r) => [
-                'basyo' => (string) ($r['basyo'] ?? ''), 'kbn' => (string) ($r['bihkbnnm'] ?? ''), 'nm' => (string) ($r['bihinm'] ?? ''),
-                'tanka' => $n0((int) $r['tanka']), 'q' => [(int) $r['chozen'], (int) $r['gozen'], (int) $r['gogo'], (int) $r['yakan'], (int) $r['chogo']],
-                'ryo' => $n0((int) $r['bihryo']),
-            ], $this->repo->bihinList($yn, $yr, $eda)),
-            'zatu' => array_map(fn ($r) => [
-                'nm' => (string) ($r['zatunm'] ?? ''), 'tanka' => $n0((int) $r['tanka']),
-                'q' => [(int) $r['chozen'], (int) $r['gozen'], (int) $r['gogo'], (int) $r['yakan'], (int) $r['chogo']], 'ryo' => $n0((int) $r['bihryo']),
-            ], $this->repo->zatuList($yn, $yr, $eda)),
+            ...$this->ichiran($yn, $yr, $eda),
             // 部屋のコンボ（使用日に合わせた名前）
             'heya' => $heyaItems,
             'messages' => $messages,
+        ];
+    }
+
+    /**
+     * 部屋のコンボ（SetSisetuName）と、選ぶ部屋コード（2026-12-09 ソース整理：hyoji から分けた）
+     *
+     * @return array{0: list<array{cd: string, nm: string}>, 1: string}
+     */
+    private function heyaCombo(string $sisecd, int $ymd, string $heyacd): array
+    {
+        $heyaItems = [];
+        foreach ($this->master->heya($sisecd, $ymd) as $r) {
+            $syukbn = (int) $r['syukbn'];
+            if ((int) $r['kaskbn'] === 0 && ($syukbn === 0 || ($syukbn === 1 && (int) $r['heyakbn'] === 2))) {
+                $heyaItems[] = ['cd' => trim((string) $r['heyacd']), 'nm' => (string) $r['heyanm_siyoub']];
+            }
+        }
+        // 予約の部屋がコンボに無ければ、その部屋を足す（現行 m_code_HeyaComboChk。貸出ししない部屋なら空）
+        $heyaSel = '';
+        if (ctype_digit($heyacd)) {
+            $code4 = sprintf('%04d', (int) $heyacd);
+            foreach ($heyaItems as $it) {
+                if ($it['cd'] !== '' && str_starts_with($code4, $it['cd'])) {
+                    $heyaSel = $it['cd'];
+                    break;
+                }
+            }
+            if ($heyaSel === '') {
+                $add = $this->repo->heyaComboChk($sisecd, $code4, $ymd);
+                if ($add !== null) {
+                    $heyaItems[] = ['cd' => trim((string) $add['heyacd']), 'nm' => (string) $add['heyanm']];
+                }
+            }
+        }
+        // 最後に予約の部屋コードを選ぶ（コンボに無ければ空のまま）
+        $heyaSel = in_array($heyacd, array_column($heyaItems, 'cd'), true) ? $heyacd : '';
+
+        return [$heyaItems, $heyaSel];
+    }
+
+    /**
+     * SetMemoBTN：メモの 3 つのボタンの色と、メモ欄の文字（2026-12-09 ソース整理：hyoji から分けた）
+     *
+     * @param  callable(string): int  $i  詳細の列を数で読む
+     * @return array{0: list<bool>, 1: string}
+     */
+    private function memoBtn(callable $i, string $sisecd, string $heyaSel, int $ymd, string $siyouh1, string $siyouh2): array
+    {
+        $memoColor = [$i('memoflg1') === 1, $i('memoflg2') === 1, $i('memoflg3') === 1];
+        $memoD = 'メモ';
+        if ($sisecd !== '' && $heyaSel !== '' && ctype_digit($sisecd) && ctype_digit($heyaSel)) {
+            $m = $this->yoyaku->memoCount(sprintf('%02d', (int) $sisecd), sprintf('%04d', (int) $heyaSel), $ymd);
+            foreach ([[0, 'a', ['A', 'Z'], []], [1, 'p', ['P', 'Z'], ['P']], [2, 'n', ['N', 'Z'], ['N']]] as [$ix, $key, $on1, $on2]) {
+                if (in_array($siyouh1, $on1, true) || in_array($siyouh2, $on2, true)) {
+                    $memoColor[$ix] = $m[$key] > 0;
+                    if ($m[$key] > 0) {
+                        $memoD = 'メモあり';
+                    }
+                }
+            }
+        }
+
+        return [$memoColor, $memoD];
+    }
+
+    /**
+     * 下の一覧（諸室・設備備品・雑収入）（2026-12-09 ソース整理：hyoji から分けた）
+     *
+     * @return array{syositu: list<array<string, mixed>>, bihin: list<array<string, mixed>>, zatu: list<array<string, mixed>>}
+     */
+    private function ichiran(int $yn, int $yr, int $eda): array
+    {
+        $n0 = fn (int $n) => number_format($n);                      // 現行 ToString("#,##0")
+
+        return [
+        'syositu' => array_map(fn ($r) => [
+            'heyanm' => (string) ($r['heyanm'] ?? ''), 'sta' => (string) (int) $r['statim'], 'end' => (string) (int) $r['endtim'], 'ryo' => $n0((int) $r['siyour']),
+        ], $this->repo->syosituList($yn, $yr, $eda)),
+        'bihin' => array_map(fn ($r) => [
+            'basyo' => (string) ($r['basyo'] ?? ''), 'kbn' => (string) ($r['bihkbnnm'] ?? ''), 'nm' => (string) ($r['bihinm'] ?? ''),
+            'tanka' => $n0((int) $r['tanka']), 'q' => [(int) $r['chozen'], (int) $r['gozen'], (int) $r['gogo'], (int) $r['yakan'], (int) $r['chogo']],
+            'ryo' => $n0((int) $r['bihryo']),
+        ], $this->repo->bihinList($yn, $yr, $eda)),
+        'zatu' => array_map(fn ($r) => [
+            'nm' => (string) ($r['zatunm'] ?? ''), 'tanka' => $n0((int) $r['tanka']),
+            'q' => [(int) $r['chozen'], (int) $r['gozen'], (int) $r['gogo'], (int) $r['yakan'], (int) $r['chogo']], 'ryo' => $n0((int) $r['bihryo']),
+        ], $this->repo->zatuList($yn, $yr, $eda)),
         ];
     }
 
