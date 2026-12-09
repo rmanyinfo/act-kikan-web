@@ -851,6 +851,10 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
         // 2026-12-03 古屋さん依頼「予約の残り No.12 予約照会」
         return workCheck(() => {
           if (y?.hasWork) void deleteWork()
+          // 2026-12-09 太田さん回答（確認事項 18「施設予約でその予約番号の扱いが終った時点で dspchk を解放」）：
+          // 現行は予約照会を開くときに編集中の印を消す（btnYoyakuSyokai_Click → yoyaku_fdel）。照会から予約を選ぶと、読み直すときにまた付ける
+          if (locked.current) void apiSend('DELETE', '/seikyu/no023/lock', {}).catch(() => undefined)
+          locked.current = false
           setSub('yoyaku')
         })
       case 'btnPrtKeikaku':

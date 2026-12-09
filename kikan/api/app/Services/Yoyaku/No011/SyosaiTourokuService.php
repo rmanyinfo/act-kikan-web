@@ -102,6 +102,7 @@ class SyosaiTourokuService
         private readonly RyokinMasterRepository $master,
         private readonly YoyakuSyosaiKoshinService $koshin,
         private readonly BihinService $bihin,
+        private readonly \App\Repositories\Yoyaku\No011WebMousikomiRepository $web,
     ) {
         $this->calc = new SiyouryoCalc();
     }
@@ -1488,12 +1489,39 @@ class SyosaiTourokuService
                 }
             }
 
-            // Web予約：現行は Web予約の DB の状態を見て、キャンセルに変えていた。Web版はその DB を見られない
+            // Web予約：現行と同じく、Web予約の DB（web_mousikomi）の状態を見て、聞いてからキャンセルに変える
+            // 2026-12-09 太田さん回答（確認事項 29「web_moushikomi への更新は実装してもらったほうが良い」）。前は状態を見ず、変えなかった
+            $web = null;
             if ((int) $K['wentymd'] !== 0 || (int) $K['wenthms'] !== 0) {
-                $this->askOrStop('web', "この予約はWeb予約です。\nWeb版では、Web予約の状態の確認と「キャンセル」への変更ができません（Web予約の状態は変わりません）。\n取消してよろしいですか？", false, ['defaultCancel' => false]); // 現行 Button1 が既定
+                $web = ['wentymd' => (int) $K['wentymd'], 'wenthms' => (int) $K['wenthms'], 'kokcd' => trim((string) $K['kokcd']), 'wno' => $eda];
+                $st = $this->web->status(...$web);
+                if ($st === null) {
+                    // 現行はつなげないと落ちる。Web版は聞いて、取消だけ行えるようにする
+                    $this->askOrStop('webNg', "Web予約の状態を読めませんでした（Web予約の DB につながりません）。\nWeb予約の状態は変えずに取消してよろしいですか？", false, ['defaultCancel' => false]);
+                    $web = null;
+                } elseif ($st !== 2) {
+                    $this->askOrStop('web', 'Webキャンセル受付中でありませんが取消してよろしいでしょうか？', false, ['defaultCancel' => false]); // 現行 Button1 が既定
+                }
+                if ($web !== null && ! $this->ask('webStatus', 'Web予約のステータスをキャンセルにしますか？', false, ['defaultCancel' => false, 'proceedOnCancel' => true])) {
+                    $web = null; // キャンセル：状態は変えずに取消は続ける（現行どおり）
+                }
             }
 
             $this->torikesiShori($opecd);
+
+            // 現行は取消の前に Web予約の状態を書いていた（取消が失敗しても状態は変わる）。Web版は取消を書いたあと、
+            // 同じまとまりの中で書く（Web予約の書き込みが失敗したら取消も戻す）
+            if ($web !== null) {
+                if (! $this->web->canWrite()) {
+                    $this->warn('この環境では Web予約の DB への書き込みを止めているため、Web予約の状態は変わりません。');
+                } else {
+                    try {
+                        $this->web->cancel(...$web);
+                    } catch (\Throwable) {
+                        $this->stop('Web予約のステータスの更新に失敗しました。取消は行っていません。');
+                    }
+                }
+            }
 
             return $this->done('取消しました。');
         });
