@@ -185,7 +185,7 @@ export default function No043SsSum({ user, onClose }: { user?: LoginUser; onClos
 
   const dtp = (n: DtpName) =>
     day ? (
-      <input type="date" className="win-input" style={{ width: '100%', height: '100%' }} value={dates[n]} aria-label={n}
+      <input type="date" max="9999-12-31" className="win-input" style={{ width: '100%', height: '100%' }} value={dates[n]} aria-label={n}
         onChange={(e) => e.target.value && setDates((d) => ({ ...d, [n]: e.target.value }))}
         onBlur={n.endsWith('2') ? () => leaveCheck(n) : undefined} />
     ) : (

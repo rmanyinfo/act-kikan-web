@@ -371,14 +371,14 @@ export default function No078CodeMst({ onClose }: Props) {
           登録年月日
         </PosLabel>
         <Pos x={1256} y={720} w={152} h={22}>
-          <input type="date" className="win-input" value={form.entymd} disabled={ro} onChange={set('entymd')} aria-label="登録年月日" />
+          <input type="date" max="9999-12-31" className="win-input" value={form.entymd} disabled={ro} onChange={set('entymd')} aria-label="登録年月日" />
         </Pos>
         <PosLabel x={1144} y={752} w={104} h={22} pt={12}>
           最終更新日
         </PosLabel>
         <Pos x={1256} y={752} w={152} h={22}>
           {/* 現行：更新のときはシステム日付になる（2018.01.31[016]）。新規のときは入力した日付 */}
-          <input type="date" className="win-input" value={form.rewymd} disabled={mode !== 'new'} onChange={set('rewymd')} aria-label="最終更新日" />
+          <input type="date" max="9999-12-31" className="win-input" value={form.rewymd} disabled={mode !== 'new'} onChange={set('rewymd')} aria-label="最終更新日" />
         </Pos>
       </WinCanvas>
       <ConfirmDialog

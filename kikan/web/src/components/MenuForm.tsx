@@ -202,7 +202,7 @@ export default function MenuForm({ user, onLogout, onNavigate }: Props) {
         return (
           <input
             key={n.name}
-            type="date"
+            type="date" max="9999-12-31"
             className="abs win-input"
             style={boxStyle(n)}
             value={date}

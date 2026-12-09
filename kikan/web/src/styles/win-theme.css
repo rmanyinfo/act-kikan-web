@@ -568,6 +568,16 @@ input.win-input.win-dtp {
 input.win-input.win-dtp::-webkit-datetime-edit {
   color: transparent;
 }
+/* 2026-12-09 古屋さん確認（No.25 ほか全部）「日付を直接入力するときに表示が変になる」：打っている間は上に重ねた文字が前の値のままで、
+   打った数字が透明で見えなかった。欄にカーソルがある間は、ブラウザの日付の文字を見せて、重ねた文字を隠す（離れると現行の書式に戻る）。
+   あわせて日付の欄には max="9999-12-31" を付けた（付けないとブラウザの年の欄が 6 桁まで入り、「20250315」と打つと年が 202503 になっていた。現行の DateTimePicker は年 4 桁で月へ進む） */
+input.win-input.win-dtp:focus,
+input.win-input.win-dtp:focus::-webkit-datetime-edit {
+  color: #000;
+}
+input.win-input.win-dtp:focus + .win-dtp-text {
+  visibility: hidden;
+}
 input.win-input.win-dtp:disabled {
   background-color: #fefefe;
   border-color: #c8c8c8;

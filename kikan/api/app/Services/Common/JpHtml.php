@@ -334,7 +334,8 @@ function jp(){
     if(z!==1){tb.style.zoom=z;}
     // 印刷する範囲の外（右・下の空の列・行）は出さない。中央寄せはその範囲で
     // 2026-12-04：下の罫線（セルの外へ半分出る）が切れないよう、高さに 2px 足す（用紙の高さまで）。No.41 財団用の最後の行の下の線が出ていなかった
-    var wr=document.createElement('div'),ww=ew*z,wh=Math.min(eh*z+2,ph);
+    // 2026-12-09 古屋さん確認（No.24 NG「出力したPDFの右のグリッド線が消えてる」）：右の罫線も同じく半分外へ出るので、幅にも 2px 足す（用紙の幅まで）
+    var wr=document.createElement('div'),ww=Math.min(ew*z+2,pw),wh=Math.min(eh*z+2,ph);
     wr.style.cssText='overflow:hidden;width:'+ww+'px;'+(eh*z<=ph?'height:'+wh+'px;':'')+(hc?'margin-left:auto;margin-right:auto;':'')+(vc&&wh<ph?'margin-top:'+((ph-wh)/2)+'px;':'');
     tb.style.marginLeft='0';tb.style.marginRight='0';tb.parentNode.insertBefore(wr,tb);wr.appendChild(tb);}
 }

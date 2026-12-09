@@ -425,7 +425,7 @@ export default function DesignerForm({ layout, field, onButton, disabled, render
             {/* onBlur は 2026-12-04 No.39 で追加（現行 dtp…_Leave の範囲チェック） */}
             {/* 2026-12-04 古屋さん依頼「ボタン周りが現行とちょっと違う」：見える文字は現行の DateTimePicker の書式（Long は「2026年12月 4日」、
                 Custom は CustomFormat）。入力・カレンダーはブラウザの日付の欄のまま（文字だけ透明にして上に重ねる） */}
-            <input type="date" className="win-input win-dtp" value={f?.value ?? ''} disabled={d || (f?.disabled ?? !f?.onChange)} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style} />
+            <input type="date" max="9999-12-31" className="win-input win-dtp" value={f?.value ?? ''} disabled={d || (f?.disabled ?? !f?.onChange)} onChange={(e) => f?.onChange?.(e.target.value)} onBlur={f?.onBlur} aria-label={c.n} style={f?.style} />
             <span className="win-dtp-text" aria-hidden="true" style={{ color: d || (f?.disabled ?? !f?.onChange) ? GRAY_TEXT : undefined }}>
               {dtpText(f?.value ?? '', c.df)}
             </span>
