@@ -19,7 +19,7 @@ import { useJAlert } from '../components/JAlert'
 import { Page } from '../components/Layout'
 import { NowDate, type NowInfo } from '../components/NowDate'
 import { usePage } from '../components/usePage'
-import { linkProps, navigate, useLocation } from '../router'
+import { linkProps, navigate, useLocation, url } from '../router'
 
 interface Init {
   years: { year: number; months: number[] }[]
@@ -108,7 +108,7 @@ export default function No129SisetuKensaku() {
         <Se0002 r={result} onBack={() => navigate('/search/')} />
       ) : (
         <div id="contents">
-          <h2><img src="/images/admin/menu/img_header_name_search.jpg" alt="①施設名から検索" /></h2>
+          <h2><img src={url('/images/admin/menu/img_header_name_search.jpg')} alt="①施設名から検索" /></h2>
           <div className="inner">
             <h3 className="st_basic">①施設名から検索</h3>
             <p className="txt_intro">
@@ -172,7 +172,7 @@ function Se0002({ r, onBack }: { r: Result; onBack: () => void }) {
   }
   return (
     <div id="contents">
-      <h2><img src="/images/admin/menu/img_header_name_search.jpg" alt="予約状況カレンダー" /></h2>
+      <h2><img src={url('/images/admin/menu/img_header_name_search.jpg')} alt="予約状況カレンダー" /></h2>
       <div className="inner">
         <h3 className="st_basic">施設名から検索結果</h3>
         <p className="txt_intro">
@@ -232,8 +232,8 @@ function Se0002({ r, onBack }: { r: Result; onBack: () => void }) {
                       <li><input id="back" type="button" className="back-btn" value="前画面に戻る" onClick={onBack} /></li>
                       {c.banner && (
                         <li style={{ width: '40%' }}>
-                          <a href="/admin/?from=search" style={{ padding: 0 }} target="_blank" rel="noopener">
-                            <img style={{ verticalAlign: 'middle' }} src="/images/admin/reservation/img_banner.jpg" />
+                          <a href={url('/admin/?from=search')} style={{ padding: 0 }} target="_blank" rel="noopener">
+                            <img style={{ verticalAlign: 'middle' }} src={url('/images/admin/reservation/img_banner.jpg')} />
                           </a>
                         </li>
                       )}

@@ -10,7 +10,7 @@
 // 2026-12-08 ふるやさん依頼「止めてた対応やって」（Web管理 MN0001〜MN0004 を移す）
 import { useEffect, useState, type ReactNode } from 'react'
 import { useErrorPage } from '../../components/ErrorPage'
-import { navigate, useLocation } from '../../router'
+import { navigate, useLocation, url } from '../../router'
 import type { MnKey, MnResult, MnRow } from './No133Types'
 import Mn0001 from './No133Mn0001Login'
 import Mn0002 from './No134Mn0002Ichiran'
@@ -64,7 +64,7 @@ export function MnFrame({ ready, wide, logoClass, children }: { ready: boolean; 
   return (
     <div style={{ visibility: ready ? 'visible' : 'hidden' }}>
       <div id="header">
-        <h1 className={logoClass}><img width={194} height={52} alt="アクトシティ浜松" src="/images/common/img_logo.gif" /></h1>
+        <h1 className={logoClass}><img width={194} height={52} alt="アクトシティ浜松" src={url('/images/common/img_logo.gif')} /></h1>
       </div>
       <div id={`container${s}`}>
         <div id={`main${s}`}>
@@ -75,7 +75,7 @@ export function MnFrame({ ready, wide, logoClass, children }: { ready: boolean; 
         <div id="footer-info">
           {wide && (
             <div className="copyright">
-              <img width={239} height={5} alt="Copyright(C) ACTCITY Hamamatsu. All Rights Reserved" src="/images/common/img_footer_copy.gif" />
+              <img width={239} height={5} alt="Copyright(C) ACTCITY Hamamatsu. All Rights Reserved" src={url('/images/common/img_footer_copy.gif')} />
             </div>
           )}
         </div>

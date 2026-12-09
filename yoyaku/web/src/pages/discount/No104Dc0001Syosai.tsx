@@ -7,6 +7,7 @@
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（直前割引予約・予約状況）」
 import { timeEnd, timeStart } from '../reservation/No112Rv0003Syosai'
 import { APN_JP, WEEK, bk, dayColor, ymdJp, type Box, type F4, type R4 } from './No103Types'
+import { url } from '../../base'
 
 export default function Dc0001Detail(props: {
   r: R4
@@ -27,7 +28,7 @@ export default function Dc0001Detail(props: {
 
   return (
     <div id="contents">
-      <h2><img src="/images/admin/discount/img_header_detail.jpg" alt="確認画面" /></h2>
+      <h2><img src={url('/images/admin/discount/img_header_detail.jpg')} alt="確認画面" /></h2>
       <div className="inner">
         <h3 className="st_basic">ご利用内容詳細設定</h3>
         <p className="txt_intro">

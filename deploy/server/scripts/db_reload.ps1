@@ -12,7 +12,11 @@
 #    -DbHost / -Port  … 既定 127.0.0.1 / 5432（NASB の上で動かすとき）
 #    -Db / -Owner     … 既定 act_kikan / act_kikan（共用 DB とその持ち主のユーザー）
 #
-#  本物のデータのダンプ（actdb2026 のもの）は使わない。ファイル名に kakuu が入っていないと止める。
+#    -Web             … Web予約の DB（架空データ版 web_actdb2022_kakuu_YYYYMMDD.dump）を入れる。既定の DB 名は act_webyoyaku
+#                       （2_困ったとき\Web予約DB入れ直し.bat。持ち主は基幹と同じ act_kikan なので、.env は WEB_DB_DATABASE だけ足せばよい）
+#                       2026-12-09 NASB（テストサーバー）に Web予約を載せる準備（ふるやさん：本番には上げない、NASB はテストサーバー）
+#
+#  本物のデータのダンプ（actdb2026・web_actdb2022 のもの）は使わない。ファイル名に kakuu が入っていないと止める。
 #  2026-12-02 古屋さん依頼「NASB に共用の DB を1つ（架空データ）。入れ直し bat は共用 DB を作り直す1本」
 # ============================================================
 param(
@@ -22,7 +26,8 @@ param(
     [string]$Db = 'act_kikan',
     [string]$Owner = 'act_kikan',
     [string]$Locale = 'Japanese_Japan.932',
-    [string]$DumpDir = 'C:\act-kikan-dump'   # ダンプの置き場所（Web の公開フォルダ C:\Apache24 の外。2026-12-03）
+    [string]$DumpDir = 'C:\act-kikan-dump',  # ダンプの置き場所（Web の公開フォルダ C:\Apache24 の外。2026-12-03）
+    [switch]$Web                             # Web予約の DB を入れる（2026-12-09）
 )
 $ErrorActionPreference = 'Stop'
 # 置き場所（この ps1 は scripts\ にあるので1つ上。2026-12-03 bat のフォルダ整理）
@@ -34,15 +39,26 @@ $bin = @('C:\Program Files\PostgreSQL\18\bin', 'E:\PostgreSQL\18\bin') | Where-O
 if (-not $bin) { Fail 'PostgreSQL 18 の bin（psql・pg_restore）が見つかりません' }
 $psql = Join-Path $bin 'psql.exe'
 
+# Web予約の DB のときの既定（DB 名を指定していなければ act_webyoyaku。基幹の act_kikan には入れない）
+if ($Web -and -not $PSBoundParameters.ContainsKey('Db')) { $Db = 'act_webyoyaku' }
+if ($Web -and $Db -in @('act_kikan', 'act_kikan_honban')) { Fail "Web予約の DB を基幹の DB（$Db）に入れることはできません" }
+if (-not $Web -and $Db -like '*webyoyaku*') { Fail "$Db は Web予約の DB です。2_困ったとき\Web予約DB入れ直し.bat を使ってください" }
+
+if (-not $Dump -and $Web) {
+    $cand = Get-ChildItem $DumpDir, $BASE, (Join-Path $BASE 'incoming') -Filter 'web_actdb2022_kakuu_*.dump' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+    if ($cand) { $Dump = $cand.FullName }
+}
 if (-not $Dump) {
     # 基幹の DB（actdb2026_kakuu_*.dump）だけを候補にする。Web 予約の DB（web_actdb2022_kakuu_*.dump）は名前の順で先に来て
     # 間違って選ばれていた（2026-12-02 NASB で m_code が無い DB ができた）ので外す
     $cand = Get-ChildItem $DumpDir, $BASE, (Join-Path $BASE 'incoming') -Filter 'actdb2026_kakuu_*.dump' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
     if ($cand) { $Dump = $cand.FullName }
 }
-if (-not $Dump -or -not (Test-Path $Dump)) { Fail "ダンプが見つかりません。-Dump で指定するか、$DumpDir に actdb2026_kakuu_*.dump を置いてください" }
+$want = if ($Web) { 'web_actdb2022_kakuu_*.dump' } else { 'actdb2026_kakuu_*.dump' }
+if (-not $Dump -or -not (Test-Path $Dump)) { Fail "ダンプが見つかりません。-Dump で指定するか、$DumpDir に $want を置いてください" }
 if ((Split-Path $Dump -Leaf) -notmatch 'kakuu') { Fail '架空データ版のダンプ（ファイル名に kakuu が入っているもの）だけを使えます' }
-if ((Split-Path $Dump -Leaf) -like 'web_*') { Fail 'Web 予約の DB のダンプ（web_…）です。基幹の DB のダンプ（actdb2026_kakuu_….dump）を指定してください' }
+if (-not $Web -and (Split-Path $Dump -Leaf) -like 'web_*') { Fail 'Web 予約の DB のダンプ（web_…）です。基幹の DB のダンプ（actdb2026_kakuu_….dump）を指定してください' }
+if ($Web -and (Split-Path $Dump -Leaf) -notlike 'web_*') { Fail '基幹の DB のダンプです。Web予約の DB のダンプ（web_actdb2022_kakuu_….dump）を指定してください' }
 if ($Db -notmatch '^[a-z0-9_]+$' -or $Owner -notmatch '^[a-z0-9_]+$') { Fail 'DB 名・ユーザー名は英小文字・数字・_ だけにしてください' }
 
 Write-Host ''
@@ -101,10 +117,12 @@ try {
     $note = "架空データ版 $(Split-Path $Dump -Leaf) を $stamp に $who が入れ直し"
     Q "comment on database $Db is '$($note.Replace("'", "''"))'" | Out-Null
     $tables = Q "select count(*) from pg_tables where schemaname = 'public'" $Db
-    $codes = Q 'select count(*) from m_code' $Db
+    # 中身の確かめ：基幹は m_code、Web予約は会員（web_kokyaku）の行数
+    $checkTable = if ($Web) { 'web_kokyaku' } else { 'm_code' }
+    $codes = Q "select count(*) from $checkTable" $Db
     Add-Content -Path (Join-Path $BASE 'db_reload.log') -Encoding UTF8 -Value ("{0}`t{1}`t{2}`t{3}`t{4}`told={5}`ttables={6}" -f $stamp, $who, $env:COMPUTERNAME, $Db, (Split-Path $Dump -Leaf), $old, $tables)
     Write-Host ''
-    Write-Host "入れ直しました：$Db（テーブル $tables、m_code $codes 行）" -ForegroundColor Green
+    Write-Host "入れ直しました：$Db（テーブル $tables、$checkTable $codes 行）" -ForegroundColor Green
     if ($old) { Write-Host "前の DB は $old に残っています。" }
     Write-Host 'Web 版は次の画面操作から新しい DB を使います（再起動は要りません）。'
 } finally {

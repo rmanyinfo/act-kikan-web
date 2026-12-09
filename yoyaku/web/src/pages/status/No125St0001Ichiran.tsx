@@ -4,7 +4,7 @@
 //   ・「申込」は、初めは押せず薄い。1 つでも on にすると押せて濃くなる。全部 off に戻すと薄くなるが、押せるまま（現行の JS の
 //     disabled の綴り違いのため）。押せるときに 1 つも選んでいなければ「少なくとも一つは選択してください。。」
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（直前割引予約・予約状況）」
-import { navigate } from '../../router'
+import { navigate, url } from '../../router'
 import { stripe, type ListRow, type StSel } from './No125Types'
 
 export default function St0001(props: {
@@ -23,18 +23,18 @@ export default function St0001(props: {
   }
   return (
     <div id="contents">
-      <h2><img src="/images/admin/status/img_header.jpg" alt="予約状況確認" /></h2>
+      <h2><img src={url('/images/admin/status/img_header.jpg')} alt="予約状況確認" /></h2>
       <div className="inner">
         <form name="fm1" onSubmit={(e) => e.preventDefault()}>
           <h3 className="st_basic">予約状況確認・キャンセル申込</h3>
           <div className="con_name">
             <p className="name">{props.namej} 様</p>
-            <p className="btn_back"><a href="/admin/" onClick={(e) => { e.preventDefault(); navigate('/admin/') }}>戻る</a></p>
+            <p className="btn_back"><a href={url('/admin/')} onClick={(e) => { e.preventDefault(); navigate('/admin/') }}>戻る</a></p>
           </div>
           <div>
             <div className="con_form rwd">
               <p style={{ marginLeft: 20, fontSize: '1.2em', fontWeight: 'bold' }}>ステータスの推移より現在の状況をご確認ください。</p>
-              <img src="/images/admin/status/img_transition.jpg" alt="ステータスの推移" style={{ padding: 20 }} />
+              <img src={url('/images/admin/status/img_transition.jpg')} alt="ステータスの推移" style={{ padding: 20 }} />
               <div className="header-line">
                 <u>キャンセルする場合</u><br />
                 「キャンセル」ボタンが表示されている予約はキャンセルができます。<br />

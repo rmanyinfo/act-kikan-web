@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { useJAlert } from '../../components/JAlert'
 import { NowText, type NowInfo } from '../../components/NowDate'
 import { APN_JP, WEEK, bk, emptyItem, type Box, type Item } from './No103Types'
+import { url } from '../../base'
 
 const TARGET: [string, string][] = [['0', ''], ['1', '一般公開'], ['2', '関係者のみ']]
 const IS_THERE: [string, string][] = [['0', ''], ['1', 'あり'], ['2', 'なし']]
@@ -70,7 +71,7 @@ export default function Dc0001Item(props: {
 
   return (
     <div id="contents">
-      <h2><img src="/images/admin/discount/img_header_item.jpg" alt="確認画面" /></h2>
+      <h2><img src={url('/images/admin/discount/img_header_item.jpg')} alt="確認画面" /></h2>
       <div className="inner">
         <h3 className="st_basic">ご利用内容詳細設定</h3>
         <p className="txt_intro">

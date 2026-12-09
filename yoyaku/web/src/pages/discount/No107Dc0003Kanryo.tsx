@@ -3,12 +3,12 @@
 //   ・DC0003.tpl は、区分が 1 つも無いとき（msg）は「申請が出来ませんでした。」を出す
 //   ・DC0003_error は空きが無くなっていたとき。理由（どの日・区分か）は現行どおり出さない
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（直前割引予約・予約状況）」
-import { linkProps, navigate } from '../../router'
+import { linkProps, navigate, url } from '../../router'
 
 export function Dc0003() {
   return (
     <div id="contents">
-      <h2><img src="/images/admin/discount/img_header_completion.jpg" alt="予約申請完了" /></h2>
+      <h2><img src={url('/images/admin/discount/img_header_completion.jpg')} alt="予約申請完了" /></h2>
       <div className="inner">
         <h3 className="st_basic">Web予約申込みメールを受信しました。</h3>
         <p className="txt_thanks">
@@ -52,7 +52,7 @@ export function Dc0003Msg({ msg }: { msg: string }) {
 export function Dc0003Error() {
   return (
     <div id="contents">
-      <h2><img src="/images/admin/discount/img_error_header.jpg" alt="予約申請完了" /></h2>
+      <h2><img src={url('/images/admin/discount/img_error_header.jpg')} alt="予約申請完了" /></h2>
       <div className="inner">
         <h3 className="st_basic">恐れ入りますがご利用区分の確認をお願いします。</h3>
         <p className="txt_thanks">

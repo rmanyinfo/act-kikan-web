@@ -4,6 +4,7 @@
 //   ・「選択した施設のお申込み」の確かめ（未選択・7 つ以上）は親（No110Moushikomi）で行う
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（研修交流センター申込）」
 import { LIMIT, type Init } from './No110Types'
+import { url } from '../../base'
 
 
 const ROOMS_KAIGI: [string, string, string, string][] = [
@@ -40,7 +41,7 @@ export default function Rv0001(props: {
   )
   return (
     <div id="contents">
-      <h2><img src="/images/admin/reservation/img_header.jpg" alt="施設選択" /></h2>
+      <h2><img src={url('/images/admin/reservation/img_header.jpg')} alt="施設選択" /></h2>
       <div className="inner">
         <h3 className="st_basic">施設選択</h3>
         <p className="txt_intro">

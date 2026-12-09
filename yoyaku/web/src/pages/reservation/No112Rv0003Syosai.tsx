@@ -4,6 +4,7 @@
 //   ・「この内容で申込む」の確かめ（compSubmit）は親（No110Moushikomi）で行う
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（研修交流センター申込）」
 import { APN_JP, WEEK, bk, isSet, type Box, type ByBox, type F3, type Items, type R3 } from './No110Types'
+import { url } from '../../base'
 
 
 /** 現行 reservation_confirm.js の isEmail（RFC822 の形か） */
@@ -72,7 +73,7 @@ export default function Rv0003(props: {
 
   return (
     <div id="contents">
-      <h2><img src="/images/admin/discount/img_header_detail.jpg" alt="確認画面" /></h2>
+      <h2><img src={url('/images/admin/discount/img_header_detail.jpg')} alt="確認画面" /></h2>
       <div className="inner">
         <h3 className="st_basic">ご利用内容詳細設定</h3>
         <p className="txt_intro">

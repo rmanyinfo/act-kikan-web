@@ -4,6 +4,7 @@
 //   ・「戻る」は ST0001 に、選んだものを持って戻る
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（直前割引予約・予約状況）」
 import { stripe, type ConfirmRow } from './No125Types'
+import { url } from '../../base'
 
 export default function St0002(props: {
   namej: string
@@ -17,7 +18,7 @@ export default function St0002(props: {
 }) {
   return (
     <div id="contents">
-      <h2><img src="/images/admin/status/img_header.jpg" alt="予約状況確認" /></h2>
+      <h2><img src={url('/images/admin/status/img_header.jpg')} alt="予約状況確認" /></h2>
       <div className="inner">
         <form name="fm1" onSubmit={(e) => e.preventDefault()}>
           <h3 className="st_basic">予約状況確認・キャンセル申込</h3>

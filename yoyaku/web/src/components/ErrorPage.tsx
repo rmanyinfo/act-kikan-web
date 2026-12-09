@@ -6,7 +6,7 @@
 //   ・現行のログアウトは確かめずに LI0001_logout へ飛んでいた（error_wm には cmnFunc の確認が付いていない）
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（空き室・検索）」
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { linkProps, navigate, useLocation } from '../router'
+import { linkProps, navigate, useLocation, url } from '../router'
 import { useJAlert } from './JAlert'
 import { usePage } from './usePage'
 
@@ -27,12 +27,12 @@ export function OldPage({ ready, nav, children, mainImg, confirmLogout }: {
     e.preventDefault()
     if (await jConfirm('本当にログアウトしてよろしいですか？', 'ログアウト')) navigate('/login/?act=LI0001_logout')
   }
-  const img = mainImg ?? { src: '/images/top/img_header.jpg', alt: '空き室情報' }
+  const img = mainImg ?? { src: url('/images/top/img_header.jpg'), alt: '空き室情報' }
   return (
     <div style={{ visibility: ready ? 'visible' : 'hidden' }}>
       <div id="header">
         <h1 className={nav ? 'header-logo' : undefined}>
-          <img width={194} height={52} alt="アクトシティ浜松" src="/images/common/img_logo.gif" />
+          <img width={194} height={52} alt="アクトシティ浜松" src={url('/images/common/img_logo.gif')} />
         </h1>
         {nav && (
           <div className="header-nav">
@@ -60,7 +60,7 @@ export function OldPage({ ready, nav, children, mainImg, confirmLogout }: {
           <dl>
             <dt>
               <a target="_blank" rel="noopener" href="http://www.hcf.or.jp/">
-                <img width={173} height={36} alt="公益財団法人浜松市文化振興財団" src="/images/common/img_footer_logo.jpg" />
+                <img width={173} height={36} alt="公益財団法人浜松市文化振興財団" src={url('/images/common/img_footer_logo.jpg')} />
               </a>
             </dt>
             <dd>
@@ -69,7 +69,7 @@ export function OldPage({ ready, nav, children, mainImg, confirmLogout }: {
             </dd>
           </dl>
           <div className="copyright">
-            <img width={239} height={5} alt="Copyright(C) ACTCITY Hamamatsu. All Rights Reserved" src="/images/common/img_footer_copy.gif" />
+            <img width={239} height={5} alt="Copyright(C) ACTCITY Hamamatsu. All Rights Reserved" src={url('/images/common/img_footer_copy.gif')} />
           </div>
         </div>
       </div>

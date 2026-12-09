@@ -12,6 +12,7 @@ import { useJAlert } from '../components/JAlert'
 import { Page } from '../components/Layout'
 import { usePage } from '../components/usePage'
 import { submitStep } from './submitStep'
+import { url } from '../base'
 
 export default function No100PassHenko() {
   const ready = usePage({ title: 'パスワード変更', css: ['change_password_rwd.css'] })
@@ -37,7 +38,7 @@ export default function No100PassHenko() {
   return (
     <Page ready={ready}>
       <div id="contents">
-        <h2><img src="/images/change_password/img_contact_hedder.jpg" alt="パスワード変更" /></h2>
+        <h2><img src={url('/images/change_password/img_contact_hedder.jpg')} alt="パスワード変更" /></h2>
         <div className="inner">
           {done ? (
             <>

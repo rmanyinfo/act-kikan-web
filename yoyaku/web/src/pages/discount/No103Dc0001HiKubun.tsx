@@ -4,7 +4,7 @@
 //   ・3 つ選ぶと残りは押せない。「詳細設定画面に進む」の確かめ（未選択）は親（No103Waribiki）で行う
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（直前割引予約・予約状況）」
 import { NowDate } from '../../components/NowDate'
-import { navigate } from '../../router'
+import { navigate, url } from '../../router'
 import { APNS, LIMIT, WEEK, type Apn, type Init, type Row, type Sel } from './No103Types'
 
 /** 現行 date_format:'%m月%d日 (%a)'|regex_replace:'/0([0-9])月/':' $1月'（祝日は曜日を赤、それ以外は日曜赤・土曜青） */
@@ -33,7 +33,7 @@ export default function Dc0001(props: {
     })
   return (
     <div id="contents">
-      <h2><img src="/images/admin/discount/img_header.jpg" alt="直前割引予約のお申込み" /></h2>
+      <h2><img src={url('/images/admin/discount/img_header.jpg')} alt="直前割引予約のお申込み" /></h2>
       <div className="inner">
         <h3 className="st_basic">３１～３５音楽セミナー室</h3>
         <form name="fm1" onSubmit={(e) => e.preventDefault()}>

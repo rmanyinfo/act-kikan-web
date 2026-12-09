@@ -12,7 +12,7 @@ import { ApiError, apiGet, apiPost } from '../api'
 import { useJAlert } from '../components/JAlert'
 import { Page } from '../components/Layout'
 import { usePage } from '../components/usePage'
-import { navigate, useLocation } from '../router'
+import { navigate, useLocation, url } from '../router'
 
 interface Init {
   islocklogin: boolean
@@ -74,11 +74,11 @@ export default function No097Login() {
   return (
     <Page ready={ready && init !== null}>
       <div id="contents">
-        <h2><img src="/images/login/img_contact_hedder.jpg" alt="ログイン" /></h2>
+        <h2><img src={url('/images/login/img_contact_hedder.jpg')} alt="ログイン" /></h2>
 
         <div className="inner">
           {/* PC */}
-          <p className="img_flow"><img src="/images/login/note_02.gif" alt="お申込みからご利用までの流れ" /></p>
+          <p className="img_flow"><img src={url('/images/login/note_02.gif')} alt="お申込みからご利用までの流れ" /></p>
 
           {/* SP */}
           <div className="box_flow-sp">
@@ -175,11 +175,11 @@ export default function No097Login() {
           <div id="con_loginhelp">
             <dl>
               <dt>パスワードを<span>お忘れの方</span>はこちらから</dt>
-              <dd><a href="#" onClick={(e) => { e.preventDefault(); window.open('/reminder/', '') }} className="click1">CLICK</a></dd>
+              <dd><a href="#" onClick={(e) => { e.preventDefault(); window.open(url('/reminder/'), '') }} className="click1">CLICK</a></dd>
             </dl>
             <dl>
               <dt>パスワードを<span>変更したい方</span>はこちらから</dt>
-              <dd><a href="#" onClick={(e) => { e.preventDefault(); window.open('/change_password/', '') }} className="click2">CLICK</a></dd>
+              <dd><a href="#" onClick={(e) => { e.preventDefault(); window.open(url('/change_password/'), '') }} className="click2">CLICK</a></dd>
             </dl>
           </div>
         </div>

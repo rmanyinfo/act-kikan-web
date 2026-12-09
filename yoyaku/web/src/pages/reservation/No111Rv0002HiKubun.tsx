@@ -6,7 +6,7 @@
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（研修交流センター申込）」
 import { Fragment } from 'react'
 import { NowDate } from '../../components/NowDate'
-import { navigate } from '../../router'
+import { navigate, url } from '../../router'
 import { LIMIT, type Apn, type Heya, type R2 } from './No110Types'
 
 
@@ -32,7 +32,7 @@ export default function Rv0002(props: { r: R2; heya: Heya; setHeya: (f: (h: Heya
   }
   return (
     <div id="contents">
-      <h2><img src="/images/admin/reservation/img_header_result.jpg" alt="予約状況カレンダー" /></h2>
+      <h2><img src={url('/images/admin/reservation/img_header_result.jpg')} alt="予約状況カレンダー" /></h2>
       <div className="inner">
         <h3 className="st_basic">施設予約のお申込み</h3>
         <p className="txt_intro">

@@ -3,7 +3,7 @@
 //   ・ログアウトは現行 webmaster/js/cmnFunc.js と同じく、確かめてから LI0001_logout（ログイン画面に「ログアウトしました。」）
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（土台）」
 import type { ReactNode } from 'react'
-import { linkProps, navigate } from '../router'
+import { linkProps, navigate, url } from '../router'
 import { useJAlert } from './JAlert'
 
 /**
@@ -20,7 +20,7 @@ export function Header({ gnav = true }: { gnav?: boolean | 'menu' }) {
   return (
     <div id="header">
       <div className="inner">
-        <h1><img src="/images/common/img_logo.gif" alt="アクトシティ浜松" /></h1>
+        <h1><img src={url('/images/common/img_logo.gif')} alt="アクトシティ浜松" /></h1>
         {gnav === 'menu' && (
           <div id="gnav">
             <ul>
@@ -44,7 +44,7 @@ export function Header({ gnav = true }: { gnav?: boolean | 'menu' }) {
 export function Footer() {
   return (
     <div id="footer">
-      <p className="img_f"><img src="/images/common/img_footer_logo.jpg" alt="" /></p>
+      <p className="img_f"><img src={url('/images/common/img_footer_logo.jpg')} alt="" /></p>
       <address>
         〒430-7790　静岡県浜松市中央区板屋町111-1<br />
         tel : 053-451-1111 fax : 053-451-1123

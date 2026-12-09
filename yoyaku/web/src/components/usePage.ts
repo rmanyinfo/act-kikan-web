@@ -3,6 +3,7 @@
 // ここでは画面を開いたときに <link> を足し、閉じたら外す（読み終わるまでは画面を隠し、崩れた見た目を出さない）。
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（土台）」
 import { useEffect, useState } from 'react'
+import { url } from '../base'
 
 /**
  * base：共通の css。'rwd'＝いまの作り（common_rwd.css）、'old'＝古い作り（style.css。TP0001・error_wm）
@@ -45,7 +46,8 @@ export function usePage(opt: { title?: string; fullTitle?: string; css?: string[
       const l = document.createElement('link')
       l.rel = 'stylesheet'
       l.type = 'text/css'
-      l.href = f.startsWith('/') ? f : `/css/${f}`
+      // 2026-12-09 置き場所（NASB は /yoyaku/）の先頭を付ける（base.ts）
+      l.href = url(f.startsWith('/') ? f : `/css/${f}`)
       l.dataset.page = '1'
       l.onload = done
       l.onerror = done

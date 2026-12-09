@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { apiGet } from '../api'
 import { Page } from '../components/Layout'
 import { usePage } from '../components/usePage'
-import { linkProps, navigate, useLocation } from '../router'
+import { linkProps, navigate, useLocation, url } from '../router'
 
 export default function No102Menu() {
   const ready = usePage({ title: 'メニュー', css: ['menu_rwd.css'] })
@@ -32,7 +32,7 @@ export default function No102Menu() {
   return (
     <Page ready={ready && ok}>
       <div id="contents">
-        <h2><img src="/images/admin/menu/img_header.jpg" alt="メニュー" /></h2>
+        <h2><img src={url('/images/admin/menu/img_header.jpg')} alt="メニュー" /></h2>
         <div className="inner">
           <h3 className="st_basic">メニュー</h3>
           <nav id="nav_menu">
@@ -46,7 +46,7 @@ export default function No102Menu() {
             <ul>
               <li>
                 <a {...linkProps('/discount/')}>
-                  <p className="ic"><img src="/images/admin/menu/btn_discount.jpg" alt="直前割引予約のお申込み" /></p>
+                  <p className="ic"><img src={url('/images/admin/menu/btn_discount.jpg')} alt="直前割引予約のお申込み" /></p>
                   <div className="detail">
                     <p className="name">直前割引予約のお申込み</p>
                     <p className="txt">
@@ -59,7 +59,7 @@ export default function No102Menu() {
               </li>
               <li>
                 <a {...linkProps('/reservation/')}>
-                  <p className="ic"><img src="/images/admin/menu/btn_reserve.jpg" alt="研修交流センターのお申込み" /></p>
+                  <p className="ic"><img src={url('/images/admin/menu/btn_reserve.jpg')} alt="研修交流センターのお申込み" /></p>
                   <div className="detail">
                     <p className="name">研修交流センターのお申込み</p>
                     <p className="txt">
@@ -71,7 +71,7 @@ export default function No102Menu() {
               </li>
               <li>
                 <a {...linkProps('/status/')}>
-                  <p className="ic"><img src="/images/admin/menu/btn_check.jpg" alt="予約状況確認" /></p>
+                  <p className="ic"><img src={url('/images/admin/menu/btn_check.jpg')} alt="予約状況確認" /></p>
                   <div className="detail">
                     <p className="name">予約状況確認／キャンセルのお申込み</p>
                     <p className="txt">

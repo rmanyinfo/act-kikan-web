@@ -11,6 +11,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { useJAlert } from '../../components/JAlert'
 import type { ItemForm as Form, Node } from './No114BihinForms'
+import { url } from '../../base'
 
 export type Apn = 'A' | 'P' | 'N'
 export type Vals = Record<string, string>
@@ -452,7 +453,7 @@ export default function ItemForm(props: {
 
   return (
     <div id="contents">
-      <h2><img src="/images/admin/discount/img_header_item.jpg" alt="確認画面" /></h2>
+      <h2><img src={url('/images/admin/discount/img_header_item.jpg')} alt="確認画面" /></h2>
       <div className="inner">
         <h3 className="st_basic">ご利用内容詳細設定</h3>
         <p className="txt_intro">

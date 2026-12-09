@@ -1,0 +1,21 @@
+# Web予約の画面（/yoyaku/）を Apache で配る（社内テストサーバー NASB・開発用 PC の Apache。基幹と同じ 8081 の中）
+#   ファイルがあればそのまま（assets・css・images・shared）、無ければ index.html（画面の切り替えは画面の中で行う）。
+#   上の階層（Laravel の public\.htaccess）の書き換え（末尾の / を外す・index.php に渡す）は、ここでは使わない
+#   （RewriteEngine On を書いたので、この下では親の規則は引き継がれない）。API（/api/webyoyaku）は上の階層の Laravel のまま。
+#   vite の開発サーバー（npm run dev）では使われない。
+# 2026-12-09 NASB（テストサーバー）に Web予約を載せる準備（ふるやさん：本番には上げない、NASB はテストサーバー）
+DirectoryIndex index.html
+<IfModule mod_negotiation.c>
+    Options -MultiViews -Indexes
+</IfModule>
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.html [L]
+</IfModule>
+# index.html は毎回読み直す（古い画面が残らないように。assets はファイル名に中身の印が付くので残してよい）
+<IfModule mod_headers.c>
+    <Files "index.html">
+        Header set Cache-Control "no-cache"
+    </Files>
+</IfModule>

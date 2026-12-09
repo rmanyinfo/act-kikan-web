@@ -6,6 +6,9 @@ import react from '@vitejs/plugin-react'
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（土台）」
 export default defineConfig({
   plugins: [react()],
+  // 画面を置く場所の先頭。開発は「/」、社内テストサーバー NASB は「/yoyaku/」（リリース作成で YOYAKU_BASE=/yoyaku/ を渡す）。
+  // 画面の中の住所は src/base.ts の url() で先頭を付ける。2026-12-09 NASB（テストサーバー）に Web予約を載せる準備
+  base: process.env.YOYAKU_BASE ?? '/',
   define: {
     // ビルドした日時（古い画面が残っていないかを見分けるため。基幹と同じ）
     __BUILD_AT__: JSON.stringify(

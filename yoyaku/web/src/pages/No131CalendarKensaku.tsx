@@ -13,7 +13,7 @@ import { useJAlert } from '../components/JAlert'
 import { Page } from '../components/Layout'
 import { NowDate, type NowInfo } from '../components/NowDate'
 import { usePage } from '../components/usePage'
-import { linkProps } from '../router'
+import { linkProps, url } from '../router'
 
 interface Day {
   d: number
@@ -165,12 +165,12 @@ export default function No131CalendarKensaku() {
   return (
     <Page ready={ready && months !== null} gnav="menu">
       <div id="contents">
-        <h2><img src="/images/admin/menu/img_header_calendar_search.jpg" alt="②カレンダーから検索" /></h2>
+        <h2><img src={url('/images/admin/menu/img_header_calendar_search.jpg')} alt="②カレンダーから検索" /></h2>
         <div className="inner">
           {result && result.r.bookedCd.length > 0 && (
             <>
               {result.r.hasCommNo && (
-                <a href="/admin/?from=search" className="right-side-anchor-for-web" target="_blank" rel="noopener">Web予約</a>
+                <a href={url('/admin/?from=search')} className="right-side-anchor-for-web" target="_blank" rel="noopener">Web予約</a>
               )}
               <a
                 href="#search_form"

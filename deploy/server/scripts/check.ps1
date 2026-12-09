@@ -52,6 +52,17 @@ if (Test-Path $ENV_FILE) {
     $w = (& $get 'KIKAN_ALLOW_WRITE')
     # どちらでも OK（2026-12-02 ふるやさん決定：NASB は架空データなので書き込み可。壊れたら 2_困ったとき\DB入れ直し.bat で戻す）。今の状態を出すだけ
     Show 'KIKAN_ALLOW_WRITE' $true $(if ($w -eq 'true') { 'true（書き込みできる）' } else { 'false（見るだけ）' }) ''
+    # Web予約（/yoyaku/）。2026-12-09 NASB（テストサーバー）に載せる準備。値は出さない。
+    #   NASB ではメールは送らない（ログだけ）・定時バッチは動かさない、を守っているかを見る（true なら要確認）
+    $wdb = (& $get 'WEB_DB_DATABASE')
+    $hint = '1_設定用\Web予約の設定を足す.bat'
+    Show 'Web予約 WEB_DB_DATABASE' $true $(if ($wdb -ne '') { $wdb } else { 'まだ（Web予約を使うときに足す）' }) ''
+    if ($wdb -ne '') {
+        Show 'Web予約 暗号の鍵' (((& $get 'WEBYOYAKU_CRYPT_KEY') -ne '') -and ((& $get 'WEBYOYAKU_CRYPT_IV') -ne '')) $(if ((& $get 'WEBYOYAKU_CRYPT_KEY') -ne '' -and (& $get 'WEBYOYAKU_CRYPT_IV') -ne '') { '設定あり（値は出しません）' } else { 'なし（ログインできない）' }) $hint
+        Show 'Web予約 WEBYOYAKU_ALLOW_WRITE' $true $(if ((& $get 'WEBYOYAKU_ALLOW_WRITE') -eq 'true') { 'true（書き込みできる）' } else { 'false（見るだけ）' }) ''
+        Show 'Web予約 WEBYOYAKU_MAIL_SEND' ((& $get 'WEBYOYAKU_MAIL_SEND') -ne 'true') $(if ((& $get 'WEBYOYAKU_MAIL_SEND') -eq 'true') { 'true（メールを本当に送る）' } else { 'false（送らずにログだけ）' }) 'NASB は送らない決まり。false にして 2_困ったとき\設定だけ反映.bat'
+        Show 'Web予約 WEBYOYAKU_BATCH_SCHEDULE' ((& $get 'WEBYOYAKU_BATCH_SCHEDULE') -ne 'true') $(if ((& $get 'WEBYOYAKU_BATCH_SCHEDULE') -eq 'true') { 'true（定時バッチが動く）' } else { 'false（定時バッチは動かさない）' }) 'NASB は定時バッチを動かさない決まり。false にして 2_困ったとき\設定だけ反映.bat'
+    }
 } else {
     Show '.env' $false 'なし' "docs\サーバー配置手順.md の「.env を作る」で $ENV_FILE を作る"
 }

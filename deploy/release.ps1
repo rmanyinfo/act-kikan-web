@@ -7,6 +7,9 @@
 #    2. git archive で、HEAD の kikan\api・kikan\web・deploy\server を一時フォルダに取り出す
 #    3. 取り出した所で composer install --no-dev（開発用の vendor には触らない）
 #    4. 取り出した kikan\web で画面をビルド（node_modules は手元のものをジャンクションで借りる）し、public に写す（index.html は spa.html）
+#    4-2. Web予約の画面（yoyaku\web）を置き場所の先頭 /yoyaku/ でビルドし、public\yoyaku に写す（2026-12-09）
+#         → 同じ 8081 の中で http://（サーバー）:8081/yoyaku/ で開ける。API は基幹と同じ /api/webyoyaku。
+#         public\yoyaku\.htaccess（yoyaku\web\public から入る）が、/yoyaku/login/ などを index.html に渡す。Apache の設定は変えない
 #    5. VERSION.txt（commit・日時）を入れて zip にする（.env は入らない）→ 一時フォルダを片付ける
 #
 #    -OutDir <フォルダ>  … zip の置き場所（既定：作業フォルダの「リリース」。Git の外）
@@ -48,7 +51,7 @@ $arc = Join-Path $tmpRoot 'src_pkg.zip'
 Run 'git archive' { & git archive --format=zip -o $arc HEAD kikan/api deploy/server docs/サーバー配置手順.md docs/batの場所一覧.md }  # batの場所一覧.md はサーバーの置き場所の一番上に写す（2026-12-03）
 [IO.Compression.ZipFile]::ExtractToDirectory($arc, $work, [Text.Encoding]::UTF8)
 $arcWeb = Join-Path $tmpRoot 'src_web.zip'
-Run 'git archive' { & git archive --format=zip -o $arcWeb HEAD kikan/web }
+Run 'git archive' { & git archive --format=zip -o $arcWeb HEAD kikan/web yoyaku/web }  # yoyaku/web は Web予約の画面（2026-12-09）
 [IO.Compression.ZipFile]::ExtractToDirectory($arcWeb, $src, [Text.Encoding]::UTF8)
 $api = Join-Path $work 'kikan\api'
 
@@ -72,6 +75,26 @@ Copy-Item (Join-Path $dist 'assets') $pub -Recurse -Force
 Get-ChildItem $dist -File | Where-Object { $_.Name -ne 'index.html' } | ForEach-Object { Copy-Item $_.FullName (Join-Path $pub $_.Name) -Force }
 Copy-Item (Join-Path $dist 'index.html') (Join-Path $pub 'spa.html') -Force
 
+Step '4-2. Web予約の画面のビルド（/yoyaku/）'
+# 2026-12-09 NASB（テストサーバー）に Web予約を載せる準備（ふるやさん：本番には上げない、NASB はテストサーバー）
+$repoYoyaku = Join-Path $REPO 'yoyaku\web'
+if (-not (Test-Path (Join-Path $repoYoyaku 'node_modules\vite\package.json'))) { Fail '手元の yoyaku\web\node_modules がありません。先に yoyaku\web で npm install をしてください' }
+$yweb = Join-Path $src 'yoyaku\web'
+$ynm = Join-Path $yweb 'node_modules'
+# node_modules は基幹と同じく手元のものをジャンクションで借りる（読むだけ）
+cmd /c mklink /J "$ynm" "$(Join-Path $repoYoyaku 'node_modules')" | Out-Null
+Push-Location $yweb
+# 置き場所の先頭を /yoyaku/ にしてビルドする（vite.config.ts の base。画面の中の住所は src/base.ts が合わせる）
+$env:YOYAKU_BASE = '/yoyaku/'
+try { Run 'npm run build（Web予約）' { & npm.cmd run build } } finally { Remove-Item Env:YOYAKU_BASE -ErrorAction SilentlyContinue; Pop-Location; cmd /c rmdir "$ynm" | Out-Null }
+$ypub = Join-Path $pub 'yoyaku'
+if (Test-Path $ypub) { Fail 'kikan\api\public\yoyaku が既にあります（Web予約の置き場所と名前がぶつかる）' }
+New-Item -ItemType Directory -Force $ypub | Out-Null
+# dist の中身を全部（.htaccess も）写す
+Get-ChildItem (Join-Path $yweb 'dist') -Force | ForEach-Object { Copy-Item $_.FullName $ypub -Recurse -Force }
+if (-not (Test-Path (Join-Path $ypub 'index.html')) -or -not (Test-Path (Join-Path $ypub '.htaccess'))) { Fail 'Web予約の index.html・.htaccess が public\yoyaku に入っていません' }
+Write-Host 'Web予約の画面を kikan\api\public\yoyaku に入れました（http://（サーバー）:8081/yoyaku/）'
+
 Step '5. zip にする'
 @(
     "版の名前：$name",
@@ -89,7 +112,7 @@ Write-Host ''
 Write-Host "できました：$zip（$mb MB）" -ForegroundColor Green
 Write-Host "この zip をサーバー（NASB）の C:\Apache24\htdocs_kikan\incoming に写して、サーバーで一番上の サーバー更新.bat を実行してください。"  # 2026-12-03 置き場所を移したので直した
 # 一時フォルダを片付ける。先にジャンクションだけを外す（手元の node_modules を消さないため）
-if (-not (Test-Path $nm) -and (Test-Path (Join-Path $repoWeb 'node_modules\vite\package.json'))) {
+if (-not (Test-Path $nm) -and -not (Test-Path $ynm) -and (Test-Path (Join-Path $repoWeb 'node_modules\vite\package.json')) -and (Test-Path (Join-Path $repoYoyaku 'node_modules\vite\package.json'))) {
     Remove-Item $tmpRoot -Recurse -Force
     Write-Host '一時フォルダを片付けました。'
 } else {

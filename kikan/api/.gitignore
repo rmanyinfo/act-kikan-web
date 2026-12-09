@@ -19,3 +19,5 @@ composer.phar
 /public/spa.html
 /public/assets/
 /public/login-logo.png
+# Web予約の画面（yoyaku\web を /yoyaku/ でビルドしたもの。kikan\3_画面ビルド.bat が作る。2026-12-09）
+/public/yoyaku/

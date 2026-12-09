@@ -13,7 +13,7 @@ import { InstList, instKind } from '../components/InstList'
 import { useJAlert } from '../components/JAlert'
 import { Page } from '../components/Layout'
 import { usePage } from '../components/usePage'
-import { linkProps } from '../router'
+import { linkProps, url } from '../router'
 
 interface Opt {
   cls: string[]
@@ -197,13 +197,13 @@ export default function No132AkiJokyoKensaku() {
   return (
     <Page ready={ready && init !== null} gnav="menu">
       <div id="contents">
-        <h2><img src="/images/admin/menu/img_header_availability_search.jpg" alt="③施設名から空き状況検索" /></h2>
+        <h2><img src={url('/images/admin/menu/img_header_availability_search.jpg')} alt="③施設名から空き状況検索" /></h2>
         <div className="inner">
           {result && result.vacant.length > 0 && (
             <>
               <p>
                 {result.hasCommNo && (
-                  <a href="/admin/?from=search" className="right-side-anchor-for-web" target="_blank" rel="noopener">Web予約</a>
+                  <a href={url('/admin/?from=search')} className="right-side-anchor-for-web" target="_blank" rel="noopener">Web予約</a>
                 )}
                 <a
                   href="#search_form"

@@ -14,6 +14,7 @@ import { useJAlert } from '../components/JAlert'
 import { Page } from '../components/Layout'
 import { usePage } from '../components/usePage'
 import { submitStep } from './submitStep'
+import { url } from '../base'
 
 export default function No098PassSaisetei() {
   const ready = usePage({ title: 'パスワード再設定', css: ['reminder_rwd.css'] })
@@ -39,7 +40,7 @@ export default function No098PassSaisetei() {
   return (
     <Page ready={ready}>
       <div id="contents">
-        <h2><img src="/images/reminder/img_contact_hedder.jpg" alt="パスワード再設定" /></h2>
+        <h2><img src={url('/images/reminder/img_contact_hedder.jpg')} alt="パスワード再設定" /></h2>
         <div className="inner">
           {done ? (
             <>

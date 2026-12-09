@@ -4,13 +4,13 @@
 // 2026-12-08 ふるやさん了承「Web予約を React+TS で作り直す（研修交流センター申込）」
 import { OldPage } from '../../components/ErrorPage'
 import { usePage } from '../../components/usePage'
-import { navigate } from '../../router'
+import { navigate, url } from '../../router'
 
 
 export function Rv0004() {
   return (
     <div id="contents">
-      <h2><img src="/images/admin/reservation/img_header_completion.jpg" alt="予約完了" /></h2>
+      <h2><img src={url('/images/admin/reservation/img_header_completion.jpg')} alt="予約完了" /></h2>
       <div className="inner">
         <h3 className="st_basic">Web予約申込みメールを受信しました。</h3>
         <p className="txt_thanks">
@@ -26,7 +26,7 @@ export function Rv0004() {
         </p>
         <div id="btn_send">
           <ul>
-            <li><a href="/admin/" onClick={(e) => { e.preventDefault(); navigate('/admin/') }}>メニューへ戻る</a></li>
+            <li><a href={url('/admin/')} onClick={(e) => { e.preventDefault(); navigate('/admin/') }}>メニューへ戻る</a></li>
           </ul>
         </div>
       </div>
@@ -40,7 +40,7 @@ export function Rv0004() {
 export function Rv0004Error() {
   const ready = usePage({ title: '施設予約完了', base: 'old', css: ['discount_completion.css'] })
   return (
-    <OldPage ready={ready} nav confirmLogout mainImg={{ src: '/images/admin/discount/img_error_header.jpg', alt: '予約申請完了' }}>
+    <OldPage ready={ready} nav confirmLogout mainImg={{ src: url('/images/admin/discount/img_error_header.jpg'), alt: '予約申請完了' }}>
       <h2 className="style1">恐れ入りますがご利用区分の確認をお願いします。</h2>
       <p className="thanks">
         操作中にご希望の区分のお申込みが重複してしまい、お客様のお申込みは承ることができませんでした。<br />
