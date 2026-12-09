@@ -239,12 +239,13 @@ class No055ShisetuKadorituController extends Controller
 
     /**
      * 現行 Math.Round((実数 / 可能数) * 100, 1, AwayFromZero).ToString("0.0") & "%"
-     * 可能数が 0 のときは現行どおり「NaN%」（実数も 0）・「∞%」（実数が 1 以上）（確認事項 73）
+     * 可能数が 0 のときは「0.0%」と出す（2026-12-09 ふるやさん決定・太田さん確認事項 No.73 のおすすめ B）。
+     * 現行との違い：現行は 0 で割るので「NaN%」（実数も 0）・「∞%」（実数が 1 以上）と出ていた
      */
     private static function rate(int $jisuu, int $kanousu): string
     {
         if ($kanousu === 0) {
-            return ($jisuu === 0 ? 'NaN' : '∞') . '%';
+            return '0.0%';
         }
 
         return number_format(round($jisuu / $kanousu * 100, 1, PHP_ROUND_HALF_UP), 1, '.', '') . '%';

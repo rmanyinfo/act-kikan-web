@@ -124,7 +124,7 @@ class No059LayoutShijiController extends Controller
      *   ・部屋が次の行と変わる行（その部屋の最後の行）で書く。書く段は「(行の番号 − 1) × 段数」
      *     （行の番号は LAY は 1 行目から、CO・KEN は日が変わると 1 に戻る）
      *   ・LAY・CO：予約番号があれば予約番号・主催者（段階 9 は催物名）・時刻（打合せ日が 0 なら担当者名）
-     *   ・CO：欄の番号は「使用日 − 対象年月日 + 1」（yyyyMMdd の数の引き算。月をまたぐと番号がずれる。現行のまま）
+     *   ・CO：欄の番号は対象年月日から何日目か（現行は yyyyMMdd の数の引き算で、月をまたぐ日が出なかった。確認事項 No.76 で直した）
      *   ・KEN：1 日目は主催者 A・P・N と **日付、2 日目からは午前だけ「**主催者AA」
      *
      * @param list<array<string, mixed>> $rows
@@ -167,8 +167,12 @@ class No059LayoutShijiController extends Controller
                     $suffix = '';
                     if ($kind === 'CO') {
                         $use = (int) ($row['使用日'] ?? 0);
-                        $suffix = (string) ($use - $base + 1);
+                        // 欄の番号＝対象年月日から何日目か（2026-12-09 ふるやさん決定・太田さん確認事項 No.76 のおすすめ B）。
+                        // 現行との違い：現行は yyyyMMdd の数の引き算（使用日 − 対象年月日 + 1）なので、月をまたぐ日は
+                        // 番号が飛んで（例：1201 − 1128 + 1 = 74）欄が無く、帳票に出なかった。日付の差で数えるので月をまたいでも出る
                         $d = self::day($use);
+                        $b = self::day($base);
+                        $suffix = (string) ($d !== null && $b !== null ? (int) $b->diff($d)->format('%r%a') + 1 : $use - $base + 1);
                         $x->cell('**日付' . $suffix, $d);
                         $x->text('**曜日' . $suffix, $d === null ? '' : self::youbi($d));
                     }
