@@ -1,0 +1,16 @@
+# WordPress（社内テストサーバー NASB の /wp/）。scripts\wp_setup.ps1 が deploy/server/wordpress/htaccess.template から作る。
+# 2026-12-09 現行の htdocs_ssl\wp\.htaccess と同じ書き換え（RewriteBase /wp/）。
+# 現行にあった php_value の行（upload_max_filesize など）は、ここでは PHP 8.5 を FastCGI で動かすので効かない。
+# 同じ値は .user.ini に書いてある（php-cgi が読む）。
+
+# BEGIN WordPress
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteBase /wp/
+RewriteRule ^index\.php$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /wp/index.php [L]
+</IfModule>
+# END WordPress

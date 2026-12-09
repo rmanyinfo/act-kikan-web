@@ -1,0 +1,30 @@
+    # ---- WordPress: the public pages of the current Web-yoyaku site, served at /wp/ ----
+    # Inserted by apache_setup.ps1 only when wp_site/wp-config.php exists (1_setup\WordPress setup, wp_setup.ps1).
+    # The files live outside the releases ("current" is replaced on every update). Own DB (act_wp), not the existing wpdb.
+    # 2026-12-09 Furuya: put the existing WordPress on NASB as it is, on the latest version (not on production).
+    Alias /wp "{{WP}}"
+    <Directory "{{WP}}">
+        Options -Indexes +FollowSymLinks
+        AllowOverride All
+        DirectoryIndex index.php
+        # Same range as the main site (in-house LAN and this server only)
+        Require ip {{LAN}} 127.0.0.1 ::1
+        <IfModule access_compat_module>
+            Order allow,deny
+            Allow from {{LAN}} 127.0.0.1 ::1
+        </IfModule>
+        # PHP 8.5 (FastCGI), not the server-wide mod_php
+        <FilesMatch "\.php$">
+            SetHandler "proxy:fcgi://127.0.0.1:{{FCGI_PORT}}/"
+        </FilesMatch>
+        # The VirtualHost sets SCRIPT_FILENAME under the Laravel public folder. Under /wp the script is in the WordPress folder,
+        # so map /wp/xxx.php to (WordPress folder)/xxx.php here (this one is evaluated after the VirtualHost one).
+        ProxyFCGISetEnvIf "reqenv('SCRIPT_NAME') =~ m#^/wp(/.*)$#" SCRIPT_FILENAME "{{WP}}$1"
+    </Directory>
+    # No PHP from the upload folder (images only)
+    <Directory "{{WP}}/wp-content/uploads">
+        <FilesMatch "\.php$">
+            SetHandler None
+            Require all denied
+        </FilesMatch>
+    </Directory>

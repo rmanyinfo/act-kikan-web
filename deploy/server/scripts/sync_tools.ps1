@@ -4,7 +4,7 @@
 #    置き場所に scripts\ がまだ無いとき（古い置き方のまま）は、サーバー更新.bat が current の版のこれを直接呼ぶ。
 #
 #    ・server.config.ps1 はサーバーに合わせて書き換えているので上書きしない（無いときだけ写す）
-#    ・apache\（Apache 設定のひな形）は current の版のものを使うので写さない
+#    ・apache\（Apache 設定のひな形）は current の版のものを使うので写さない（wordpress\ の WordPress 用のひな形も同じ。2026-12-09）
 #    ・置き場所の一番上に残っている古い bat・ps1 のうち、新しい置き場所（サブフォルダ）に同じ名前があるものは
 #      _to_delete\道具_<日時>\ へ移す（消さない。二重に残って古い方を使ってしまうのを防ぐ）
 #    ・docs\batの場所一覧.md があれば、置き場所の一番上に写す
@@ -27,10 +27,10 @@ Write-Host '=== サーバー用の道具を新しい置き場所に写す ===' -
 Write-Host "  元：$From"
 Write-Host "  先：$Base"
 
-# 写すファイル（apache\ の中は除く）
+# 写すファイル（apache\ の中は除く。wordpress\ も同じく current の版のものを scripts\wp_setup.ps1 が使うので除く。2026-12-09）
 $files = @(Get-ChildItem $From -File -Recurse | Where-Object {
     $rel = $_.FullName.Substring($From.Length).TrimStart('\')
-    -not ($rel -like 'apache\*')
+    -not ($rel -like 'apache\*') -and -not ($rel -like 'wordpress\*')
 })
 $newNames = @{}
 $copied = 0

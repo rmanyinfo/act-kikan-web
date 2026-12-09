@@ -54,6 +54,9 @@ Listen {{PORT}}
         ProxySet timeout=120
     </Proxy>
 
+    # WordPress (/wp/). Filled from httpd-act-kikan-wp.part when the WordPress copy is installed (2026-12-09); empty otherwise.
+{{WP_BLOCK}}
+
     ErrorLog "logs/act-kikan-error.log"
     CustomLog "logs/act-kikan-access.log" common
 </VirtualHost>

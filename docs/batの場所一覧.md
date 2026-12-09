@@ -31,19 +31,21 @@ bat から呼ぶ ps1 は `kikan\scripts\`・`deploy\release.ps1`・`tools\` に�
 | `1_設定用\` | `常駐登録.bat` | PHP 8.5 の FastCGI をタスクに登録するとき（管理者として実行） |
 | `1_設定用\` | `置き場所を移す.bat` | 置き場所のフォルダごと移すとき（管理者として実行） |
 | `1_設定用\` | `Web予約の設定を足す.bat` | Web予約（/yoyaku/）を載せるとき、`shared\.env` に DB 名・書き込み・メールはログだけ・定時バッチ止め・暗号の鍵を足す（2026-12-09。`docs\サーバー配置手順.md` の 9-4.） |
+| `1_設定用\` | `WordPressを載せる.bat` | 現行 Web予約の公開ページ（WordPress）を 8081 の /wp/ に載せるとき（管理者として実行。最新版の本体＋現行の wp-content を wp_site に置き、DB act_wp を作り、Apache に /wp/ を足す。メール・自動更新・外部への通信は止める。2026-12-09。`docs\サーバー配置手順.md` の 9-5.） |
 | `2_困ったとき\` | `前の版に戻す.bat` | 新しい版で困ったとき、1つ前の版に戻す |
 | `2_困ったとき\` | `設定だけ反映.bat` | `shared\.env` を直したとき（版は替えない） |
 | `2_困ったとき\` | `Apache設定を戻す.bat` | Apache が起動しない・既存のサイトがおかしいとき（管理者として実行） |
 | `2_困ったとき\` | `DB入れ直し.bat` | 共用 DB（act_kikan）を架空データのダンプから作り直すとき |
 | `2_困ったとき\` | `Web予約DB入れ直し.bat` | Web予約の DB（act_webyoyaku）を架空データのダンプ（web_actdb2022_kakuu_*.dump）から作る・作り直すとき（2026-12-09） |
 | `2_困ったとき\` | `Web予約テストIDを入れる.bat` | Web予約の架空データ（act_webyoyaku）の利用者 1 人と Web管理の ID 1 つに、ログインを試すテスト用パスワードを入れる（2026-12-09）。act_webyoyaku 以外の DB なら何も書かずに止まる。パスワードは `作業\架空データ\ログイン用_テスト.txt` |
+| `2_困ったとき\` | `WordPressDB入れ直し.bat` | WordPress（/wp/）の DB（act_wp）を作り直すとき。今の wpdb から写しを取る（wpdb は読むだけ）かダンプのファイルから入れ、URL を置き換える。前のテーブルは act_wp_old_<日時> に残す（2026-12-09。`docs\サーバー配置手順.md` の 9-5.） |
 | `3_本物データ\` | `本物データを入れる.bat` | 本番のバックアップを別の DB（act_kikan_honban）に入れて、Web 版を本物データに切り替えるとき（2026-12-07。`docs\本物データで見る手順.md`） |
 | `3_本物データ\` | `本物データに切り替える.bat` | 入れてある本物データに、Web 版の見る先を切り替えるとき |
 | `3_本物データ\` | `架空データに戻す.bat` | Web 版の見る先を架空データ（act_kikan）に戻すとき（本物データの DB は残る） |
 
 - `server.config.ps1`（サーバーの設定）は一番上のまま。`サーバー更新.bat` は上書きしない。
 - ps1 一式は `scripts\`（bat から呼ぶ。直接は使わない）。
-- 一番上にあってよいフォルダ・ファイル：`current`（配信中の版）・`releases`（展開した版）・`incoming`（zip を置く）・`shared`（.env）・`php`・`log`・`_to_delete`・`db_reload.log`（DB入れ直し.bat の記録。想定どおり）。
+- 一番上にあってよいフォルダ・ファイル：`current`（配信中の版）・`releases`（展開した版）・`incoming`（zip を置く）・`shared`（.env）・`php`・`log`・`_to_delete`・`db_reload.log`（DB入れ直し.bat の記録。想定どおり）・`wp_site`（WordPress。2026-12-09）・`wp_site_old_<日時>`（置き直す前の WordPress）・`wp_db_reload.log`（WordPressDB入れ直し.bat の記録）。
 - 一番上の `apache\` は使っていない（Apache の設定は `current\deploy\server\apache\` のひな形から作る）。最初の配置で写したものが残っているだけなので、あっても害はない。
 - 開発用 PC の bat（`画面ビルド.bat`・`Apache開発設定.bat` など）が一番上にあれば、`サーバー更新.bat` が `_to_delete` へ移す（2026-12-03）。
 - 入れ終わった zip が `incoming` に残っていて `サーバー更新.bat` を実行したときは、「もう入っています。何もしなくて大丈夫です」と出て道具の並べ直しだけ行う（2026-12-03）。

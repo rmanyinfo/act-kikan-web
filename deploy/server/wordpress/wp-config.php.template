@@ -1,0 +1,59 @@
+<?php
+/**
+ * WordPress の設定（社内テストサーバー NASB の /wp/。現行 Web予約の公開ページの写し）
+ *
+ * このファイルは 1_設定用\WordPressを載せる.bat（scripts\wp_setup.ps1）が、
+ * リポジトリの deploy/server/wordpress/wp-config.php.template から作ったものです（{{DATE}}）。
+ * DB のパスワードと鍵はこのサーバーの中だけにあります。Git・zip・メール・チャットに出さないでください。
+ *
+ * 2026-12-09 ふるやさん決定：WordPress は作り直さず、最新版にしてそのまま NASB に載せる（本番には上げない）。
+ *   既存のサイト（htdocs_ssl\wp・DB wpdb）とは別の DB（act_wp）・別のフォルダ（htdocs_kikan\wp_site）で動かす。
+ *   NASB はテストサーバーなので、メール・自動更新・外部への通信・WP-Cron は止める（下と mu-plugins\act-nasb-test.php）。
+ */
+
+// ---- DB（MySQL 8。既存の wpdb ではなく、この写し専用の DB とユーザー） ----
+define( 'DB_NAME', '{{DB_NAME}}' );
+define( 'DB_USER', '{{DB_USER}}' );
+define( 'DB_PASSWORD', '{{DB_PASSWORD}}' );
+define( 'DB_HOST', '{{DB_HOST}}' );
+define( 'DB_CHARSET', 'utf8mb4' );
+define( 'DB_COLLATE', '' );
+
+// ---- ログインの Cookie などに使う鍵（このサーバーで作った乱数。現行のサイトとは別） ----
+define( 'AUTH_KEY',         '{{KEY1}}' );
+define( 'SECURE_AUTH_KEY',  '{{KEY2}}' );
+define( 'LOGGED_IN_KEY',    '{{KEY3}}' );
+define( 'NONCE_KEY',        '{{KEY4}}' );
+define( 'AUTH_SALT',        '{{KEY5}}' );
+define( 'SECURE_AUTH_SALT', '{{KEY6}}' );
+define( 'LOGGED_IN_SALT',   '{{KEY7}}' );
+define( 'NONCE_SALT',       '{{KEY8}}' );
+
+// 現行の DB と同じ接頭辞（ダンプをそのまま入れるため）
+$table_prefix = 'wp_';
+
+// ---- テストサーバーとしての止め（2026-12-09） ----
+// テスト用の環境だと WordPress に伝える（プラグインが本番向けの動きをしないように）
+define( 'WP_ENVIRONMENT_TYPE', 'staging' );
+// 本体・プラグイン・テーマ・翻訳の自動更新をしない（版は手で入れた 7.x のまま）
+define( 'AUTOMATIC_UPDATER_DISABLED', true );
+define( 'WP_AUTO_UPDATE_CORE', false );
+// 外部への通信（更新の確認・ピンバック・Akismet・UpdraftPlus のリモート保存など）を全部止める。
+// 許可する先は無し（WP_ACCESSIBLE_HOSTS を書かない）。このサーバー自身（localhost）への通信だけは WordPress が通す
+define( 'WP_HTTP_BLOCK_EXTERNAL', true );
+// WP-Cron（画面を開いたときに裏で動く定時処理。UpdraftPlus の定時バックアップなど）を動かさない
+define( 'DISABLE_WP_CRON', true );
+// 管理画面からテーマ・プラグインのソースを書き換える画面を出さない
+define( 'DISALLOW_FILE_EDIT', true );
+// 画面にエラーを出さない（ログは PHP の設定どおり）。debug.log は公開フォルダの中にできるので作らない
+define( 'WP_DEBUG', false );
+define( 'WP_DEBUG_LOG', false );
+define( 'WP_DEBUG_DISPLAY', false );
+
+/* 編集はここまで */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', __DIR__ . '/' );
+}
+
+require_once ABSPATH . 'wp-settings.php';

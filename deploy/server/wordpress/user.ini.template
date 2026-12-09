@@ -1,0 +1,7 @@
+; WordPress（NASB の /wp/）だけに効く PHP の設定。php-cgi（FastCGI）が読む。scripts\wp_setup.ps1 が置く。
+; 2026-12-09 現行の htdocs_ssl\wp\.htaccess の php_value と同じ値（写真のアップロード・管理画面の重い処理のため）
+upload_max_filesize = 128M
+post_max_size = 128M
+memory_limit = 256M
+max_execution_time = 300
+max_input_time = 300

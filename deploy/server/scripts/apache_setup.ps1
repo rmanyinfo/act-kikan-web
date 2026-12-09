@@ -58,7 +58,15 @@ if (Test-Path $ACT_CONF) {
     Write-Host "前の設定を控えました：$ACT_CONF.bak_$stamp"
 }
 $fw = { param($p) $p -replace '\\', '/' }
-$text = (Get-Content $tpl -Raw).Replace('{{PORT}}', [string]$PORT).Replace('{{PUBLIC}}', (& $fw $public)).Replace('{{FCGI_PORT}}', [string]$FCGI_PORT).
+# WordPress（/wp/）：1_設定用\WordPressを載せる.bat で $WP_DIR に置いてあるときだけ、/wp/ の設定（httpd-act-kikan-wp.part）を入れる
+#   置いていなければ空（今までと同じ設定）。2026-12-09 ふるやさん決定：WordPress は最新版にしてそのまま NASB に載せる
+$wpBlock = ''
+$wpPart = Join-Path $CURRENT 'deploy\server\apache\httpd-act-kikan-wp.part'
+if ((Test-Path (Join-Path $WP_DIR 'wp-config.php')) -and (Test-Path $wpPart)) {
+    $wpBlock = (Get-Content $wpPart -Raw).TrimEnd().Replace('{{WP}}', (& $fw $WP_DIR))
+    Write-Host "WordPress：$WP_DIR を /wp/ で出します"
+}
+$text = (Get-Content $tpl -Raw).Replace('{{WP_BLOCK}}', $wpBlock).Replace('{{PORT}}', [string]$PORT).Replace('{{PUBLIC}}', (& $fw $public)).Replace('{{FCGI_PORT}}', [string]$FCGI_PORT).
     Replace('{{PHP}}', (& $fw (Split-Path $PHP))).Replace('{{LAN}}', $LAN).Replace('{{DATE}}', (Get-Date -Format 'yyyy-MM-dd HH:mm'))
 [IO.File]::WriteAllText($ACT_CONF, $text, [Text.Encoding]::ASCII)
 Write-Host "作りました：$ACT_CONF"

@@ -97,6 +97,31 @@ Show 'Apache の再起動' ($pend -ne $true) $pendMsg '1_設定用\Apache設定.
 $fw = Get-NetFirewallPortFilter -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq "$PORT" } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' -and $_.Action -eq 'Allow' }
 Show "受信規則（$PORT）" ($null -ne $fw) $(if ($fw) { ($fw | Select-Object -First 1).DisplayName } else { 'なし' }) 'docs の 4章（ファイアウォール）'
 Write-Host ''
+# WordPress（/wp/。現行 Web予約の公開ページの写し）。2026-12-09 ふるやさん決定：最新版にしてそのまま NASB に載せる
+#   載せていなければ「まだ」と出すだけ（要確認にしない）。載せていれば、既存の DB（wpdb）を見ていないか・メールの止めがあるかを見る
+Write-Host '=== 3-2. WordPress（/wp/） ===' -ForegroundColor Cyan
+$wpCfg = Join-Path $WP_DIR 'wp-config.php'
+if (-not (Test-Path $wpCfg)) {
+    Show 'WordPress' $true 'まだ（載せるときは 1_設定用\WordPressを載せる.bat）' ''
+} else {
+    $wpDb = ((Get-Content $wpCfg -Encoding UTF8) | Where-Object { $_ -match "define\(\s*'DB_NAME'\s*,\s*'([^']*)'" } | Select-Object -First 1) -replace "^.*'DB_NAME'\s*,\s*'([^']*)'.*$", '$1'
+    Show 'WordPress の DB' ($wpDb -ne '' -and $wpDb -ne 'wpdb') $wpDb 'この写し専用の act_wp にする（既存のサイトの wpdb は使わない）'
+    $mu = Test-Path (Join-Path $WP_DIR 'wp-content\mu-plugins\act-nasb-test.php')
+    Show 'WordPress メールの止め' $mu $(if ($mu) { 'あり（mu-plugins\act-nasb-test.php）' } else { 'なし（メールが送られる）' }) '1_設定用\WordPressを載せる.bat をやり直す'
+    if (Test-Path $PHP) {
+        $my = (& $PHP -r "echo extension_loaded('mysqli') ? 1 : 0;") -eq '1'
+        Show 'WordPress PHP の mysqli' $my $(if ($my) { '有効' } else { '無効' }) "$(Split-Path $PHP)\php.ini の ;extension=mysqli の ; を消し、2_困ったとき\設定だけ反映.bat"
+    }
+    $al = (Test-Path $ACT_CONF) -and ((Get-Content $ACT_CONF) -match '^\s*Alias /wp ')
+    Show 'WordPress Apache の /wp/' ([bool]$al) $(if ($al) { 'あり' } else { 'なし' }) '1_設定用\Apache設定.bat（管理者で実行）→ 再起動に y'
+    if ($al) {
+        # WordPress は自分の URL（例 http://192.168.12.12:8081/wp/）へ 301 で送り直すことがあるので、200 と 301 を OK にする
+        $wst = (Get-SiteStatus @("http://127.0.0.1:$PORT/wp/"))["http://127.0.0.1:$PORT/wp/"]
+        Show 'WordPress の応答' ($wst -in @('200', '301')) $wst "$APACHE_ROOT\logs\act-kikan-error.log を確かめる"
+    }
+}
+
+Write-Host ''
 Write-Host '=== 4. 配信している版 ===' -ForegroundColor Cyan
 $cur = $null
 if (Test-Path $CURRENT) { $cur = (Get-Item $CURRENT).Target; if ($cur -is [array]) { $cur = $cur[0] } }

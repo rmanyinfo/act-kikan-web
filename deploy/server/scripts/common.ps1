@@ -3,6 +3,12 @@
 #  2026-12-02 古屋さん依頼「社内サーバーに Web 版を載せて太田さんが見られるようにする」
 # ============================================================
 
+# WordPress（/wp/。現行 Web予約の公開ページの写し）の置き場所と、その材料の置き場所
+#   server.config.ps1 はサーバー更新で上書きしないので、既定はここに書く（server.config.ps1 に書けばそちらが優先）
+#   リリース（current）の外に置くので、サーバー更新では消えない。2026-12-09 ふるやさん決定：WordPress は最新版にしてそのまま NASB に載せる
+if (-not $WP_DIR) { $WP_DIR = Join-Path $BASE 'wp_site' }
+if (-not $WP_PKG_DIR) { $WP_PKG_DIR = 'C:\act-kikan-dump\wordpress' }   # WordPress の zip・wp-cli.phar（公開フォルダ C:\Apache24 の外）
+
 function Step([string]$title) { Write-Host ''; Write-Host "=== $title ===" -ForegroundColor Cyan }
 
 function Fail([string]$msg) {
