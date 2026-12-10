@@ -8,6 +8,9 @@
 #   リリース（current）の外に置くので、サーバー更新では消えない。2026-12-09 ふるやさん決定：WordPress は最新版にしてそのまま NASB に載せる
 if (-not $WP_DIR) { $WP_DIR = Join-Path $BASE 'wp_site' }
 if (-not $WP_PKG_DIR) { $WP_PKG_DIR = 'C:\act-kikan-dump\wordpress' }   # WordPress の zip・wp-cli.phar（公開フォルダ C:\Apache24 の外）
+# WordPress の写しの住所（初回確認の「WordPress の応答」で使う。DB の siteurl が読めないときの予備。server.config.ps1 に書けばそちらが優先）
+#   2026-12-10：NASB の中から 127.0.0.1 で開くと Timeout になった（別の PC からは開ける）ので、WordPress 自身の住所で開くようにした
+if (-not $WP_URL) { $WP_URL = "http://192.168.12.12:$PORT/wp/" }
 
 function Step([string]$title) { Write-Host ''; Write-Host "=== $title ===" -ForegroundColor Cyan }
 
@@ -139,7 +142,8 @@ function Restart-Serve {
 }
 
 # 既存のサイトの応答（Apache の再起動の前後で比べる）。名前のサイトは 127.0.0.1 に Host を付けて聞く。証明書は見ない（応答だけ確かめる）
-function Get-SiteStatus([string[]]$urls) {
+#   $timeoutSec：待つ秒数（既定 10 秒。WordPress は初回の表示が遅いことがあるので長めに渡す）
+function Get-SiteStatus([string[]]$urls, [int]$timeoutSec = 10) {
     [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11 -bor [Net.SecurityProtocolType]::Tls
     $out = [ordered]@{}
@@ -148,7 +152,8 @@ function Get-SiteStatus([string[]]$urls) {
         $ip = if ($uri.HostNameType -eq 'IPv4') { $uri.Host } else { '127.0.0.1' }
         $req = [Net.HttpWebRequest]::Create("$($uri.Scheme)://${ip}:$($uri.Port)$($uri.PathAndQuery)")
         $req.Host = $uri.Host
-        $req.Timeout = 10000
+        $req.Timeout = $timeoutSec * 1000
+        $req.ReadWriteTimeout = $timeoutSec * 1000
         $req.AllowAutoRedirect = $false
         try { $r = $req.GetResponse(); $out[$u] = [string][int]$r.StatusCode; $r.Close() }
         catch [Net.WebException] { $out[$u] = if ($_.Exception.Response) { [string][int]$_.Exception.Response.StatusCode } else { "エラー：$($_.Exception.Status)" } }

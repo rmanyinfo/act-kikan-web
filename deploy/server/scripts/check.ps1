@@ -119,9 +119,24 @@ if (-not (Test-Path $wpCfg)) {
     $al = (Test-Path $ACT_CONF) -and ((Get-Content $ACT_CONF) -match '^\s*Alias /wp ')
     Show 'WordPress Apache の /wp/' ([bool]$al) $(if ($al) { 'あり' } else { 'なし' }) '1_設定用\Apache設定.bat（管理者で実行）→ 再起動に y'
     if ($al) {
-        # WordPress は自分の URL（例 http://192.168.12.12:8081/wp/）へ 301 で送り直すことがあるので、200 と 301 を OK にする
-        $wst = (Get-SiteStatus @("http://127.0.0.1:$PORT/wp/"))["http://127.0.0.1:$PORT/wp/"]
-        Show 'WordPress の応答' ($wst -in @('200', '301')) $wst "$APACHE_ROOT\logs\act-kikan-error.log を確かめる"
+        # 2026-12-10：NASB の中から http://127.0.0.1:8081/wp/ を開くと Timeout になった（別の PC からは即表示・エラーログに記録なし）。
+        #   127.0.0.1 ではなく WordPress 自身の住所（DB の siteurl → 無ければ server.config.ps1 の $WP_URL）で開く。
+        #   リダイレクトは追わず、200・301・302 を OK にする。待つのは 20 秒まで
+        $wpUrl = ''
+        $phar = Join-Path $WP_PKG_DIR 'wp-cli.phar'
+        if ((Test-Path $PHP) -and (Test-Path $phar)) {
+            $o = @(& $PHP $phar "--path=$WP_DIR" '--skip-plugins' '--skip-themes' 'option' 'get' 'siteurl' 2>$null)
+            if ($LASTEXITCODE -eq 0) { $wpUrl = (($o | ForEach-Object { "$_" }) | Where-Object { $_ -match '^https?://' } | Select-Object -Last 1) }
+        }
+        $wpFrom = 'WordPress の siteurl'
+        if (-not $wpUrl) { $wpUrl = $WP_URL; $wpFrom = 'server.config.ps1 の $WP_URL' }
+        $wpUrl = ([string]$wpUrl).Trim().TrimEnd('/') + '/'
+        $wst = (Get-SiteStatus @($wpUrl) 20)[$wpUrl]
+        $wOk = $wst -in @('200', '301', '302')
+        $wHint = if ($wst -match 'Timeout') {
+            "20 秒待っても返事がありませんでした。別の PC のブラウザで $wpUrl が開けるなら問題ありません（このサーバーの中から自分の住所を開くと遅いことがあります）。開けないときは $APACHE_ROOT\logs\act-kikan-error.log を確かめる"
+        } else { "別の PC のブラウザで $wpUrl を開いて確かめる。開けないときは $APACHE_ROOT\logs\act-kikan-error.log を確かめる" }
+        Show 'WordPress の応答' $wOk "$wst（$wpUrl。$wpFrom）" $wHint
     }
 }
 
