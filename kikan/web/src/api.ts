@@ -31,7 +31,7 @@ function xsrfToken(): string {
   return hit ? decodeURIComponent(hit.substring('XSRF-TOKEN='.length)) : ''
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, retried = false): Promise<T> {
   let res: Response
   try {
     res = await fetch(`/api${path}`, {
@@ -56,6 +56,12 @@ async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: strin
   if (!res.ok) {
     if (data?.messages?.length) {
       throw new ApiError(data.messages, data.focus ?? null)
+    }
+    if (res.status === 419 && method !== 'GET' && !retried) {
+      // CSRF の合言葉が古い（419）ときは、GET で新しい合言葉の Cookie を受け取り直して 1 回だけ送り直す。
+      // 2026-12-10 太田さんの動作検証（入金確定の「選択除外」で「画面の有効期限が切れました」）
+      await fetch('/api/auth/me', { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } }).catch(() => null)
+      return request<T>(method, path, body, true)
     }
     if (res.status === 419) {
       throw new ApiError([{ title: '統合メニュー', message: '画面の有効期限が切れました。もう一度操作してください。' }])

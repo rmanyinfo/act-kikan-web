@@ -220,7 +220,9 @@ export default function No008ShisetuYoyaku({ user, yoyano: initYoyano = '', kokc
   const reloadBiko = async (o: string, d: boolean) => {
     if (!y) return
     try {
-      const r = await apiGet<{ biko1: string }>(`${API}/biko?yoyano=${y.yoyano}&outai=${o || 0}&desc=${d ? 1 : 0}`)
+      // 応対区分は "00" のような 0 付きのコード。そのまま送ると数でないとされ 422 になった（戻る・子画面を閉じたときの読み直し）。数にして送る
+      // 2026-12-10 太田さんの動作検証（施設予約で戻っただけで「送った値の形が正しくありません（項目：outai）」）
+      const r = await apiGet<{ biko1: string }>(`${API}/biko?yoyano=${y.yoyano}&outai=${Number(o) || 0}&desc=${d ? 1 : 0}`)
       setBiko1(r.biko1)
     } catch (e) {
       fail(e)

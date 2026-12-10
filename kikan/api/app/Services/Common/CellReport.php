@@ -194,6 +194,7 @@ class CellReport
                 // 2026-12-09 太田さんの動作検証（予約詳細の打合せ「不要な改行が多い」）：DB の改行は CR+LF（現行の画面で入れたもの）。
                 // そのまま書くと Excel は CR と LF を 2 つの改行にして、行の間が 1 行ずつ空いていた。LF だけにする（現行の帳票と同じ見え方）
                 $cell->setValue(is_string($value) ? str_replace("\r\n", "\n", $value) : $value);
+                self::wrapIfMultiline($cell, $value);
             }
             if ($shrink) {
                 $cell->getStyle()->getAlignment()->setShrinkToFit(true)->setWrapText(true);
@@ -214,7 +215,20 @@ class CellReport
         foreach ($this->markersAll[$this->sheetProto][$name] as $pos) {
             $cell = $this->sheet->getCell([$pos[0] + $dx, $pos[1] + $dy]);
             $cell->setValueExplicit(str_replace("\r\n", "\n", $value ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING); // CR+LF は LF に（cell と同じ）
+            self::wrapIfMultiline($cell, $value);
             $this->filled[$cell->getCoordinate()] = true;
+        }
+    }
+
+    /**
+     * 改行の入った文字を書いたセルは「折り返して全体を表示」にする。
+     * 前は Excel で開くと 1 行のまま見え、セルをダブルクリックすると 2 段になった（現行の帳票は開いたときから 2 段）。
+     * 2026-12-10 太田さんの動作検証（予約詳細の鍵使用書「請求額（予定）」）
+     */
+    private static function wrapIfMultiline(\PhpOffice\PhpSpreadsheet\Cell\Cell $cell, mixed $value): void
+    {
+        if (is_string($value) && str_contains($value, "\n") && ! $cell->getStyle()->getAlignment()->getWrapText()) {
+            $cell->getStyle()->getAlignment()->setWrapText(true);
         }
     }
 
