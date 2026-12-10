@@ -33,7 +33,7 @@
 | 91 | `php artisan webyoyaku:no091-akisuu-rebuild [--dry-run] [--date=YYYYMMDD]` | `No091_092AkisuuService.php` の `rebuild` | `No091_092AkisuuWebRepository.php`・`…KikanRepository.php` | `…/Batch/No091_092/` |
 | 92 | `php artisan webyoyaku:no092-akisuu-shift [--dry-run] [--date=YYYYMMDD]` | 同じ Service の `shift` | 同上 | 同上 |
 | 93 | `php artisan webyoyaku:no093-kokyaku-sync [--dry-run]` | `No093KokyakuSyncService.php` | `No093KokyakuSyncWebRepository.php`・`…KikanRepository.php` | `…/Batch/No093/` |
-| 21 | （画面は別。今回はバッチの所だけ）「現在数で更新」＝ No.91。Web管理に画面を作るときは `BatchRunner` から `No091_092AkisuuService::rebuild` を呼ぶ（同じロック・ログ） | － | － | － |
+| 21 | 画面は 2026-12-10 に `/manage/chokuzen/` へ移した（`docs/web予約/画面/No021_直前割引予約管理.md`）。「現在数で更新」＝ No.91 を `BatchRunner` から `No091_092AkisuuService::rebuild` で呼ぶ（同じロック・ログ） | － | － | － |
 
 - コマンドの入口は `app/Console/Commands/WebYoyaku/`（共通の型 `WebYoyakuBatchCommand.php`）。重ねて動かさない・dry-run・書き込みの許可・ログは `Services/WebYoyaku/Batch/BatchRunner.php`・`BatchLog.php`。
 - ロックの名前：No.90＝`no090`、No.91・92＝`akisuu`（同じ表を作るので共通）、No.93＝`no093`。前の回が動いていれば「前の回がまだ終わっていない」とログに書いて何もしない。

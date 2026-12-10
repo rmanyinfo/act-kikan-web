@@ -25,7 +25,7 @@
 - 現行の `dispErrorPage`（error_wm.tpl）は `components/ErrorPage.tsx`（画面の中から `useErrorPage()` で切り替える。古い作りの css）。
 - 画面ごとの css（`login_rwd.css` など）は、開いた画面のぶんだけ `<link>` で読む（`components/usePage.ts`）。共通の `common_rwd.css`（古い作りの画面は `style.css`）もここで読む。
 - URL：`/`（空き室情報）・`/search/`・`/calendar/`・`/facility/` も作った。
-- Web管理（職員用）は `/manage/`（現行と同じ）。入力の吹き出しは `components/ValidationPrompt.tsx`（現行 validationEngine）、日付の選択は `components/DatePicker.tsx`（現行 jQuery UI datepicker）。
+- Web管理（職員用）は `/manage/`（現行と同じ）。No.21 直前割引予約管理（現行は Windows の画面）は `/manage/chokuzen/`（[No021_直前割引予約管理.md](No021_直前割引予約管理.md)。2026-12-10）。入力の吹き出しは `components/ValidationPrompt.tsx`（現行 validationEngine）、日付の選択は `components/DatePicker.tsx`（現行 jQuery UI datepicker）。
 
 ## DB
 

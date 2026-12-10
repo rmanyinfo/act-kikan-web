@@ -603,4 +603,15 @@ Route::prefix('webyoyaku')->group(function () {
         Route::get('/no136/init', [\App\Http\Controllers\WebYoyaku\No133KanriController::class, 'haisinInit']);
         Route::post('/no137/haisin', [\App\Http\Controllers\WebYoyaku\No133KanriController::class, 'haisin']);
     });
+
+    // No.21 直前割引予約管理（職員用。現行は Windows の画面 actcity.exe。画面は /manage/chokuzen/）。ログインは Web管理と同じ
+    // 2026-12-10 ふるやさん「そっちでできるものはやって」
+    Route::post('/no021/auth', [\App\Http\Controllers\WebYoyaku\No021ChokuzenController::class, 'auth']);
+    Route::middleware(\App\Http\Middleware\EnsureWebKanriLoggedIn::class)->group(function () {
+        Route::get('/no021/akisuu', [\App\Http\Controllers\WebYoyaku\No021ChokuzenController::class, 'akisuu']);
+        Route::post('/no021/akisuu', [\App\Http\Controllers\WebYoyaku\No021ChokuzenController::class, 'akisuuUpdate']);
+        Route::post('/no021/genzai', [\App\Http\Controllers\WebYoyaku\No021ChokuzenController::class, 'genzai']);
+        Route::post('/no021/kokyaku/search', [\App\Http\Controllers\WebYoyaku\No021ChokuzenController::class, 'search']);
+        Route::post('/no021/kokyaku/update', [\App\Http\Controllers\WebYoyaku\No021ChokuzenController::class, 'update']);
+    });
 });
