@@ -46,5 +46,16 @@ return [
     // routes/console.php のスケジュール（schedule:run）にバッチを載せるか。既定は false（載せない）。
     // 現行の exe（タスクスケジューラ）と両方が動くと二重に登録されるので、切り替えの日に現行のタスクを止めてから true にする。
     'batch_schedule' => (bool) env('WEBYOYAKU_BATCH_SCHEDULE', false),
+    // 定時の時刻（routes/console.php）。2026-12-10 ふるやさん「.env で変えられるように」。
+    // 既定は今の仮の時刻。本番の時刻と No.93（CusSyncProg）が今も動いているかは太田さん回答待ち（確認事項 Excel「Web予約用」W-1・W-2）。
+    //   no090_every_min … No.90 を何分おきに動かすか（1〜59。60 を割り切れる数がよい：1・2・3・4・5・6・10・12・15・20・30）
+    //   no092_at・no091_at・no093_at … 毎日動かす時刻（HH:MM。No.91 は No.92 のあとにする）
+    //   no093_enabled … No.93 を載せるか（現行で動いていなければ false）
+    // 形の正しくない値は既定に戻す（routes/console.php）。
+    'batch_no090_every_min' => (int) env('WEBYOYAKU_BATCH_NO090_EVERY_MIN', 5),
+    'batch_no092_at' => (string) env('WEBYOYAKU_BATCH_NO092_AT', '00:05'),
+    'batch_no091_at' => (string) env('WEBYOYAKU_BATCH_NO091_AT', '00:10'),
+    'batch_no093_at' => (string) env('WEBYOYAKU_BATCH_NO093_AT', '01:00'),
+    'batch_no093_enabled' => (bool) env('WEBYOYAKU_BATCH_NO093_ENABLED', true),
 
 ];

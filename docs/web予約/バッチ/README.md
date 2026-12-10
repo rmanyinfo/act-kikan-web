@@ -39,7 +39,24 @@
 - ロックの名前：No.90＝`no090`、No.91・92＝`akisuu`（同じ表を作るので共通）、No.93＝`no093`。前の回が動いていれば「前の回がまだ終わっていない」とログに書いて何もしない。
 - ログ：`kikan/api/storage/logs/webyoyaku_batch-YYYYMMDD.log`（件数・書いた中身・エラー）。メールは `webyoyaku_mail-YYYYMMDD.log`（`WEBYOYAKU_MAIL_SEND=false` の間は送らずにログだけ）。
 - `.env` に足したもの：`WEBYOYAKU_BATCH_MAIL_TO`（No.90 のメールの宛先＝現行 ini の `ml1`。空なら `WEBYOYAKU_ADMIN_PRINT_EMAIL`）・`WEBYOYAKU_BATCH_SCHEDULE`（既定 false）。
-- 定時：`kikan/api/routes/console.php`（`WEBYOYAKU_BATCH_SCHEDULE=true` のときだけ載る。時刻は仮）。サーバーへの登録は `deploy/server/1_設定用/定時バッチ登録.bat`（**用意だけ。まだ登録していない**）。
+- 定時：`kikan/api/routes/console.php`（`WEBYOYAKU_BATCH_SCHEDULE=true` のときだけ載る。時刻は `.env` で変えられる。下の表）。サーバーへの登録は `deploy/server/1_設定用/定時バッチ登録.bat`（**用意だけ。まだ登録していない**）。
+
+
+### 定時の時刻の設定（`.env`。2026-12-10 ふるやさん「.env で変えられるように」）
+
+書かなければ既定（今の仮の時刻）。本番の時刻と No.93（CusSyncProg）が今も動いているかは**太田さん回答待ち**（確認事項 Excel「Web予約用」W-1・W-2）。分かったら `shared\.env` に書いて「2_困ったとき\設定だけ反映.bat」で効く（プログラムの直しは要らない）。
+
+| 設定 | 既定 | 中身 |
+|---|---|---|
+| `WEBYOYAKU_BATCH_NO090_EVERY_MIN` | `5` | No.90 を何分おきに動かすか（1〜59。60 を割り切れる数がよい。範囲の外なら 5） |
+| `WEBYOYAKU_BATCH_NO092_AT` | `00:05` | No.92（1 日ずらす）を毎日動かす時刻（HH:MM） |
+| `WEBYOYAKU_BATCH_NO091_AT` | `00:10` | No.91（作り直す）を毎日動かす時刻。**No.92 より後にする** |
+| `WEBYOYAKU_BATCH_NO093_AT` | `01:00` | No.93（顧客同期）を毎日動かす時刻 |
+| `WEBYOYAKU_BATCH_NO093_ENABLED` | `true` | No.93 を載せるか（現行で動いていなければ `false`） |
+
+- どれも `WEBYOYAKU_BATCH_SCHEDULE=true` のときだけ意味がある（NASB は false の決まり）。
+- 時刻の形が正しくない（例 `25:00`）ときは、その 1 本だけ既定の時刻に戻す（スケジュール全体は止めない）。
+- 効いているかは `php artisan schedule:list` で見られる（`WEBYOYAKU_BATCH_SCHEDULE=true` のとき）。
 
 ### 作るときに決めたこと（仮決め・案から細かくしたところ）
 
@@ -66,7 +83,7 @@
 
 > 12/9 ふるやさん：本番には上げない。NASB はテストサーバー。今は NASB（`WEBYOYAKU_BATCH_SCHEDULE=false`。定時では動かさず、手で `--dry-run` だけ）に載せるところまで（`docs/サーバー配置手順.md` の 9-4.）。以下は本番に上げると決まったときの手順。
 
-1. 先に決めること（下の「先に決めること」1・2）：現行の 4 本の動く時刻（No.93 は今も動いているか）→ `routes/console.php` の時刻を合わせる。メールの宛先（`WEBYOYAKU_BATCH_MAIL_TO`）。
+1. 先に決めること（下の「先に決めること」1・2）：現行の 4 本の動く時刻（No.93 は今も動いているか）→ `.env` の `WEBYOYAKU_BATCH_NO09x_*` に書く（上の「定時の時刻の設定」）。メールの宛先（`WEBYOYAKU_BATCH_MAIL_TO`）。
 2. サーバーの `shared\.env`：`WEBYOYAKU_ALLOW_WRITE=true`・`WEBYOYAKU_MAIL_SEND=true`（と `MAIL_*`）・`WEBYOYAKU_BATCH_MAIL_TO`・`WEB_DB_*`（本物の Web予約 DB。act_app に書き込みの権限が要る）。
 3. 切り替えの前に、サーバーで 4 本を `--dry-run` で動かし、ログ（`webyoyaku_batch-YYYYMMDD.log`）の件数が変でないか見る。
 4. **現行の exe のタスク（ResUpdateProc・ResInfCnvProc・ResInfCnvBAProc・CusSyncProg）を止める**（両方が動くと No.90 が二重に登録する）。actcity の「現在数で更新」も使わないよう伝える（exe の No.91 が動くため）。
