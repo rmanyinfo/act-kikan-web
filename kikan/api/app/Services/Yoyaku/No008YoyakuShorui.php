@@ -140,7 +140,7 @@ class No008YoyakuShorui
             $x->cell('**担当者', $h['tanto']);
         }
         $x->cell('**顧客TEL', $k['電話番号'] ?? null);
-        $x->cell('**顧客FAX', $k['FAX番号'] ?? null);
+        $x->cell('**顧客FAX', $k['FAX番号'] ?? $k['fax番号'] ?? null);
         $x->cell('**顧客携帯', $k['携帯番号'] ?? null);
         $x->cell('**メールアドレス', $k['メールアドレス1'] ?? null);
         $x->cell('**催事名称', $k['催物名'] ?? null);
@@ -212,7 +212,7 @@ class No008YoyakuShorui
         }
         $x->cell('**送付枚数', (string) $pp);
         $x->cell('**催事名称', $k['催物名'] ?? null);
-        $x->cell('**FAX', $k['FAX番号'] ?? null);
+        $x->cell('**FAX', $k['FAX番号'] ?? $k['fax番号'] ?? null);
 
         $p = 1;
         $y = 0;

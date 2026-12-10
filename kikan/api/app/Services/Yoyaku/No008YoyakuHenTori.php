@@ -194,7 +194,7 @@ class No008YoyakuHenTori
         $s = static fn (string $c): string => (string) ($k[$c] ?? '');
         $x->cell('**団体名', $s('顧客名'));
         $x->cell('**団体連絡者名', $s('顧客名') . '　' . $s('連絡者名') . '　様');
-        $x->cell('**FAX', $k['FAX番号'] ?? null);
+        $x->cell('**FAX', $k['FAX番号'] ?? $k['fax番号'] ?? null);
         $x->cell('**EMAIL', $k['メールアドレス1'] ?? null);
         $kigen = DateTimeImmutable::createFromFormat('!Ymd', $h['kigen']);
         $x->cell('**期日', $kigen === false ? null : $kigen);

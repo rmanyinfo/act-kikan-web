@@ -54,8 +54,9 @@ class YoyakuPrint
     /** @param array<string, mixed> $row */
     private function uchiawaseRow(CellReport $x, array $row, int $yn, int $yr): void
     {
-        $s = static fn (string $k): string => (string) ($row[$k] ?? '');
-        $i = static fn (string $k): int => (int) ($row[$k] ?? 0);
+        // 2026-12-10 太田さんのご質問（No.50 の預り金が 0）からの点検：PostgreSQL は英字の別名を小文字で返す（PC・PJ・SS → pc・pj・ss）。前は PC・PJ が空、SS がいつも「なし」だった
+        $s = static fn (string $k): string => (string) ($row[$k] ?? $row[mb_strtolower($k)] ?? '');
+        $i = static fn (string $k): int => (int) ($row[$k] ?? $row[mb_strtolower($k)] ?? 0);
         $kounou = $s('後納') === '1';
         $seiinf = $s('請求状態');
 

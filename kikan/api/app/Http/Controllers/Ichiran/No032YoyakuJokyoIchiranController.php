@@ -33,6 +33,13 @@ class No032YoyakuJokyoIchiranController extends Controller
         '予約状況一覧表.xlsx' => '施設コード,使用日,受付日,予約枝番,部屋コード',
     ];
 
+    /**
+     * 列の名前を現行の表記に戻す（PostgreSQL は "" なしの英字の別名を小文字で返す：WEB申込番号 → web申込番号）
+     * 2026-12-10 太田さんのご質問（No.50 の預り金が 0）からの点検。前は画面の列名が「web申込番号」で、帳票の **WEB申込番号 の欄が空だった
+     * （現行の DataTable・VBReport は大文字・小文字を区別しない）
+     */
+    private const RENAME = ['web申込番号' => 'WEB申込番号'];
+
     /** 現行 cmbHidukeKubun の項目（列の名前そのもの） */
     private const HIDUKE = ['使用日', '受付日'];
 
@@ -52,7 +59,7 @@ class No032YoyakuJokyoIchiranController extends Controller
         $sisetu = array_map(fn ($r) => ['cd' => (string) $r['コード'], 'name' => (string) $r['施設名']], $this->repo->rawSelect('Ichiran/No032/m_shisetu_select'));
         $dankai = array_map(fn ($r) => ['cd' => (string) $r['コード'], 'name' => (string) $r['段階']], $this->repo->rawSelect('Ichiran/No032/m_code_select_dankai'));
 
-        return response()->json(['templates' => $t, 'cols' => $this->repo->columnsAll(self::PROGRAM, $t), 'sisetu' => $sisetu, 'dankai' => $dankai]);
+        return response()->json(['templates' => $t, 'cols' => $this->repo->columnsAll(self::PROGRAM, $t, self::RENAME), 'sisetu' => $sisetu, 'dankai' => $dankai]);
     }
 
     /** 現行 Shiborikomi → ShiborikomiExecute */
@@ -82,6 +89,15 @@ class No032YoyakuJokyoIchiranController extends Controller
         }
         $where .= " AND 段階コード <> 'M'";
         $rows = $this->repo->read(self::PROGRAM, pathinfo($v['tpl'], PATHINFO_FILENAME), $where, $params, self::SORT[$v['tpl']] ?? '');
+
+        $rows = array_map(static function (array $r): array {
+            $o = [];
+            foreach ($r as $k => $v) {
+                $o[self::RENAME[$k] ?? $k] = $v;
+            }
+
+            return $o;
+        }, $rows);
 
         return response()->json(['rows' => $rows]);
     }

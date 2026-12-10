@@ -110,7 +110,8 @@ class No023SeikyuPrint
             $sisetu = self::v($r['施設使用料']);
             $syositu = self::v($r['諸室使用料']);
             $bihin = self::v($r['備品使用料']);
-            $sonota = self::v($r['その他使用料S']) + self::v($r['駐車場使用料']);
+            // 2026-12-10 太田さんのご質問（No.50 の預り金が 0）からの点検：PostgreSQL は英字の別名を小文字で返す（その他使用料S → その他使用料s）。前は分割した請求の請求書がエラーで止まっていた
+            $sonota = self::v($r['その他使用料S'] ?? $r['その他使用料s'] ?? null) + self::v($r['駐車場使用料']);
         }
         $meisai = $this->repo->printMeisai($seino);
         if ($bunkbn === 1) {
