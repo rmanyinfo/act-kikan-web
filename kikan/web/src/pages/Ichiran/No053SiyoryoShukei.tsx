@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import MessageDialog from '../../components/MessageDialog'
-import { downloadFile, excelMonthMessage, openPrintPreview } from '../../lib/download'
+import { downloadFile, excelMonthMessage, printYearMessage, openPrintPreview } from '../../lib/download'
 import KanriFrame, { toColumns, withIndex, type KanriCol, type KanriOut } from '../Common/KanriFrame'
 import type { KanriRow } from '../Common/KanriList'
 import WinDate from '../../components/WinDate'
@@ -109,6 +109,9 @@ export default function No053SiyoryoShukei({ user, onClose }: { user?: LoginUser
         await downloadFile(`${API}/output`, { ...body, format: 'csv' }, `${name}.csv`)
         say('出力しました。')
       } else {
+        // No.99（案で仮に。2026-12-10）：印刷・PDF は 1 年分まで（サーバーでも同じに調べる）
+        const ngp = month ? printYearMessage(`${ymd(s).slice(0, 6)}01`, `${ymd(e).slice(0, 6)}01`) : printYearMessage(s, e)
+        if (ngp) return say(ngp, '印刷')
         await openPrintPreview(`${API}/output`, { ...body, format: 'html' }, true)
         // PDF はブラウザの印刷で「PDFに保存」（2026-12-01 古屋さん決定）
         if (mode === 'pdf') say('印刷の画面で、印刷先（送信先）に「PDFに保存」を選んでください。', 'PDF書出')

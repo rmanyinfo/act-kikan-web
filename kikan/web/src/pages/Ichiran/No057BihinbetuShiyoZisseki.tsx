@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import MessageDialog from '../../components/MessageDialog'
-import { downloadFile, openPrintPreview, excelMonthMessage } from '../../lib/download'
+import { downloadFile, openPrintPreview, excelMonthMessage, printYearMessage } from '../../lib/download'
 import KanriFrame, { toColumns, withIndex, type KanriCol, type KanriOut } from '../Common/KanriFrame'
 import type { KanriRow } from '../Common/KanriList'
 import WinDate from '../../components/WinDate'
@@ -87,6 +87,9 @@ export default function No057BihinbetuShiyoZisseki({ user, onClose }: { user?: L
         await downloadFile(`${API}/output`, { ...body, format: 'xlsx' }, `${name}.xlsx`)
       }
       else {
+        // No.99（案で仮に。2026-12-10）：印刷・PDF は 1 年分まで（サーバーでも同じに調べる）
+        const ngp = printYearMessage(s, e)
+        if (ngp) return say(ngp, '印刷')
         await openPrintPreview(`${API}/output`, { ...body, format: 'html' }, true)
         // PDF はブラウザの印刷で「PDFに保存」（2026-12-01 古屋さん決定）
         if (mode === 'pdf') say('印刷の画面で、印刷先（送信先）に「PDFに保存」を選んでください。', 'PDF書出')

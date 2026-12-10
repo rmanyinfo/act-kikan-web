@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import MessageDialog from '../../components/MessageDialog'
-import { downloadFile, openPrintPreview, excelMonthMessage } from '../../lib/download'
+import { downloadFile, openPrintPreview, excelMonthMessage, printYearMessage } from '../../lib/download'
 import KanriFrame, { withIndex, type KanriOut } from '../Common/KanriFrame'
 import type { KanriColumn, KanriRow } from '../Common/KanriList'
 import WinDate from '../../components/WinDate'
@@ -104,7 +104,10 @@ export default function No027NyukinIchiran({ user, onClose }: { user?: LoginUser
       }
       else if (mode === 'csv') await downloadFile(`${API}/output`, { ...body, format: 'csv' }, `${name}.csv`)
       else {
-        await openPrintPreview(`${API}/output`, { ...body, format: 'html' }, true)
+        // No.99（案で仮に。2026-12-10）：印刷・PDF は 1 年分まで（サーバーでも同じに調べる）
+        const ngp = printYearMessage(q?.s, q?.e)
+        if (ngp) return say(ngp, '印刷')
+        await openPrintPreview(`${API}/output`, { ...body, kikan_s: String(q?.s ?? ''), kikan_e: String(q?.e ?? ''), format: 'html' }, true)
         // PDF はブラウザの印刷で「PDFに保存」（2026-12-01 古屋さん決定）
         if (mode === 'pdf') say('印刷の画面で、印刷先（送信先）に「PDFに保存」を選んでください。', 'PDF書出')
       }

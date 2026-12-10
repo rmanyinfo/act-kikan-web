@@ -12,7 +12,7 @@ import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import DesignerForm, { type DCtl, type DLayout, type FieldBind } from '../../components/DesignerForm'
 import MessageDialog from '../../components/MessageDialog'
 import layoutJson from '../../layouts/no058.json'
-import { downloadFile, excelMonthMessage, openPrintPreview } from '../../lib/download'
+import { downloadFile, excelMonthMessage, printYearMessage, openPrintPreview } from '../../lib/download'
 import KanriList, { type KanriColumn, type KanriRow } from '../Common/KanriList'
 import WinDate from '../../components/WinDate'
 
@@ -117,7 +117,10 @@ export default function No058RyokinHosyo({ user, onClose }: { user?: LoginUser; 
         await downloadFile(`${API}/output`, { ...body, format: 'csv' }, `利用料金補償金請求明細_${data.kikan.from}_${data.kikan.to}.csv`)
         say('CSV出力が完了しました', 'CSV出力')
       } else {
-        await openPrintPreview(`${API}/output`, { ...body, format: 'html' }, true)
+        // No.99（案で仮に。2026-12-10）：印刷・PDF は 1 年分まで（サーバーでも同じに調べる）
+        const ngp = printYearMessage(s, e)
+        if (ngp) return say(ngp, '印刷')
+        await openPrintPreview(`${API}/output`, { ...body, kikan_s: s, kikan_e: e, format: 'html' }, true)
         // PDF はブラウザの印刷で「PDFに保存」（2026-12-01 古屋さん決定）
         if (mode === 'pdf') say('印刷の画面で、印刷先（送信先）に「PDFに保存」を選んでください。', 'PDF出力')
       }

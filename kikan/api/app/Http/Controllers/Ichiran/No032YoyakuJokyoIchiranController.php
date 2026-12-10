@@ -111,8 +111,8 @@ class No032YoyakuJokyoIchiranController extends Controller
             'hiduke' => ['required', 'in:使用日,受付日'], 's' => ['required', 'string'], 'e' => ['required', 'string'],
             'dankaiName' => ['nullable', 'string'],
         ]);
-        // 2026/12/07 太田さん回答 No.103「Web版で出力時にひと月分毎の出力に」（古屋さん依頼「進めてください」）：Excel は 1 か月分まで
-        KanriService::excelMonth($v['format'], $v['s'] ?? null, $v['e'] ?? null);
+        // 2026/12/07 太田さん回答 No.103「Web版で出力時にひと月分毎の出力に」（古屋さん依頼「進めてください」）：Excel は 1 か月分まで。印刷・PDF は 1 年分まで（No.99 の案で仮に。2026-12-10）
+        KanriService::outputLimit($v['format'], $v['s'] ?? null, $v['e'] ?? null);
         $path = $this->kanri->path(self::PROGRAM, $v['tpl']);
         $rows = KanriService::rows($v['rows']);
         if ($rows === []) {

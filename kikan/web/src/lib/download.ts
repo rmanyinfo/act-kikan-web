@@ -93,15 +93,28 @@ export async function openPrintPreview(path: string, body: unknown, print: boole
  * サーバー（KanriService::excelMonth）も同じに調べる。s・e は「2026-11-01」「20261101」「2026/11/01」のどれでもよい
  */
 export function excelMonthMessage(s: string | number | null | undefined, e: string | number | null | undefined): string | null {
+  return within(s, e, 1) ? null : 'Excel の出力は 1 か月分までです。\n期間を 1 か月以内にして出力してください。'
+}
+
+/**
+ * 印刷・PDF の出力は 1 年分まで（No.99：2026/12/07 太田さん回答「長期間の選択ができない様に」。案「一覧は 1 年」で仮に作った。
+ * 2026-12-10 ふるやさん依頼「そっちでできるものはやって」）。サーバー（KanriService::outputLimit）も同じに調べる
+ */
+export function printYearMessage(s: string | number | null | undefined, e: string | number | null | undefined): string | null {
+  return within(s, e, 12) ? null : '印刷・PDF の出力は 1 年分までです。\n期間を 1 年以内にして出力してください。'
+}
+
+/** s〜e が「始めの日から months か月後の同じ日（無ければその月の末日）の前の日まで」に入るか（日付が読めなければ true） */
+function within(s: string | number | null | undefined, e: string | number | null | undefined, months: number): boolean {
   const d = (v: string | number | null | undefined) => {
     const t = String(v ?? '').replace(/\D/g, '')
     return t.length === 8 ? new Date(Number(t.slice(0, 4)), Number(t.slice(4, 6)) - 1, Number(t.slice(6, 8))) : null
   }
   const a = d(s)
   const b = d(e)
-  if (!a || !b) return null
-  const last = new Date(a.getFullYear(), a.getMonth() + 2, 0).getDate()
-  const next = new Date(a.getFullYear(), a.getMonth() + 1, Math.min(a.getDate(), last))
+  if (!a || !b) return true
+  const last = new Date(a.getFullYear(), a.getMonth() + months + 1, 0).getDate()
+  const next = new Date(a.getFullYear(), a.getMonth() + months, Math.min(a.getDate(), last))
   next.setDate(next.getDate() - 1)
-  return b > next ? 'Excel の出力は 1 か月分までです。\n期間を 1 か月以内にして出力してください。' : null
+  return b <= next
 }

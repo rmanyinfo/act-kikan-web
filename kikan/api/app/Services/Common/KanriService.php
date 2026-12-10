@@ -66,6 +66,31 @@ class KanriService
         if ($format !== 'xlsx') {
             return;
         }
+        if (! self::within($s, $e, 1)) {
+            throw new KikanMessageException('Excel出力', self::EXCEL_MONTH_MESSAGE);
+        }
+    }
+
+    /** 印刷・PDF の出力の期間の上限のメッセージ（No.99） */
+    public const PRINT_YEAR_MESSAGE = "印刷・PDF の出力は 1 年分までです。\n期間を 1 年以内にして出力してください。";
+
+    /**
+     * 出力の期間の上限（Excel は 1 か月、印刷・PDF は 1 年）
+     *   ・Excel：No.103（上の excelMonth）
+     *   ・印刷・PDF：No.99（2026/12/07 太田さん回答「長期間の選択ができない様に」。案「一覧は 1 年」で仮に作った。2026-12-10 ふるやさん依頼「そっちでできるものはやって」）
+     *   ・1 年：始めの日から 1 年後の前の日まで（2026/4/1〜2027/3/31 は出せる）
+     */
+    public static function outputLimit(string $format, mixed $s, mixed $e): void
+    {
+        self::excelMonth($format, $s, $e);
+        if ($format === 'html' && ! self::within($s, $e, 12)) {
+            throw new KikanMessageException('印刷', self::PRINT_YEAR_MESSAGE);
+        }
+    }
+
+    /** s〜e が「始めの日から months か月後の前の日まで」に入るか（日付が読めなければ true＝見ない） */
+    private static function within(mixed $s, mixed $e, int $months): bool
+    {
         $d = static function (mixed $v): ?\DateTimeImmutable {
             $t = preg_replace('/\D/', '', (string) $v) ?? '';
             if (strlen($t) !== 8) {
@@ -77,15 +102,15 @@ class KanriService
         };
         [$a, $b] = [$d($s), $d($e)];
         if ($a === null || $b === null) {
-            return;
+            return true;
         }
-        // 1 か月後の同じ日（無ければその月の末日。Excel の EDATE と同じ）の前の日まで
-        $next = $a->modify('first day of next month');
+        // months か月後の同じ日（無ければその月の末日。Excel の EDATE と同じ）の前の日まで
+        $next = $a->modify("first day of +{$months} month");
         $next = $next->setDate((int) $next->format('Y'), (int) $next->format('m'), min((int) $a->format('d'), (int) $next->format('t')));
-        if ($b > $next->modify('-1 day')) {
-            throw new KikanMessageException('Excel出力', self::EXCEL_MONTH_MESSAGE);
-        }
+
+        return $b <= $next->modify('-1 day');
     }
+
     /**
      * 画面から送られた行（一覧に出ている順）。画面で付けた __i は外す
      *

@@ -146,7 +146,7 @@ class No053SiyoryoShukeiController extends Controller
         // 2026/12/07 太田さん回答 No.103「Web版で出力時にひと月分毎の出力に」（古屋さん依頼「進めてください」）：Excel は 1 か月分まで
         // 月計は月だけを見る（同じ月だけ出せる）
         $mon = ($v['unit'] ?? '') === 'month';
-        KanriService::excelMonth($v['format'], $mon ? substr((string) $v['s'], 0, 6) . '01' : ($v['s'] ?? null), $mon ? substr((string) $v['e'], 0, 6) . '01' : ($v['e'] ?? null));
+        KanriService::outputLimit($v['format'], $mon ? substr((string) $v['s'], 0, 6) . '01' : ($v['s'] ?? null), $mon ? substr((string) $v['e'], 0, 6) . '01' : ($v['e'] ?? null));
         $k = self::KIND[$v['tpl']] ?? null;
         if ($k === null) {
             throw new KikanMessageException('エラー', 'テンプレート「' . $v['tpl'] . '」の読み方がありません');

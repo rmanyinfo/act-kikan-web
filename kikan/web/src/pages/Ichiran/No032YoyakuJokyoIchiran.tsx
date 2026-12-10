@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, apiGet, type LoginUser, type Message } from '../../api'
 import MessageDialog from '../../components/MessageDialog'
-import { downloadFile, openPrintPreview, excelMonthMessage } from '../../lib/download'
+import { downloadFile, openPrintPreview, excelMonthMessage, printYearMessage } from '../../lib/download'
 import KanriFrame, { toColumns, withIndex, type KanriCol, type KanriOut } from '../Common/KanriFrame'
 import type { KanriRow } from '../Common/KanriList'
 import WinDate from '../../components/WinDate'
@@ -92,7 +92,12 @@ export default function No032YoyakuJokyoIchiran({ user, onClose }: { user?: Logi
         if (ng) return say(ng, 'Excel出力')
         await downloadFile(`${API}/output`, { ...body, format: 'xlsx' }, `${name}.xlsx`)
       }
-      else await openPrintPreview(`${API}/output`, { ...body, format: 'html' }, true)
+      else {
+        // No.99（案で仮に。2026-12-10）：印刷・PDF は 1 年分まで（サーバーでも同じに調べる）
+        const ngp = printYearMessage(s, e)
+        if (ngp) return say(ngp, '印刷')
+        await openPrintPreview(`${API}/output`, { ...body, format: 'html' }, true)
+      }
     } catch (err) {
       fail(err)
     }
