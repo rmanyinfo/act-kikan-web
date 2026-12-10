@@ -128,7 +128,43 @@ class No039SsKensakuController extends Controller
      */
     public function search(Request $request): JsonResponse
     {
-        $v = $request->validate([
+        $v = $request->validate(self::searchRules());
+        $mode = (int) $v['mode'];
+        $torikesi = (bool) $v['torikesi'];
+        $messages = [];
+
+        [$yw, $yp, $blYoya, $blSyosai, $dankaiflag] = $this->yoyakuWhere($v);
+        [$sw, $sp] = $this->supportWhere($v, $torikesi);
+
+        // labels が null のときは下の欄をそのまま（現行は読んだ行が無いと出し直さない。最初に 4 つは 0 にしている）
+        $result = ['rows' => [], 'labels' => null];
+        $byYoyaku = $blYoya || $blSyosai;
+        if ($byYoyaku) {
+            if (str_starts_with($yw, ' AND ')) {
+                // 現行は SQL の形が正しくなく、読込エラーのメッセージのあと 0 件
+                $messages[] = ['title' => '読込エラー', 'message' => 'データの読込に失敗しました'];
+
+                return response()->json($result + ['messages' => $messages]);
+            }
+            if ($this->repo->yoyakuCount($yw, $yp, $blSyosai) === 0) {
+                return response()->json($result + ['messages' => $messages]);
+            }
+            $src = $this->repo->supports($sw, $yw, $blSyosai, $sp + $yp, $mode === 3);
+        } else {
+            // 現行は「発注書単位」で予約の条件が無いとき、申込情報・処理状況の条件も付けずに全部を読む（そのあと発注番号が大きいと落ちる）。
+            // Web版は「検索開始」と同じく条件を付ける（確認事項 83）
+            $src = $this->repo->supports($sw, null, false, $sp, $mode === 3);
+        }
+
+        $result = $this->svc->rowsOf($src, $mode, $byYoyaku, $dankaiflag) + $result;
+
+        return response()->json($result + ['messages' => $messages]);
+    }
+
+    /** search の入力の決まり */
+    private static function searchRules(): array
+    {
+        return [
             'mode' => ['required', 'in:1,2,3'], 'torikesi' => ['required', 'boolean'],
             'gyocd' => ['present', 'nullable', 'string', 'max:100'], 'kokcd' => ['present', 'nullable', 'string', 'max:6'],
             'kokyaku' => ['present', 'nullable', 'string', 'max:200'], 'moyoshi' => ['present', 'nullable', 'string', 'max:200'],
@@ -149,14 +185,18 @@ class No039SsKensakuController extends Controller
             'kak' => ['required', 'in:all,zumi,mihako'], 'kakbi' => ['required', 'boolean'], 'kakymd1' => ['required', 'date_format:Y-m-d'], 'kakymd2' => ['required', 'date_format:Y-m-d'],
             'hen' => ['required', 'in:all,ari,nasi'], 'henbi' => ['required', 'boolean'], 'henymd1' => ['required', 'date_format:Y-m-d'], 'henymd2' => ['required', 'date_format:Y-m-d'],
             'torizumi' => ['required', 'boolean'], 'syunyu' => ['required', 'in:all,kak,mikak'],
-        ]);
+        ];
+    }
+
+    /**
+     * 予約情報の条件（現行 strSql_yoyaku）。現行は最初の条件だけ「Where」、ほかは「And」で付ける
+     *
+     * @return array{0:string,1:array<string,mixed>,2:bool,3:bool,4:bool} [WHERE, パラメータ, 予約の条件あり, 詳細の条件あり, 段階 M を外すか]
+     */
+    private function yoyakuWhere(array $v): array
+    {
         $t = fn (string $k) => (string) ($v[$k] ?? '');
         $ymd = fn (string $k) => (int) str_replace('-', '', (string) $v[$k]);
-        $mode = (int) $v['mode'];
-        $torikesi = (bool) $v['torikesi'];
-        $messages = [];
-
-        // 予約情報（strSql_yoyaku）。現行は最初の条件だけ「Where」、ほかは「And」で付ける
         $yw = '';
         $yp = [];
         $yadd = function (string $frag, bool $canWhere = true) use (&$yw) {
@@ -227,7 +267,18 @@ class No039SsKensakuController extends Controller
             $dankaiflag = true;
         }
 
-        // 申込情報・処理状況（strSql_support）
+        return [$yw, $yp, $blYoya, $blSyosai, $dankaiflag];
+    }
+
+    /**
+     * 申込情報・処理状況の条件（現行 strSql_support）
+     *
+     * @return array{0:string,1:array<string,mixed>} [WHERE, パラメータ]
+     */
+    private function supportWhere(array $v, bool $torikesi): array
+    {
+        $t = fn (string $k) => (string) ($v[$k] ?? '');
+        $ymd = fn (string $k) => (int) str_replace('-', '', (string) $v[$k]);
         $sw = '';
         $sp = [];
         $sadd = function (string $frag) use (&$sw) {
@@ -289,6 +340,14 @@ class No039SsKensakuController extends Controller
         if ($v['henkoh']) {
             $between('heymd', 's_heymd', $ymd('heymd1'), $ymd('heymd2'));
         }
+        self::supportStatus($v, $torikesi, $sadd, $between, $ymd);
+
+        return [$sw, $sp];
+    }
+
+    /** 申込情報・処理状況の条件のうち、発注書・確認書・変更確認書・取消・収入確定（現行 strSql_support の後ろ半分。並びは現行どおり） */
+    private static function supportStatus(array $v, bool $torikesi, callable $sadd, callable $between, callable $ymd): void
+    {
         if ($v['hac'] === 'zumi' && ! $v['hacybi']) {
             $sadd('0 < s.hacymd');
         }
@@ -329,30 +388,6 @@ class No039SsKensakuController extends Controller
         if ($v['syunyu'] === 'mikak') {
             $sadd('s.kakflg = 0');
         }
-
-        // labels が null のときは下の欄をそのまま（現行は読んだ行が無いと出し直さない。最初に 4 つは 0 にしている）
-        $result = ['rows' => [], 'labels' => null];
-        $byYoyaku = $blYoya || $blSyosai;
-        if ($byYoyaku) {
-            if (str_starts_with($yw, ' AND ')) {
-                // 現行は SQL の形が正しくなく、読込エラーのメッセージのあと 0 件
-                $messages[] = ['title' => '読込エラー', 'message' => 'データの読込に失敗しました'];
-
-                return response()->json($result + ['messages' => $messages]);
-            }
-            if ($this->repo->yoyakuCount($yw, $yp, $blSyosai) === 0) {
-                return response()->json($result + ['messages' => $messages]);
-            }
-            $src = $this->repo->supports($sw, $yw, $blSyosai, $sp + $yp, $mode === 3);
-        } else {
-            // 現行は「発注書単位」で予約の条件が無いとき、申込情報・処理状況の条件も付けずに全部を読む（そのあと発注番号が大きいと落ちる）。
-            // Web版は「検索開始」と同じく条件を付ける（確認事項 83）
-            $src = $this->repo->supports($sw, null, false, $sp, $mode === 3);
-        }
-
-        $result = $this->svc->rowsOf($src, $mode, $byYoyaku, $dankaiflag) + $result;
-
-        return response()->json($result + ['messages' => $messages]);
     }
 
     /** 現行 moveForm：選んだ行の予約の段階（M：見積のみ） */
