@@ -6,8 +6,10 @@
 //   ・メールアドレスの入力チェック（全角・形式・半角カナ・スペース）。文言は現行どおり
 //   ・「登録/更新」：№が空／№1 を非表示／全部空 のチェック。更新日＝今日、登録日は追加なら今日
 //   ・「クリア」：入力欄と非表示を空に戻す（№・請求先住所はそのまま）
-// 作っていないもの：「WEB申込パスワード」欄（Web 予約の会員パスワードは読まない・書かない。確認事項 4）。
-//   そのため、現行の「Web予約申込の登録済顧客です。連絡者№1のメールアドレス1は必ず登録してください。」のチェックもしない。
+// 「WEB申込パスワード」欄（連絡者№1 のときだけ入力できる。現行 cmbNo_TextChanged）：
+//   現行は Web 予約の会員パスワードを読んでそのまま出していた。Web版は中身を出さない。設定済みなら欄に「（設定あり）」と薄く出し、
+//   新しく入力したときだけ、顧客の「登録/更新」でそれに切り替える（2026-12-11 太田さん回答 確認事項 No.19 の B。電話での変更依頼にも対応）。
+//   入力チェック（全角・スペース）と「Web予約申込の登録済顧客です。…」のチェックは現行どおり。
 // 2026-12-02 古屋さん依頼「No.14 顧客登録の残りを作る」
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, apiGet, type Message } from '../../api'
@@ -16,6 +18,14 @@ import MessageDialog from '../../components/MessageDialog'
 import WinDialog from '../../components/WinDialog'
 import layout from '../../layouts/no014sub.json'
 import { s, todayNum, type Tanto } from './No014Types'
+
+/** WEB申込パスワードの入力チェック（現行 txtWebPass_Validating。半角カナも「?」になっていたので通さない）。問題なければ null */
+export function webPassError(v: string): string | null {
+  if (v === '') return null
+  if (v.includes(' ')) return 'パスワードにスペースは使用できません。'
+  if (!/^[\x21-\x7E]+$/.test(v)) return 'パスワードに全角文字は使用できません'
+  return null
+}
 
 const TITLE = '連絡者情報入力'
 
@@ -63,13 +73,18 @@ interface Props {
   count: number
   kokcd: string
   kokkj: string
-  onClose: (result: Tanto | null) => void
+  /** WEB申込パスワードが入っているか（中身は持たない）。分からないときは null */
+  webPassSet: boolean | null
+  /** この画面を開く前に入力して、まだ登録していない新しいパスワード */
+  webPass: string
+  onClose: (result: Tanto | null, webPass?: string) => void
 }
 
 const EMPTY = { renkj: '', renkn: '', rensyo: '', rentel: '', renfax: '', renkei: '', mail1: '', mail2: '' }
 type Fields = typeof EMPTY
 
-export default function No014TantoDialog({ show, mode, row, count, kokcd, kokkj, onClose }: Props) {
+export default function No014TantoDialog({ show, mode, row, count, kokcd, kokkj, webPassSet, webPass, onClose }: Props) {
+  const [pass, setPass] = useState('')
   const [no, setNo] = useState('')
   const [f, setF] = useState<Fields>(EMPTY)
   const [del, setDel] = useState(false)
@@ -80,6 +95,7 @@ export default function No014TantoDialog({ show, mode, row, count, kokcd, kokkj,
 
   useEffect(() => {
     if (!show) return
+    setPass(webPass)
     if (mode === 'add' || !row) {
       setNo(String(count + 1))
       setF(EMPTY)
@@ -102,7 +118,7 @@ export default function No014TantoDialog({ show, mode, row, count, kokcd, kokkj,
       })
       .catch((e) => setMessages(e instanceof ApiError ? e.messages : [{ title: TITLE, message: String(e) }]))
     setTimeout(() => renkjRef.current?.focus(), 0)
-  }, [show, mode, row, count, kokcd])
+  }, [show, mode, row, count, kokcd, webPass])
 
   const nos = Array.from({ length: mode === 'add' ? count + 1 : count }, (_, i) => String(i + 1))
   const warn = (m: string) => setMessages([{ title: '警告', message: m }])
@@ -119,6 +135,14 @@ export default function No014TantoDialog({ show, mode, row, count, kokcd, kokkj,
       return warn('連絡者情報未入力での登録はできません。\n非表示にしたい場合は情報がセットされた状態で、『非表示』にチェックをつけて登録してください。')
     }
     if (!checkMail(1) || !checkMail(2)) return
+    if (no === '1') {
+      const pm = webPassError(pass)
+      if (pm) return setMessages([{ title: TITLE, message: pm }])
+      // 現行：パスワードのある顧客は、№1 のメールアドレス1 を必ず入れる
+      if ((pass !== '' || webPassSet === true) && f.mail1 === '') {
+        return warn('Web予約申込の登録済顧客です。\n連絡者№1のメールアドレス1は必ず登録してください。')
+      }
+    }
     if (jno === null) return setMessages([{ title: TITLE, message: '請求先住所を選択してください。' }])
     onClose({
       no: Number(no),
@@ -127,7 +151,7 @@ export default function No014TantoDialog({ show, mode, row, count, kokcd, kokkj,
       entymd: mode === 'edit' && row ? row.entymd : todayNum(),
       delflg: del ? '1' : '0',
       seikyujno: jno,
-    })
+    }, no === '1' ? pass : undefined)
   }
 
   // 配置・文字・色は現行 FormKokyakuTourokuSub.Designer.vb どおり（layouts/no014sub.json）。2026-12-02 古屋さん依頼「他の画面も合わせて」
@@ -144,6 +168,20 @@ export default function No014TantoDialog({ show, mode, row, count, kokcd, kokkj,
         return { value: no, onChange: setNo, items: nos.map((n) => ({ value: n, label: n })) }
       case 'chkDel':
         return { checked: del, onCheck: setDel }
+      case 'txtWebPass':
+        // 中身は出さない（入力した文字も伏せ字）。№1 のときだけ入力できる
+        return {
+          value: pass,
+          type: 'password',
+          maxLength: 20,
+          placeholder: webPassSet ? '（設定あり）' : undefined,
+          disabled: no !== '1',
+          onChange: (v) => setPass(v.replace(/[\r\n]/g, '')),
+          onBlur: () => {
+            const pm = webPassError(pass)
+            if (pm) setMessages([{ title: TITLE, message: pm }])
+          },
+        }
     }
     const k = keyOf(c.n, f) as keyof Fields | undefined
     if (!k) return undefined
@@ -191,8 +229,6 @@ export default function No014TantoDialog({ show, mode, row, count, kokcd, kokkj,
         layout={layout as DLayout}
         field={field}
         render={{ dgvSeikyuJ: grid }}
-        // WEB申込パスワードは Web 版では出さない（パスワードを画面に出さない決まり。確認事項）
-        show={{ txtWebPass: false, Label12: false }}
         onButton={(n) => {
           if (n === 'btnUpd') ok()
           else if (n === 'btnClr') {

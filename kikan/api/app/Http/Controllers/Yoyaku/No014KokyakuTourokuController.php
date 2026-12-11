@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Yoyaku;
 use App\Http\Controllers\Controller;
 use App\Repositories\Yoyaku\No014KokyakuTourokuRepository;
 use App\Repositories\Yoyaku\No015KokyakuSyokaiRepository;
+use App\Repositories\Yoyaku\No014WebKokyakuRepository;
+use App\Services\WebYoyaku\Common\Rj256Crypt;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -22,7 +24,8 @@ use Illuminate\Http\Request;
  *   POST /api/yoyaku/no014/kokyaku            登録/更新（顧客・連絡者・違反・請求先住所 No.1）
  *   POST /api/yoyaku/no014/seikyuj            請求先住所の登録/更新（請求者住所の画面）
  *
- * 現行の読込は Web 予約側の web_kokyaku のパスワードも読んで復号していたが、Web版では読まない。
+ * 現行の読込は Web 予約側の web_kokyaku のパスワードも読んで復号していたが、Web版では読まない（有るか無いかだけ見る）。
+ * WEB申込パスワードは、連絡者No.1 の画面で新しく入力したときだけ暗号にして書く（2026-12-11 太田さん回答 確認事項 No.19。No014WebKokyakuRepository）。
  * 2026-12-02 古屋さん依頼「顧客（登録・照会）を作る」
  */
 class No014KokyakuTourokuController extends Controller
@@ -30,6 +33,7 @@ class No014KokyakuTourokuController extends Controller
     public function __construct(
         private readonly No014KokyakuTourokuRepository $repo,
         private readonly No015KokyakuSyokaiRepository $combo,
+        private readonly No014WebKokyakuRepository $web,
     ) {
     }
 
@@ -71,6 +75,9 @@ class No014KokyakuTourokuController extends Controller
             'seikyu'  => $this->repo->seikyuRireki($kokcd),
             'alert'   => $this->repo->alert($kokcd),
             'azukin'  => $this->repo->azukin($kokcd),
+            // WEB申込パスワードが入っているか（中身は返さない）。Web予約の DB に入れないときは null（画面は「分からない」として扱う）
+            // 2026-12-11 太田さん回答（確認事項 No.19）
+            'webPass' => $this->webHasPass($kokcd),
         ]);
     }
 
@@ -156,6 +163,7 @@ class No014KokyakuTourokuController extends Controller
      *
      * 画面は、顧客の入力・連絡者の一覧・違反の一覧をまとめて送る（現行も一覧は画面の中だけで持ち、登録/更新で書いていた）。
      * Web 予約側の会員（web_kokyaku）には書かない（確認事項 4：仮に A で進める）。
+     * ただし WEB申込パスワードを新しく入力したときだけ、現行と同じ列で書く（2026-12-11 太田さん回答 確認事項 No.19）。
      */
     public function save(Request $request): JsonResponse
     {
@@ -187,6 +195,8 @@ class No014KokyakuTourokuController extends Controller
             'ihan'   => ['present', 'array'],
             'ihan.*.entymd' => ['required', 'integer'], 'ihan.*.jikocd' => ['required', 'string', 'max:2'],
             'ihan.*.biko' => [...$s, 'max:140'], 'ihan.*.entname' => [...$s, 'max:20'], 'ihan.*.updname' => [...$s, 'max:20'],
+            // 新しく入力した WEB申込パスワード（入力しなければ送らない）。現行の欄は 20 文字まで
+            'webPass' => ['nullable', 'string', 'max:20'],
         ]);
         $t = static fn (string $key) => (string) ($v[$key] ?? '');
 
@@ -263,9 +273,64 @@ class No014KokyakuTourokuController extends Controller
             }
         }
 
+        // ── WEB申込パスワード（2026-12-11 太田さん回答 確認事項 No.19）
+        // 現行：パスワードのある顧客は、連絡者No.1 のメール1 が空だと止める（btnComplete_Click 20241113）
+        $newPass = (string) ($v['webPass'] ?? '');
+        if ($newPass !== '') {
+            $ng = self::webPassError($newPass);
+            if ($ng !== null) {
+                return $this->msg('連絡者情報入力', $ng, 422);
+            }
+            // 書く前に、Web予約の DB に書けるかを確かめる（基幹だけ書けてパスワードが書けない、を避ける）
+            if (! Rj256Crypt::ready() || ! $this->web->canWrite()) {
+                return $this->msg(self::TITLE, "WEB申込パスワードを設定できません。\nWeb予約の設定（書き込み・暗号の鍵）を確かめてください。", 409);
+            }
+        }
+        $hasPass = $newPass !== '' || $this->webHasPass($v['kokcd']) === true;
+        if ($hasPass && $tanto !== [] && $tanto[0]['mail1'] === '') {
+            return $this->msg('警告', "Web予約申込の登録済顧客です。\n連絡者№1のメールアドレス1は必ず登録してください。", 422);
+        }
+
         $this->repo->save($isAdd, $k, $tanto, $ihan, $syncJ1, $today);
 
+        if ($newPass !== '') {
+            try {
+                $this->web->savePass(
+                    ['kokcd' => $v['kokcd'], 'kokkj' => $k['kokkj'], 'kokkn' => $k['kokkn'], 'mail1_1' => $k['mail1_1'], 'daitel' => $k['daitel']],
+                    (new Rj256Crypt())->encrypt($newPass),
+                );
+            } catch (\Throwable) {
+                return $this->msg(self::TITLE, "顧客情報は登録しましたが、WEB申込パスワードの設定に失敗しました。\nもう一度パスワードを入力して登録してください。", 500);
+            }
+        }
+
         return response()->json(['messages' => [['title' => '完了', 'message' => '登録しました。']], 'kokcd' => $v['kokcd']]);
+    }
+
+    /** WEB申込パスワードが入っているか。Web予約の DB に入れないときは null */
+    private function webHasPass(string $kokcd): ?bool
+    {
+        try {
+            return $this->web->hasPass($kokcd);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * WEB申込パスワードの入力チェック（現行 FormKokyakuTourokuSub.txtWebPass_Validating。文言は現行どおり）
+     * 現行は半角カナも通していたが、暗号にするとき「?」に変わっていたので、半角の英数字・記号だけにした。
+     */
+    public static function webPassError(string $p): ?string
+    {
+        if (str_contains($p, ' ')) {
+            return 'パスワードにスペースは使用できません。';
+        }
+        if (preg_match('/^[\x21-\x7E]+$/', $p) !== 1) {
+            return 'パスワードに全角文字は使用できません';
+        }
+
+        return null;
     }
 
     private const TITLE = '顧客情報登録';

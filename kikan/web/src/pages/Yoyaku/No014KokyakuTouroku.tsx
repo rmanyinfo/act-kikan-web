@@ -187,6 +187,9 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
   const [bikoOrg, setBikoOrg] = useState('') // 読込のときの顧客備考（現行 WK_BIKO_CHK）
   const [before, setBefore] = useState<Partial<Form>>({}) // 読込のときの顧客名・住所（現行 txt*_B）
   const [tanto, setTanto] = useState<Tanto[]>([])
+  // WEB申込パスワード：入っているか（null は分からない）と、新しく入力してまだ登録していないもの（2026-12-11 太田さん回答 確認事項 No.19）
+  const [webPassSet, setWebPassSet] = useState<boolean | null>(null)
+  const [webPass, setWebPass] = useState('')
   const [ihan, setIhan] = useState<Ihan[]>([])
   const ihanKey = useRef(0)
   const [dirty, setDirty] = useState(false) // 現行：登録/更新ボタンがピンク（Fuchsia）
@@ -224,6 +227,8 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
     setBikoOrg('')
     setBefore({})
     setTanto([])
+    setWebPassSet(null)
+    setWebPass('')
     setIhan([])
     setRireki([])
     setSeikyu([])
@@ -248,6 +253,7 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
         seikyu: KanriRow[]
         alert: string
         azukin: string
+        webPass: boolean | null
       }>(`${API}/kokyaku?kokcd=${encodeURIComponent(cd)}`)
       const form = toForm(r.kokyaku, combosRef.current)
       setKokcd(r.kokcd)
@@ -255,6 +261,9 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
       setBikoOrg(s(r.kokyaku.biko))
       setBefore({ kokkj: form.kokkj, kokkn: form.kokkn, kokpst: form.kokpst, addr1: form.addr1, addr2: form.addr2, addr3: form.addr3, addr4: form.addr4 })
       setTanto(r.tanto.map(toTanto).sort((a, b) => a.no - b.no))
+      // WEB申込パスワード：入っているかだけ（中身は受け取らない）。読み直したら、入力途中の新しいパスワードは捨てる
+      setWebPassSet(r.webPass)
+      setWebPass('')
       setIhan(
         sortIhan(
           r.ihan.map((x) => ({
@@ -338,6 +347,8 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
         before,
         tanto,
         ihan: ihan.map(({ jikocd, entymd, biko, entname, updname }) => ({ jikocd, entymd, biko, entname, updname })),
+        // 新しく入力したときだけ送る（2026-12-11 太田さん回答 確認事項 No.19）
+        ...(webPass !== '' ? { webPass } : {}),
       }
       const r = await apiSend<{ messages: Message[] }>('POST', `${API}/kokyaku`, body)
       setMessages(r.messages)
@@ -645,8 +656,11 @@ export default function No014KokyakuTouroku({ user, kokcd: initialKokcd, onNavig
         count={tanto.length}
         kokcd={kokcd}
         kokkj={f.kokkj}
-        onClose={(d) => {
+        webPassSet={webPassSet}
+        webPass={webPass}
+        onClose={(d, p) => {
           if (d && tantoDlg) {
+            if (p !== undefined && p !== webPass) setWebPass(p)
             setTanto(applyTanto(tanto, tantoDlg.mode, tantoDlg.row?.no ?? 0, d))
             setDirty(true)
           }
